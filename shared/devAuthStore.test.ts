@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import {
   createDevAuthStore,
   DEFAULT_DEV_PASSWORD,
+  issueDevSessionToken,
   resolveConfiguredEnvPassword,
   resolveEffectiveDevPassword,
+  verifyDevSessionToken,
 } from "./devAuthStore";
 
 test("resolveConfiguredEnvPassword ignores empty values and placeholder", () => {
@@ -54,4 +56,60 @@ test("configured env password overrides default dev123", async () => {
 
   const customAccepted = await store.verifyPassword("custom-pass", "custom-pass");
   assert.deepEqual(customAccepted, { ok: true, mode: "env" });
+});
+
+test("issueDevSessionToken and verifyDevSessionToken round-trip and reject tampering", async () => {
+  const defaultToken = await issueDevSessionToken(undefined);
+  assert.match(defaultToken, /^v1\.[0-9a-f]{32}\.[0-9a-f]{64}$/);
+  assert.equal(await verifyDevSessionToken(defaultToken, undefined), true);
+  assert.equal(await verifyDevSessionToken(`  ${defaultToken}  `, undefined), true);
+  assert.equal(await verifyDevSessionToken(defaultToken, "rotated-pass"), false);
+
+  const customToken = await issueDevSessionToken("custom-pass");
+  assert.equal(await verifyDevSessionToken(customToken, "custom-pass"), true);
+  assert.equal(await verifyDevSessionToken(customToken, undefined), false);
+
+  const parts = customToken.split(".");
+  const tamperedSig = `${parts[2].slice(0, -1)}${parts[2].endsWith("0") ? "1" : "0"}`;
+  assert.equal(await verifyDevSessionToken(`${parts[0]}.${parts[1]}.${tamperedSig}`, "custom-pass"), false);
+  assert.equal(await verifyDevSessionToken("v1.short.sig", "custom-pass"), false);
+  assert.equal(await verifyDevSessionToken(null, "custom-pass"), false);
+  assert.equal(await verifyDevSessionToken(123, "custom-pass"), false);
+});
+
+test("createDevAuthStore exposes session token helpers", async () => {
+  const store = createDevAuthStore();
+  const token = await store.issueSessionToken("secret-prof");
+  assert.equal(await store.verifySessionToken(token, "secret-prof"), true);
+  assert.equal(await store.verifySessionToken(token, "other-prof"), false);
+});
+
+test("authenticateRequest handles password login, trimmed tokens, and rejects invalid requests", async () => {
+  const store = createDevAuthStore();
+  const loginRes = await store.authenticateRequest({ password: "secret-prof" }, "secret-prof");
+  assert.equal(loginRes.ok, true);
+  if (!loginRes.ok) return;
+
+  assert.equal(loginRes.mode, "env");
+  assert.match(loginRes.token, /^v1\.[0-9a-f]{32}\.[0-9a-f]{64}$/);
+
+  const tokenRes = await store.authenticateRequest(
+    { token: `  ${loginRes.token}  ` },
+    "secret-prof"
+  );
+  assert.deepEqual(tokenRes, { ok: true, mode: "env", token: loginRes.token });
+
+  const invalidTokenRes = await store.authenticateRequest(
+    { token: "v1.invalid.token" },
+    "secret-prof"
+  );
+  assert.equal(invalidTokenRes.ok, false);
+  if (!invalidTokenRes.ok) assert.equal(invalidTokenRes.status, 401);
+
+  const wrongPasswordWithTokenRes = await store.authenticateRequest(
+    { password: "wrong", token: loginRes.token },
+    "secret-prof"
+  );
+  assert.equal(wrongPasswordWithTokenRes.ok, false);
+  if (!wrongPasswordWithTokenRes.ok) assert.equal(wrongPasswordWithTokenRes.status, 401);
 });

@@ -24,7 +24,10 @@ function extractDictionaryKeysFromTechTerm(): string[] {
 
 test('every TERMS_DICTIONARY entry has a mapped glossary illustration that exists on disk', () => {
   const dictKeys = extractDictionaryKeysFromTechTerm();
-  assert.ok(dictKeys.length >= 22, `Expected at least 22 glossary terms, found ${dictKeys.length}`);
+  assert.ok(dictKeys.length >= 25, `Expected at least 25 glossary terms, found ${dictKeys.length}`);
+  assert.equal(getGlossaryTermImage('Eau indirecte'), '/v2/glossary/eau-indirecte.webp');
+  assert.equal(getGlossaryTermImage('Télémétrie'), '/v2/glossary/telemetrie.webp');
+  assert.equal(getGlossaryTermImage('Requête'), '/v2/glossary/requete.webp');
 
   for (const key of dictKeys) {
     const imgPath = getGlossaryTermImage(key);
@@ -60,4 +63,14 @@ test('getAdjacentGlossaryTerm wraps cleanly across discovered terms', () => {
   assert.equal(getAdjacentGlossaryTerm(list, 'Datacenter', 1), 'LLM');
   assert.equal(getAdjacentGlossaryTerm(list, 'LLM', -1), 'Datacenter');
   assert.equal(getAdjacentGlossaryTerm(['LLM'], 'LLM', 1), null);
+});
+
+test('inlineGlossary registers aliases for Eau indirecte, Télémétrie, and Requête', () => {
+  const source = fs.readFileSync(
+    path.resolve('src/v2/utils/inlineGlossary.tsx'),
+    'utf8'
+  );
+  assert.match(source, /'Eau indirecte':\s*\[[^\]]*'eau indirecte'/);
+  assert.match(source, /Télémétrie:\s*\[[^\]]*'télémétrique'/);
+  assert.match(source, /Requête:\s*\[[^\]]*'requêtes'/);
 });

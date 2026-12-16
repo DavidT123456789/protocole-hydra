@@ -1,8 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  ArrowRight,
   Droplets,
   Gauge,
   Radar,
@@ -11,7 +9,6 @@ import {
   Wrench,
 } from 'lucide-react';
 import NaiaDialogue from '../components/NaiaDialogue';
-import { useStationNaiaDock } from '../components/NaiaContext';
 import TechTerm from '../components/TechTerm';
 import LevelHeader from '../components/LevelHeader';
 import LevelShell from '../components/LevelShell';
@@ -64,7 +61,6 @@ export default function Level3({
   const [repairSubStage, setRepairSubStage] = useState<'isolating' | 'closing'>('isolating');
   const [hasScored, setHasScored] = useState(false);
 
-  const stationDock = useStationNaiaDock();
   const onScoreUpdateRef = useRef(onScoreUpdate);
   onScoreUpdateRef.current = onScoreUpdate;
   const hasScoredRef = useRef(hasScored);
@@ -494,30 +490,6 @@ export default function Level3({
               </AnimatePresence>
             </div>
           </div>
-
-          {/* Dynamic Return-to-Room / Airlock CTA portaled into the modal header */}
-          {diegeticMode &&
-            isSuccess &&
-            (() => {
-              const headerBtn = (
-                <div key="exit-room-cta-l3" data-testid="level3-return-room-cta">
-                  <StationCommandButton
-                    onClick={onComplete}
-                    tone="emerald"
-                    label="Voir le sas déverrouillé"
-                    icon={<ArrowRight className="w-3.5 h-3.5" />}
-                    iconPosition="right"
-                    className="!w-auto !h-7 sm:!h-7.5 !px-3 !text-xs !rounded-xl"
-                    hotkeyEnter
-                  />
-                </div>
-              );
-              return stationDock?.headerActionContainer ? (
-                createPortal(headerBtn, stationDock.headerActionContainer)
-              ) : (
-                <div className="mt-3 flex justify-end">{headerBtn}</div>
-              );
-            })()}
 
           {/* Confirm selected sensor button (non-diegetic standalone fallback) */}
           {!diegeticMode && repairPhase === 'idle' && (

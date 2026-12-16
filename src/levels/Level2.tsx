@@ -1,9 +1,7 @@
 import { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { Gauge, Server, ArrowRight, Droplets } from 'lucide-react';
 import NaiaDialogue from '../components/NaiaDialogue';
-import { useStationNaiaDock } from '../components/NaiaContext';
 import TechTerm from '../components/TechTerm';
 import LevelHeader from '../components/LevelHeader';
 import LevelShell from '../components/LevelShell';
@@ -11,7 +9,6 @@ import MissionWorkspace from '../components/MissionWorkspace';
 import LevelSuccessCard from '../components/LevelSuccessCard';
 import InlineFlowmeter from '../components/instruments/InlineFlowmeter';
 import OutletQuarterTurnValve from '../components/instruments/OutletQuarterTurnValve';
-import StationCommandButton from '../v2/components/StationCommandButton';
 import { soundManager } from '../utils/soundManager';
 import { useErrorFeedback } from '../utils/useErrorFeedback';
 import { computeFlowmeterState } from '../utils/instrumentMath';
@@ -59,24 +56,11 @@ export default function Level2({
   const [isOutletOpen, setIsOutletOpen] = useState(false);
   const { errorMsg, isErrorFlash: showError, triggerError, clearError } = useErrorFeedback();
   const [isSuccess, setIsSuccess] = useState(false);
-  const [showExitCta, setShowExitCta] = useState(false);
   const [hasScored, setHasScored] = useState(false);
-  const stationDock = useStationNaiaDock();
 
   useEffect(() => {
     onSolvedStateChange?.(isSuccess);
   }, [isSuccess, onSolvedStateChange]);
-
-  useEffect(() => {
-    if (!diegeticMode || !isSuccess) {
-      setShowExitCta(false);
-      return;
-    }
-    const timer = setTimeout(() => {
-      setShowExitCta(true);
-    }, 520);
-    return () => clearTimeout(timer);
-  }, [diegeticMode, isSuccess]);
 
   const currentFlow = activeValves.reduce((acc, id) => {
     const valve = VALVES.find((v) => v.id === id);
@@ -773,35 +757,6 @@ export default function Level2({
                       <ArrowRight className="w-3 h-3 shrink-0" aria-hidden="true" />
                     </span>
                   </div>
-
-                  {/* Dynamic Return-to-Room CTA portaled cleanly into the modal header (saves an entire bottom row) */}
-                  {diegeticMode &&
-                    showExitCta &&
-                    (() => {
-                      const headerBtn = (
-                        <motion.div
-                          key="exit-room-cta"
-                          initial={{ opacity: 0, x: 6 }}
-                          animate={{ opacity: 1, x: 0, transition: { duration: 0.2 } }}
-                          exit={{ opacity: 0 }}
-                        >
-                          <StationCommandButton
-                            onClick={onComplete}
-                            tone="emerald"
-                            label="Revenir dans la salle"
-                            icon={<ArrowRight className="w-3.5 h-3.5" />}
-                            iconPosition="right"
-                            className="!w-auto !h-7 sm:!h-7.5 !px-3 !text-xs !rounded-xl"
-                            hotkeyEnter
-                          />
-                        </motion.div>
-                      );
-                      return stationDock?.headerActionContainer ? (
-                        createPortal(headerBtn, stationDock.headerActionContainer)
-                      ) : (
-                        <div className="mt-2 flex justify-end">{headerBtn}</div>
-                      );
-                    })()}
                 </div>
               );
             })()}

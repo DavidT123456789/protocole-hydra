@@ -44,9 +44,9 @@ test('getRoomAssetUrls phase filtering isolates alert vs stabilized planes clean
   assert.ok(alertOnly.includes('/v2/rooms/salle1/drawer-desk-front.webp?v=3'));
   assert.ok(alertOnly.includes('/v2/rooms/salle1/drawer-desk-open.webp?v=3'));
   assert.ok(alertOnly.includes('/v2/rooms/salle1/tablet-off.webp?v=9'));
-  assert.ok(alertOnly.includes('/v2/rooms/salle1/tablet-alert.webp?v=10'));
-  assert.ok(alertOnly.includes('/v2/rooms/salle1/tablet-cyan.webp?v=9'));
-  assert.ok(alertOnly.includes('/v2/rooms/salle1/tablet-tactical.webp?v=10'));
+  assert.ok(alertOnly.includes('/v2/rooms/salle1/tablet-alert.webp?v=12'));
+  assert.ok(alertOnly.includes('/v2/rooms/salle1/tablet-cyan.webp?v=12'));
+  assert.ok(alertOnly.includes('/v2/rooms/salle1/tablet-tactical.webp?v=12'));
   assert.ok(alertOnly.includes('/v2/rooms/salle1/prop-badge-clara.webp?v=2'));
   assert.ok(alertOnly.includes('/v2/items/badge-clara.webp?v=2'));
   assert.ok(!alertOnly.includes('/v2/rooms/salle1/far-stabilized.webp?v=5'));

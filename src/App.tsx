@@ -72,6 +72,8 @@ const preloadGameOver = () => import('./levels/GameOver');
 const GameOver = lazy(preloadGameOver);
 const TeacherKitModal = lazy(() => import('./components/TeacherKitModal'));
 
+const DEV_SESSION_STORAGE_KEY = 'hydrosave_dev_session';
+
 function preloadLevel(target: number) {
   if (target === 14) {
     preloadOutro().catch(() => {});
@@ -666,10 +668,25 @@ export default function App() {
 
   // Developer Mode State (verified server-side via /api/dev-auth)
   const [devAnswers, setDevAnswers] = useState<Record<number, string> | null>(null);
+  const devAuthManuallyDisabledRef = useRef(false);
   const isDevMode = devAnswers !== null;
   const setIsDevMode = useCallback((enabled: boolean) => {
-    if (!enabled) setDevAnswers(null);
+    if (!enabled) {
+      devAuthManuallyDisabledRef.current = true;
+      setDevAnswers(null);
+      safeRemoveItem(DEV_SESSION_STORAGE_KEY);
+    }
   }, []);
+  const handleTeacherAuthenticated = useCallback(
+    (answers: Record<number, string>, token?: string) => {
+      devAuthManuallyDisabledRef.current = false;
+      setDevAnswers(answers);
+      if (token) {
+        safeSetItem(DEV_SESSION_STORAGE_KEY, token);
+      }
+    },
+    []
+  );
   const [showDevModal, setShowDevModal] = useState(false);
   const [showTeacherKit, setShowTeacherKit] = useState(false);
   const [skipTitleSplash, setSkipTitleSplash] = useState(false);
@@ -700,6 +717,48 @@ export default function App() {
   useEffect(() => {
     safeRemoveItem('hydrosave_devmode');
     safeRemoveItem('hydrosave_devanswers');
+
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === null || (e.key === DEV_SESSION_STORAGE_KEY && e.newValue === null)) {
+        devAuthManuallyDisabledRef.current = true;
+        setDevAnswers(null);
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+
+    const savedToken = safeGetItem(DEV_SESSION_STORAGE_KEY);
+    if (!savedToken) {
+      return () => window.removeEventListener('storage', handleStorage);
+    }
+
+    const controller = new AbortController();
+    fetch('/api/dev-auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: savedToken }),
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (controller.signal.aborted || devAuthManuallyDisabledRef.current) return;
+        if (res.status === 401) {
+          safeRemoveItem(DEV_SESSION_STORAGE_KEY);
+          return;
+        }
+        if (!res.ok) return;
+        const data = await res.json().catch(() => null);
+        if (controller.signal.aborted || devAuthManuallyDisabledRef.current) return;
+        if (data?.answers && typeof data.answers === 'object') {
+          setDevAnswers(data.answers);
+        }
+      })
+      .catch(() => {
+        // Leave saved token untouched on transient network/abort errors
+      });
+
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      controller.abort();
+    };
   }, []);
 
   const isBlockingOverlayOpen =
@@ -1444,7 +1503,7 @@ export default function App() {
           <TeacherAccessModal
             key="teacher-access-modal"
             isDevMode={isDevMode}
-            onAuthenticated={(answers) => setDevAnswers(answers)}
+            onAuthenticated={handleTeacherAuthenticated}
             onDisableDevMode={() => setIsDevMode(false)}
             onOpenTeacherKit={() => setShowTeacherKit(true)}
             onClose={() => setShowDevModal(false)}

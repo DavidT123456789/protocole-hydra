@@ -324,7 +324,7 @@ export function getSalle4GuideMessage(state: RoomState): {
     return {
       emotion: 'happy',
       message:
-        'Territoire en pleine Symbiose ! La terrasse panoramique à droite est ouverte : passez par la porte pour récupérer votre dossier final.',
+        'Territoire en pleine Symbiose ! La sortie vers la terrasse panoramique est ouverte pour récupérer votre dossier final.',
     };
   }
 
@@ -332,7 +332,7 @@ export function getSalle4GuideMessage(state: RoomState): {
     return {
       emotion: 'neutral',
       message:
-        "Bienvenue dans l'Observatoire Symbiose ! Commencez par la station agritech à gauche pour programmer l'algorithme d'arrosage intelligent.",
+        "Bienvenue dans l'Observatoire Symbiose ! Commencez par repérer le poste dédié à l'algorithme d'arrosage intelligent.",
     };
   }
 
@@ -340,13 +340,13 @@ export function getSalle4GuideMessage(state: RoomState): {
     return {
       emotion: 'neutral',
       message:
-        "L'irrigation est calibrée ! Place au répartiteur maître au centre de la salle pour équilibrer eau, puissance électrique et utilité citoyenne.",
+        "L'irrigation est calibrée ! Trouvez maintenant comment arbitrer l'équilibre global entre eau, énergie et utilité citoyenne.",
     };
   }
 
   return {
     emotion: 'neutral',
     message:
-      "Dernière étape sur le banc de l'Innovation Lab à droite : imaginez et déposez votre propre brevet éco-numérique pour conclure la mission !",
+      "Dernière étape : rejoignez l'espace de conception pour imaginer et déposer votre propre brevet éco-numérique !",
   };
 }

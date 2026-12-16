@@ -1,6 +1,6 @@
 import { useState, useEffect, type CSSProperties } from 'react';
 import { AnimatePresence } from 'motion/react';
-import { Globe, Droplets, CloudSun, Landmark, Megaphone, Zap, AlertTriangle, Minus, Plus, ArrowRight } from 'lucide-react';
+import { Globe, Droplets, CloudSun, Landmark, Megaphone, Zap, AlertTriangle, Minus, Plus } from 'lucide-react';
 import NaiaDialogue from '../components/NaiaDialogue';
 import LevelHeader from '../components/LevelHeader';
 import LevelShell from '../components/LevelShell';
@@ -391,13 +391,9 @@ export default function Level12({ onComplete, onScoreUpdate, onMistake, diegetic
             />
           ) : (
             <StationCommandButton
-              onClick={onComplete}
+              solved
               tone="emerald"
-              label="ARCHIVER & QUITTER"
-              sublabel="Banc Innovation Lab débloqué"
-              icon={<ArrowRight className="w-4 h-4 shrink-0" />}
-              showEnterKey
-              hotkeyEnter
+              label="Répartiteur verrouillé"
             />
           )
         ) : (

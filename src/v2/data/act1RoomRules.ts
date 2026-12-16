@@ -51,7 +51,7 @@ export function getAct1RoomGuideMessage(state: Act1RoomState): {
     return {
       emotion: 'happy',
       message:
-        "Station de pompage 100 % stabilisée ! La porte blindée à droite est déverrouillée : cliquez dessus pour rejoindre le cœur du datacenter HYDRA.",
+        "Station de pompage 100 % stabilisée ! Le sas blindé vient de se déverrouiller : vous pouvez rejoindre le cœur du datacenter HYDRA.",
     };
   }
 
@@ -66,7 +66,7 @@ export function getAct1RoomGuideMessage(state: Act1RoomState): {
     return {
       emotion: 'neutral',
       message:
-        "Badge validé ! Cliquez sur la tablette de relevé sur le bureau pour calculer l'empreinte en eau par image d'HYDRA.",
+        "Badge validé ! Vous pouvez maintenant déverrouiller le terminal de relevé pour mesurer l'empreinte en eau par image d'HYDRA.",
     };
   }
 
@@ -74,13 +74,13 @@ export function getAct1RoomGuideMessage(state: Act1RoomState): {
     return {
       emotion: 'neutral',
       message:
-        "Les calculs sont clairs, mais les conduites vibrent encore ! Inspectez le panneau des 5 vannes sur le mur de gauche (pensez à consulter la note d'atelier).",
+        "Les calculs sont clairs, mais les conduites vibrent encore sous la surpression ! Trouvez comment réguler le débit de refroidissement dans la salle.",
     };
   }
 
   return {
     emotion: 'neutral',
     message:
-      "Le refroidissement est régulé, mais une fuite souterraine vide encore le réseau municipal. Ouvrez la table holographique au centre-droit pour localiser le secteur touché.",
+      "Le refroidissement est régulé, mais une fuite souterraine vide encore le réseau municipal. Repérez le poste permettant d'analyser les capteurs de la ville.",
   };
 }

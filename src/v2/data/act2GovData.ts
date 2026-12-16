@@ -310,7 +310,7 @@ export function getSalle3GuideMessage(state: RoomState): {
     return {
       emotion: 'happy',
       message:
-        "Audit validé et Charte ratifiée ! Les grandes baies vitrées à droite s'ouvrent sur la passerelle de l'Observatoire Symbiose.",
+        "Audit validé et Charte ratifiée ! Le passage vers l'Observatoire Symbiose est désormais ouvert.",
     };
   }
 
@@ -318,13 +318,13 @@ export function getSalle3GuideMessage(state: RoomState): {
     return {
       emotion: 'neutral',
       message:
-        "Avant de relancer l'entraînement, inspectez le grand mur holographique à gauche pour assainir les données et corriger l'inéquité entre quartiers.",
+        "Avant de relancer l'entraînement, il faut assainir les jeux de données et corriger les biais entre quartiers. Explorez la salle pour lancer l'audit.",
     };
   }
 
   return {
     emotion: 'neutral',
     message:
-      "Les données sont propres et équitables ! Approchez-vous du pupitre de la Charte pour sceller la Charte municipale de l'IA Responsable.",
+      "Les données sont propres et équitables ! Il reste à adopter une Charte municipale de l'IA Responsable vraiment contraignante.",
   };
 }

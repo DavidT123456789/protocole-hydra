@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { AnimatePresence } from 'motion/react';
-import { Map, Snowflake, Sun, Building2, Wind, Fan, Droplets, Gauge, AlertTriangle, ArrowRight } from 'lucide-react';
+import { Map, Snowflake, Sun, Building2, Wind, Fan, Droplets, Gauge, AlertTriangle } from 'lucide-react';
 import NaiaDialogue from '../components/NaiaDialogue';
 import TechTerm from '../components/TechTerm';
 import LevelHeader from '../components/LevelHeader';
@@ -445,13 +445,9 @@ export default function Level4({ onComplete, onScoreUpdate, onMistake, diegeticM
             />
           ) : (
             <StationCommandButton
-              onClick={onComplete}
+              solved
               tone="emerald"
-              label="ARCHIVER & QUITTER"
-              sublabel="Télémétrie temporelle débloquée"
-              icon={<ArrowRight className="w-4 h-4 shrink-0" />}
-              showEnterKey
-              hotkeyEnter
+              label="Implantation validée"
             />
           )
         ) : (

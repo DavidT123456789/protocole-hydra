@@ -340,7 +340,7 @@ export const SALLE2_STABILIZATION_REPORTS: Record<
     stationLabel: 'Mur de Télémétrie Réseau',
     summary:
       "Décaler les entraînements énergivores vers une plage horaire durablement peu carbonée réduit fortement les émissions de CO₂ pour un même calcul.",
-    glossaryTerms: ['Cloud', 'Machine Learning'],
+    glossaryTerms: ['Cloud', 'Machine Learning', 'Télémétrie'],
   },
   6: {
     level: 6,
@@ -348,7 +348,7 @@ export const SALLE2_STABILIZATION_REPORTS: Record<
     stationLabel: 'Cœur de Routage IA',
     summary:
       "Adapter l'outil à chaque tâche (règles simples, modèle spécialisé ou grand modèle réservé aux synthèses complexes) divise la facture énergétique sans sacrifier la précision.",
-    glossaryTerms: ['LLM', 'Algorithme', 'IA'],
+    glossaryTerms: ['LLM', 'Algorithme', 'IA', 'Requête'],
   },
   7: {
     level: 7,
@@ -501,7 +501,7 @@ export function getSalle2GuideMessage(state: RoomState): {
     return {
       emotion: 'happy',
       message:
-        "Cœur du datacenter 100 % assaini ! L'ascenseur panoramique à droite est déverrouillé pour rejoindre la Salle de Gouvernance.",
+        "Cœur du datacenter 100 % assaini ! L'accès vers la Salle de Gouvernance est désormais déverrouillé.",
     };
   }
 
@@ -510,31 +510,31 @@ export function getSalle2GuideMessage(state: RoomState): {
       return {
         emotion: 'neutral',
         message:
-          "Inspectez d'abord la console cartographique en bas à gauche pour relocaliser les gros entraînements d'HYDRA vers un site sobre et réactif.",
+          "Il faut d'abord relocaliser les gros entraînements d'HYDRA vers un site sobre et réactif. Repérez le poste dédié à l'implantation géographique.",
       };
     case 5:
       return {
         emotion: 'neutral',
         message:
-          "Les serveurs secondaires tournent encore en pleine pointe carbonée ! Ouvrez le mur de télémétrie à gauche pour replanifier l'entraînement.",
+          "Les serveurs secondaires tournent encore en pleine pointe carbonée ! Trouvez la console permettant de replanifier l'entraînement sur un créneau plus propre.",
       };
     case 6:
       return {
         emotion: 'neutral',
         message:
-          "Le cœur neural central dirige toutes les requêtes vers un LLM géant ! Cliquez sur la colonne centrale pour équilibrer les architectures.",
+          "HYDRA dirige toutes ses requêtes vers un LLM géant ! Repérez le poste de routage pour équilibrer les architectures selon les tâches.",
       };
     case 7:
       return {
         emotion: 'neutral',
         message:
-          "Un nœud local signale une panne et HYDRA veut commander un serveur neuf ! Inspectez l'établi matériel au premier plan.",
+          "Un nœud local signale une panne et HYDRA veut commander un serveur neuf ! Trouvez où diagnostiquer le matériel défaillant.",
       };
     default:
       return {
         emotion: 'neutral',
         message:
-          "Dernier point chaud ici : l'échangeur thermique à droite rejette encore de la vapeur. Raccordez-le en boucle fermée pour passer à la gouvernance.",
+          "Dernier point chaud ici : de la vapeur s'échappe encore du circuit thermique. Repérez comment raccorder la chaleur perdue en boucle fermée.",
       };
   }
 }

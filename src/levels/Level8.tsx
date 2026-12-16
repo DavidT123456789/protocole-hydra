@@ -387,13 +387,9 @@ export default function Level8({ onComplete, onScoreUpdate, onMistake, diegeticM
             />
           ) : (
             <StationCommandButton
-              onClick={onComplete}
+              solved
               tone="emerald"
-              label="DÉVERROUILLER L'ATRIUM"
-              sublabel="5/5 systèmes HYDRA stabilisés"
-              icon={<ArrowRight className="w-4 h-4 shrink-0" />}
-              showEnterKey
-              hotkeyEnter
+              label="Boucle thermique activée"
             />
           )
         ) : (

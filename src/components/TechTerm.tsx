@@ -96,6 +96,18 @@ export const TERMS_DICTIONARY: Record<string, { title: string; definition: strin
   'Chaleur fatale': {
     title: 'Chaleur fatale (Chaleur perdue)',
     definition: 'Chaleur résiduelle inévitablement produite par le fonctionnement des machines (comme les serveurs). Au lieu de la gaspiller dans l\'air, on peut la récupérer pour chauffer des logements ou des piscines.'
+  },
+  'Eau indirecte': {
+    title: 'Eau indirecte (Électricité)',
+    definition: 'Eau consommée en amont pour produire l’électricité qui alimente les serveurs (refroidissement des centrales thermiques et nucléaires, évaporation des barrages hydroélectriques).'
+  },
+  'Télémétrie': {
+    title: 'Télémétrie',
+    definition: 'Mesure et transmission à distance de données techniques (température, débit, consommation électrique) par des capteurs pour surveiller un système en temps réel.'
+  },
+  'Requête': {
+    title: 'Requête',
+    definition: 'Demande envoyée par un appareil à un serveur distant via Internet (générer une image, traiter un prompt, afficher une page), qui déclenche un calcul et renvoie une réponse.'
   }
 };
 

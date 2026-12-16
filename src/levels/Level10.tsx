@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { CheckCircle2, Scale, Stamp, FileSignature, ArrowRight } from 'lucide-react';
+import { CheckCircle2, Scale, Stamp, FileSignature } from 'lucide-react';
 import NaiaDialogue from '../components/NaiaDialogue';
 import TechTerm from '../components/TechTerm';
 import LevelHeader from '../components/LevelHeader';
@@ -233,13 +233,9 @@ export default function Level10({ onComplete, onScoreUpdate, onMistake, diegetic
             />
           ) : (
             <StationCommandButton
-              onClick={onComplete}
+              solved
               tone="emerald"
-              label="OUVRIR LE PONT SYMBIOSE"
-              sublabel="Charte adoptée — Acte IV prêt"
-              icon={<ArrowRight className="w-4 h-4 shrink-0" />}
-              showEnterKey
-              hotkeyEnter
+              label="Charte adoptée"
             />
           )
         ) : (

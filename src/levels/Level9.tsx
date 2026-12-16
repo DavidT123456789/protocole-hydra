@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Database, Filter, Trash2, Scale, ShieldAlert, ArrowRight } from 'lucide-react';
+import { Database, Filter, Trash2, Scale, ShieldAlert } from 'lucide-react';
 import NaiaDialogue from '../components/NaiaDialogue';
 import TechTerm from '../components/TechTerm';
 import LevelHeader from '../components/LevelHeader';
@@ -362,13 +362,9 @@ export default function Level9({ onComplete, onScoreUpdate, onMistake, diegeticM
                 />
               ) : (
                 <StationCommandButton
-                  onClick={onComplete}
+                  solved
                   tone="emerald"
-                  label="ARCHIVER & QUITTER"
-                  sublabel="Pupitre de la Charte débloqué"
-                  icon={<ArrowRight className="w-4 h-4 shrink-0" />}
-                  showEnterKey
-                  hotkeyEnter
+                  label="Données auditées et équilibrées"
                 />
               )
             ) : (

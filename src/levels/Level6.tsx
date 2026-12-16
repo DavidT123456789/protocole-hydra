@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { BrainCircuit, Zap, GitFork, Cpu, ListChecks, Target, ArrowRight } from 'lucide-react';
+import { BrainCircuit, Zap, GitFork, Cpu, ListChecks, Target } from 'lucide-react';
 import NaiaDialogue from '../components/NaiaDialogue';
 import TechTerm from '../components/TechTerm';
 import LevelHeader from '../components/LevelHeader';
@@ -172,7 +172,7 @@ export default function Level6({ onComplete, onScoreUpdate, onMistake, diegeticM
           variant={diegeticMode ? 'minimal' : 'default'}
           message={
             <>
-              HYDRA envoie encore toutes ses requêtes vers un énorme <TechTerm term="LLM" />, même pour de simples filtres ! La télémétrie se met à jour lorsque vous testez le déploiement.
+              HYDRA envoie encore toutes ses <TechTerm term="Requête">requêtes</TechTerm> vers un énorme <TechTerm term="LLM" />, même pour de simples filtres ! La <TechTerm term="Télémétrie">télémétrie</TechTerm> se met à jour lorsque vous testez le déploiement.
             </>
           }
           reaction={errorMsg ? { message: errorMsg, emotion: 'alert' } : null}
@@ -407,13 +407,9 @@ export default function Level6({ onComplete, onScoreUpdate, onMistake, diegeticM
             />
           ) : (
             <StationCommandButton
-              onClick={onComplete}
+              solved
               tone="emerald"
-              label="ARCHIVER & QUITTER"
-              sublabel="Banc de maintenance matériel débloqué"
-              icon={<ArrowRight className="w-4 h-4 shrink-0" />}
-              showEnterKey
-              hotkeyEnter
+              label="Routage déployé"
             />
           )
         ) : (

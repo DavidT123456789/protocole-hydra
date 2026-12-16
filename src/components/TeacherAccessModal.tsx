@@ -7,7 +7,7 @@ import { UI_SURFACES } from '../utils/uiTheme';
 
 interface TeacherAccessModalProps {
   isDevMode: boolean;
-  onAuthenticated: (answers: Record<number, string>) => void;
+  onAuthenticated: (answers: Record<number, string>, token?: string) => void;
   onDisableDevMode: () => void;
   onOpenTeacherKit: () => void;
   onClose: () => void;
@@ -79,7 +79,7 @@ export default function TeacherAccessModal({
         return;
       }
       if (data?.answers && typeof data.answers === 'object') {
-        onAuthenticated(data.answers);
+        onAuthenticated(data.answers, typeof data.token === 'string' ? data.token : undefined);
         soundManager.playBadgeUnlock();
         onClose();
       } else {
@@ -122,7 +122,7 @@ export default function TeacherAccessModal({
         return;
       }
       if (data?.answers && typeof data.answers === 'object') {
-        onAuthenticated(data.answers);
+        onAuthenticated(data.answers, typeof data.token === 'string' ? data.token : undefined);
         soundManager.playBadgeUnlock();
         onClose();
       } else {

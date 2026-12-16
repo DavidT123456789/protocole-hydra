@@ -11,6 +11,9 @@ const GLOSSARY_INLINE_ALIASES: Record<string, string[]> = {
   Serveur: ['serveurs'],
   Algorithme: ['algorithmes'],
   Prompt: ['prompts'],
+  'Eau indirecte': ['eau indirecte', 'indirecte des centrales'],
+  Télémétrie: ['télémétrique', 'télémétriques'],
+  Requête: ['requêtes'],
 };
 
 const CASE_SENSITIVE_ACRONYMS = new Set(['IA', 'LLM', 'GPU', 'CPU', 'RAM', 'PUE', 'DEEE']);

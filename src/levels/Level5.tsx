@@ -515,13 +515,9 @@ export default function Level5({ onComplete, onScoreUpdate, onMistake, diegeticM
             />
           ) : (
             <StationCommandButton
-              onClick={onComplete}
+              solved
               tone="emerald"
-              label="ARCHIVER & QUITTER"
-              sublabel="Cœur de routage IA débloqué"
-              icon={<ArrowRight className="w-4 h-4 shrink-0" />}
-              showEnterKey
-              hotkeyEnter
+              label="Créneau validé"
             />
           )
         ) : (

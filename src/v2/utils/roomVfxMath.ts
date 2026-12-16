@@ -142,7 +142,54 @@ export interface CoverAlignedSvgQuad {
   viewBox: string;
   preserveAspectRatio: 'none' | 'xMidYMid slice';
   points: string;
+  pathD: string;
   scaleY: number;
+}
+
+function fmtCoord(n: number): number {
+  return Number(n.toFixed(3));
+}
+
+function buildRoundedPolygonPathD(
+  vertices: Array<[number, number]>,
+  cornerRadius: number
+): string {
+  const count = vertices.length;
+  if (count === 0) return '';
+  if (count < 3 || !Number.isFinite(cornerRadius) || cornerRadius <= 0) {
+    const segs = vertices.map(([x, y], i) => `${i === 0 ? 'M' : 'L'} ${fmtCoord(x)} ${fmtCoord(y)}`);
+    segs.push('Z');
+    return segs.join(' ');
+  }
+
+  const parts: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const prev = vertices[(i - 1 + count) % count];
+    const curr = vertices[i];
+    const next = vertices[(i + 1) % count];
+    const v1x = prev[0] - curr[0];
+    const v1y = prev[1] - curr[1];
+    const v2x = next[0] - curr[0];
+    const v2y = next[1] - curr[1];
+    const l1 = Math.hypot(v1x, v1y);
+    const l2 = Math.hypot(v2x, v2y);
+
+    if (l1 === 0 || l2 === 0) {
+      parts.push(`${i === 0 ? 'M' : 'L'} ${fmtCoord(curr[0])} ${fmtCoord(curr[1])}`);
+      continue;
+    }
+
+    const r = Math.min(cornerRadius, l1 * 0.45, l2 * 0.45);
+    const ax = curr[0] + (v1x / l1) * r;
+    const ay = curr[1] + (v1y / l1) * r;
+    const bx = curr[0] + (v2x / l2) * r;
+    const by = curr[1] + (v2y / l2) * r;
+    parts.push(
+      `${i === 0 ? 'M' : 'L'} ${fmtCoord(ax)} ${fmtCoord(ay)} Q ${fmtCoord(curr[0])} ${fmtCoord(curr[1])} ${fmtCoord(bx)} ${fmtCoord(by)}`
+    );
+  }
+  parts.push('Z');
+  return parts.join(' ');
 }
 
 /**
@@ -153,8 +200,19 @@ export interface CoverAlignedSvgQuad {
  */
 export function buildCoverAlignedSvgQuad(
   points: string,
-  sourceAspectRatio?: number
+  sourceAspectRatio?: number,
+  cornerRadius = 0
 ): CoverAlignedSvgQuad {
+  const parsedVertices: Array<[number, number]> = [];
+  for (const pair of points.trim().split(/\s+/)) {
+    const [rawX, rawY] = pair.split(',');
+    const x = Number(rawX);
+    const y = Number(rawY);
+    if (Number.isFinite(x) && Number.isFinite(y)) {
+      parsedVertices.push([x, y]);
+    }
+  }
+
   if (
     !sourceAspectRatio ||
     !Number.isFinite(sourceAspectRatio) ||
@@ -164,28 +222,23 @@ export function buildCoverAlignedSvgQuad(
       viewBox: '0 0 100 100',
       preserveAspectRatio: 'none',
       points,
+      pathD: buildRoundedPolygonPathD(parsedVertices, cornerRadius),
       scaleY: 1,
     };
   }
 
   const scaleY = 1 / sourceAspectRatio;
   const viewBoxHeight = Number((100 * scaleY).toFixed(4));
-  const projectedPoints = points
-    .trim()
-    .split(/\s+/)
-    .map((pair) => {
-      const [rawX, rawY] = pair.split(',');
-      const x = Number(rawX);
-      const y = Number(rawY);
-      if (!Number.isFinite(x) || !Number.isFinite(y)) return pair;
-      return `${Number(x.toFixed(3))},${Number((y * scaleY).toFixed(3))}`;
-    })
-    .join(' ');
+  const projectedVertices: Array<[number, number]> = parsedVertices.map(([x, y]) => [
+    fmtCoord(x),
+    fmtCoord(y * scaleY),
+  ]);
 
   return {
     viewBox: `0 0 100 ${viewBoxHeight}`,
     preserveAspectRatio: 'xMidYMid slice',
-    points: projectedPoints,
+    points: projectedVertices.map(([x, y]) => `${x},${y}`).join(' '),
+    pathD: buildRoundedPolygonPathD(projectedVertices, cornerRadius),
     scaleY,
   };
 }

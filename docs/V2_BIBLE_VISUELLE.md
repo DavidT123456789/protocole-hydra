@@ -110,7 +110,7 @@ Tous les décors et plans de cinématiques sont au ratio **16:9**. Les portraits
 - `public/v2/characters/clara-portrait.webp` *(1:1)* — Portrait redressé de Clara (extrait du badge) pour l'identification et le profil connecté du terminal.
 
 ### Glossaire Illustré (`public/v2/glossary/`)
-- **22 vignettes BD 2.5D isométriques** (`640×640 px` WebP détouré, ~33–95 Ko chacune) couvrant 100 % de `TERMS_DICTIONARY`, posées directement sans second fond dans `GlossaryModal` avec zoom HD au clic (Option B : infobulle en jeu `<TechTerm>` conservée légère et textuelle).
+- **25 vignettes BD 2.5D isométriques** (`640×640 px` WebP détouré, ~33–95 Ko chacune) couvrant 100 % de `TERMS_DICTIONARY`, posées directement sans second fond dans `GlossaryModal` avec zoom HD au clic (Option B : infobulle en jeu `<TechTerm>` conservée légère et textuelle).
 
 ### Salle 2 — Cœur du Datacenter HYDRA (`Acte II`, N4–N8)
 - `public/v2/rooms/salle2/far-alert.webp`, `mid-alert.webp`, `near-alert.webp` & équivalents `*-stabilized.webp` alignés au pixel près.

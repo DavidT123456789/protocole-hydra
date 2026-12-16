@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Code2, BrainCircuit, BookOpen, CheckCircle2, RotateCcw, CloudRain, Sun, Play, Loader2, XCircle, Droplets, ChevronDown, ArrowRight } from 'lucide-react';
+import { Code2, BrainCircuit, BookOpen, CheckCircle2, RotateCcw, CloudRain, Sun, Play, Loader2, XCircle, Droplets, ChevronDown } from 'lucide-react';
 import NaiaDialogue from '../components/NaiaDialogue';
 import TechTerm from '../components/TechTerm';
 import LevelHeader from '../components/LevelHeader';
@@ -692,13 +692,9 @@ export default function Level11({ onComplete, onScoreUpdate, onMistake, diegetic
       </div>
     ) : (
       <StationCommandButton
-        onClick={onComplete}
+        solved
         tone="emerald"
-        label="ARCHIVER & QUITTER"
-        sublabel="Répartiteur global débloqué"
-        icon={<ArrowRight className="w-4 h-4 shrink-0" />}
-        showEnterKey
-        hotkeyEnter
+        label="Algorithme déployé"
       />
     )
   ) : (

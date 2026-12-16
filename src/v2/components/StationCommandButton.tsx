@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { CheckCircle2 } from 'lucide-react';
 import { UI_BUTTONS } from '../../utils/uiTheme';
 
 export type StationCommandTone = 'cyan' | 'amber' | 'sky' | 'emerald';
@@ -10,6 +11,7 @@ interface StationCommandButtonProps {
   iconPosition?: 'left' | 'right';
   disabled?: boolean;
   isError?: boolean;
+  solved?: boolean;
   hotkeyEnter?: boolean;
   type?: 'button' | 'submit';
   onClick?: () => void;
@@ -38,6 +40,7 @@ export default function StationCommandButton({
   iconPosition,
   disabled = false,
   isError = false,
+  solved = false,
   hotkeyEnter = false,
   type = 'button',
   onClick,
@@ -47,7 +50,7 @@ export default function StationCommandButton({
   const onClickRef = useRef(onClick);
   onClickRef.current = onClick;
 
-  const isActive = !disabled && !isError;
+  const isActive = !disabled && !isError && !solved;
 
   useEffect(() => {
     if (!hotkeyEnter || !isActive) return;
@@ -85,6 +88,19 @@ export default function StationCommandButton({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [hotkeyEnter, isActive]);
+
+  if (solved) {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className={`w-full h-9.5 sm:h-9 px-3.5 rounded-lg text-[13px] font-sans font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap select-none bg-emerald-500/15 border border-emerald-400/45 text-emerald-200 ${className}`.trim()}
+      >
+        <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-300" aria-hidden="true" />
+        <span className="truncate">{label}</span>
+      </div>
+    );
+  }
 
   const surfaceClass = isError
     ? UI_BUTTONS.error

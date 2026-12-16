@@ -194,7 +194,8 @@ async function startServer() {
       return;
     }
 
-    res.json({ answers: DEV_ANSWERS, mode: result.mode });
+    const token = await devAuthStore.issueSessionToken(process.env.DEV_PASSWORD);
+    res.json({ answers: DEV_ANSWERS, mode: result.mode, token });
   });
 
   // POST /api/dev-auth
@@ -204,8 +205,8 @@ async function startServer() {
       return;
     }
 
-    const result = await devAuthStore.verifyPassword(
-      req.body.password,
+    const result = await devAuthStore.authenticateRequest(
+      req.body,
       process.env.DEV_PASSWORD
     );
 
@@ -220,7 +221,7 @@ async function startServer() {
       return;
     }
 
-    res.json({ answers: DEV_ANSWERS, mode: result.mode });
+    res.json({ answers: DEV_ANSWERS, mode: result.mode, token: result.token });
   });
 
   // POST /api/evaluate

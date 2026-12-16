@@ -187,13 +187,15 @@ export default function Level13({
   const genRequestIdRef = useRef(0);
   const genAbortRef = useRef<AbortController | null>(null);
 
+  const isSolved = status === 'final' && Boolean(evaluation && evaluation.score >= 50) && !isGeneratingImage;
+
   useEffect(() => {
-    if (idea) {
-      safeSetItem(LAB_DRAFT_STORAGE_KEY, idea);
-    } else {
+    if (isSolved || !idea) {
       safeRemoveItem(LAB_DRAFT_STORAGE_KEY);
+    } else {
+      safeSetItem(LAB_DRAFT_STORAGE_KEY, idea);
     }
-  }, [idea]);
+  }, [idea, isSolved]);
 
   useEffect(() => {
     return () => {
@@ -215,7 +217,6 @@ export default function Level13({
   const isIdeaValid = trimmedIdeaLen >= MIN_IDEA_LENGTH && trimmedIdeaLen <= MAX_IDEA_LENGTH;
   const labWaterMl = Math.round((labDraftCount * DRAFT_WATER_ML + labImageCount * IMAGE_WATER_ML) * 10) / 10;
   const formatWaterMl = (ml: number) => `${ml.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} mL`;
-  const isSolved = status === 'final' && Boolean(evaluation && evaluation.score >= 50);
 
   useEffect(() => {
     onSolvedStateChange?.(isSolved);
@@ -1133,8 +1134,6 @@ export default function Level13({
                       <ArrowRight className="w-4 h-4 shrink-0" />
                     )
                   }
-                  showEnterKey={!(evaluation.score >= 50 && isGeneratingImage)}
-                  hotkeyEnter={!(evaluation.score >= 50 && isGeneratingImage)}
                 />
               </div>
             </div>

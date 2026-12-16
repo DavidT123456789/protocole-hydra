@@ -128,6 +128,8 @@ describe('act1RoomRules', () => {
       'Refroidissement',
       'Serveur',
       'Hydrologie',
+      'Eau indirecte',
+      'Requête',
     ]);
 
     for (const item of ACT1_ITEMS) {

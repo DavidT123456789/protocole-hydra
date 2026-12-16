@@ -81,7 +81,6 @@ export default function DiegeticStationModal({
   );
   const [isBadgeHovered, setIsBadgeHovered] = useState(false);
   const [naiaDockContainer, setNaiaDockContainer] = useState<HTMLDivElement | null>(null);
-  const [headerActionContainer, setHeaderActionContainer] = useState<HTMLDivElement | null>(null);
   const popoverAreaRef = useRef<HTMLDivElement>(null);
   const scanTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scanBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -95,11 +94,10 @@ export default function DiegeticStationModal({
   const stationNaiaDockValue = useMemo(
     () => ({
       dockContainer: naiaDockContainer,
-      headerActionContainer,
       isLocked: isGateActive,
       dockPlacement: naiaDockPlacement,
     }),
-    [naiaDockContainer, headerActionContainer, isGateActive, naiaDockPlacement]
+    [naiaDockContainer, isGateActive, naiaDockPlacement]
   );
 
   // Enforce DOM inert on underlying exercise layer while lock screen is active
@@ -182,6 +180,55 @@ export default function DiegeticStationModal({
       p === 'missing' || (p === 'hydra' && hydraStatus !== 'synced') ? null : p
     );
   }, [isSolved, hydraStatus]);
+
+  useEffect(() => {
+    if (!isSolved || isGateActive || openPopover) return;
+
+    let armTimer: ReturnType<typeof setTimeout> | null = null;
+    let isArmed = false;
+    armTimer = setTimeout(() => {
+      isArmed = true;
+    }, 320);
+
+    const handleEnterClose = (e: KeyboardEvent) => {
+      if (
+        !isArmed ||
+        e.key !== 'Enter' ||
+        e.repeat ||
+        e.defaultPrevented ||
+        e.altKey ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.shiftKey
+      ) {
+        return;
+      }
+
+      const activeEl = document.activeElement as HTMLElement | null;
+      if (
+        activeEl &&
+        (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A'].includes(activeEl.tagName) ||
+          activeEl.isContentEditable)
+      ) {
+        return;
+      }
+
+      const openModals = document.querySelectorAll('[role="dialog"][aria-modal="true"]').length;
+      if (openModals > 1) {
+        return;
+      }
+
+      e.preventDefault();
+      soundManager.playClick();
+      onClose();
+    };
+
+    window.addEventListener('keydown', handleEnterClose);
+    return () => {
+      if (armTimer) clearTimeout(armTimer);
+      window.removeEventListener('keydown', handleEnterClose);
+    };
+  }, [isSolved, isGateActive, openPopover, onClose]);
 
   const hasCollectedDocs = collectedDocuments.length > 0;
   const hasMissingDocs = missingDocuments.length > 0;
@@ -313,17 +360,26 @@ export default function DiegeticStationModal({
           }`}
         >
           <div className="flex items-center gap-3 min-w-0">
-            <button
+            <motion.button
               type="button"
+              data-testid="station-return-room-btn"
+              data-solved={isSolved ? 'true' : 'false'}
+              aria-label={isSolved ? 'Revenir dans la salle (poste stabilisé)' : 'Revenir dans la salle'}
+              animate={!prefersReducedMotion && isSolved ? { scale: [1, 1.07, 1] } : { scale: 1 }}
+              transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
               onClick={() => {
                 soundManager.playClick();
                 onClose();
               }}
-              className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-lg shrink-0 whitespace-nowrap ${UI_SURFACES.subtleButton}`}
+              className={`inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg shrink-0 whitespace-nowrap transition-all duration-200 cursor-pointer ${
+                isSolved
+                  ? 'font-semibold bg-emerald-600/90 hover:bg-emerald-500 active:bg-emerald-700 text-white border border-emerald-300/50 shadow-[0_0_16px_rgba(16,185,129,0.35)]'
+                  : `font-medium ${UI_SURFACES.subtleButton}`
+              }`}
             >
               <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
               <span>Salle</span>
-            </button>
+            </motion.button>
 
             <div className="flex items-center gap-2 min-w-0">
               <h2 className="font-display text-lg sm:text-[21px] font-bold text-[#f4ede0] tracking-[0.02em] leading-none truncate">
@@ -637,13 +693,6 @@ export default function DiegeticStationModal({
                     </AnimatePresence>
                   </div>
                 )}
-                {/* Dynamic Station Header Action Slot (e.g. post-solve Return-to-Room CTA) */}
-                <div
-                  ref={setHeaderActionContainer}
-                  data-testid="station-header-action-slot"
-                  className="empty:hidden flex items-center"
-                />
-
                 {/* Connected User Account Corner (top-right OS session avatar + name after badge unlock) */}
                 {requiredKeyItem && (
                   <motion.button

@@ -179,6 +179,8 @@ export interface RoomHotspot {
     points: string;
     /** Ratio natif (largeur/hauteur) du sprite plein cadre associé pour caler l'overlay SVG en object-cover (xMidYMid slice) */
     sourceAspectRatio?: number;
+    /** Rayon d'arrondi des coins en unités % X du viewBox (largeur du sprite), pour épouser les biseaux arrondis */
+    cornerRadius?: number;
   };
   /** Sprites plein cadre RGBA (object-cover) soudés au plan pour changer réellement l'état d'un écran physique */
   screenStates?: {

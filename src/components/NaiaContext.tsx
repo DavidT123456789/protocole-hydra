@@ -18,7 +18,6 @@ export function useNaiaHints() {
 
 export interface StationNaiaDockContextValue {
   dockContainer: HTMLDivElement | null;
-  headerActionContainer?: HTMLDivElement | null;
   isLocked: boolean;
   dockPlacement?: 'top' | 'left';
 }

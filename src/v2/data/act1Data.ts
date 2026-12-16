@@ -238,12 +238,13 @@ export const ACT1_HOTSPOTS: RoomHotspot[] = [
       points:
         '2.79,75.34 12.16,73.65 13.94,84.88 4.55,88.36',
       sourceAspectRatio: 2684 / 1536,
+      cornerRadius: 0.34,
     },
     screenStates: {
       offSrc: '/v2/rooms/salle1/tablet-off.webp?v=9',
-      lockedHoverSrc: '/v2/rooms/salle1/tablet-alert.webp?v=10',
-      activeSrc: '/v2/rooms/salle1/tablet-cyan.webp?v=9',
-      completedSrc: '/v2/rooms/salle1/tablet-tactical.webp?v=10',
+      lockedHoverSrc: '/v2/rooms/salle1/tablet-alert.webp?v=12',
+      activeSrc: '/v2/rooms/salle1/tablet-cyan.webp?v=12',
+      completedSrc: '/v2/rooms/salle1/tablet-tactical.webp?v=12',
     },
   },
   {
@@ -330,7 +331,7 @@ export const ACT1_STABILIZATION_REPORTS: Record<1 | 2 | 3, StabilizationReport> 
     stationLabel: 'Tablette de relevé',
     summary:
       "La consommation d'eau directe (refroidissement) et indirecte (électricité) d'une requête IA paraît minime à l'unité, mais devient massive à l'échelle de milliards d'usages.",
-    glossaryTerms: ['IA', 'Datacenter', 'Refroidissement'],
+    glossaryTerms: ['IA', 'Datacenter', 'Refroidissement', 'Eau indirecte', 'Requête'],
   },
   2: {
     level: 2,

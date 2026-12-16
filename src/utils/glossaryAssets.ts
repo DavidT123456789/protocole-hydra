@@ -25,6 +25,9 @@ export const GLOSSARY_TERM_IMAGES: Record<string, string> = {
   'Eau ultra-pure': '/v2/glossary/eau-ultra-pure.webp',
   Latence: '/v2/glossary/latence.webp',
   'Chaleur fatale': '/v2/glossary/chaleur-fatale.webp',
+  'Eau indirecte': '/v2/glossary/eau-indirecte.webp',
+  Télémétrie: '/v2/glossary/telemetrie.webp',
+  Requête: '/v2/glossary/requete.webp',
 };
 
 export function getGlossaryTermImage(term: string): string | undefined {

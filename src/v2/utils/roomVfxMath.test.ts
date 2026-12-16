@@ -244,6 +244,9 @@ test('buildCoverAlignedSvgQuad mirrors object-cover slicing when sourceAspectRat
   assert.equal(fallback.preserveAspectRatio, 'none');
   assert.equal(fallback.points, rawPoints);
   assert.equal(fallback.scaleY, 1);
+  assert.ok(fallback.pathD.startsWith('M '));
+  assert.ok(fallback.pathD.endsWith(' Z'));
+  assert.equal(fallback.pathD.includes(' Q '), false);
 
   const aligned = buildCoverAlignedSvgQuad(rawPoints, 2684 / 1536);
   assert.equal(aligned.preserveAspectRatio, 'xMidYMid slice');
@@ -252,6 +255,23 @@ test('buildCoverAlignedSvgQuad mirrors object-cover slicing when sourceAspectRat
   const firstPair = aligned.points.split(' ')[0].split(',').map(Number);
   assert.equal(firstPair[0], 2.79);
   assert.ok(Math.abs(firstPair[1] - 75.34 * (1536 / 2684)) < 0.002);
+  assert.equal(aligned.pathD.includes(' Q '), false);
+
+  const rounded = buildCoverAlignedSvgQuad(rawPoints, 2684 / 1536, 0.34);
+  assert.ok(rounded.pathD.startsWith('M '));
+  assert.ok(rounded.pathD.endsWith(' Z'));
+  assert.equal((rounded.pathD.match(/ Q /g) ?? []).length, 4);
+  const coordMatches = [...rounded.pathD.matchAll(/(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)/g)];
+  const minX = 2.79;
+  const maxX = 13.94;
+  const minY = 73.65 * (1536 / 2684);
+  const maxY = 88.36 * (1536 / 2684);
+  for (const match of coordMatches) {
+    const x = Number(match[1]);
+    const y = Number(match[2]);
+    assert.ok(x >= minX - 1e-3 && x <= maxX + 1e-3);
+    assert.ok(y >= minY - 1e-3 && y <= maxY + 1e-3);
+  }
 });
 
 

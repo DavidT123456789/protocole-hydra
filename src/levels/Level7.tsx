@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Wrench, Trash2, Archive, Cpu, MemoryStick, HardDrive, Recycle, RefreshCw, Microchip, Tag, Droplets, ArrowRight } from 'lucide-react';
+import { Wrench, Trash2, Archive, Cpu, MemoryStick, HardDrive, Recycle, RefreshCw, Microchip, Tag, Droplets } from 'lucide-react';
 import NaiaDialogue from '../components/NaiaDialogue';
 import TechTerm from '../components/TechTerm';
 import LevelHeader from '../components/LevelHeader';
@@ -367,7 +367,7 @@ export default function Level7({ onComplete, onScoreUpdate, onMistake, diegeticM
           </motion.div>
         )}
 
-        {step === 3 && (
+        {(step === 3 || (diegeticMode && step === 4)) && (
           <motion.div key="l7-step-3" {...STEP_PANEL_MOTION} className={diegeticMode ? 'space-y-3' : 'space-y-4'}>
             {/* Comparatif visuel d'eau virtuelle économisée */}
             <div className={`bg-slate-950/85 border border-emerald-500/30 rounded-xl ${diegeticMode ? 'p-2.5 space-y-1.5' : 'p-3.5 space-y-2.5'}`}>
@@ -431,19 +431,40 @@ export default function Level7({ onComplete, onScoreUpdate, onMistake, diegeticM
               ].map((opt) => {
                 const Icon = opt.icon;
                 const isSelected = selectedDisposal === opt.id;
+                const isLockedSolved = diegeticMode && step === 4;
                 return (
                   <button
                     key={opt.id}
                     type="button"
-                    onClick={() => { soundManager.playClick(); setSelectedDisposal(opt.id); clearError(); }}
-                    className={`${diegeticMode ? 'p-3.5 sm:p-4 gap-2' : 'p-5 gap-3'} rounded-xl border-2 text-center transition-all flex flex-col items-center active:scale-[0.985] ${
+                    disabled={isLockedSolved}
+                    onClick={() => {
+                      if (isLockedSolved) return;
+                      soundManager.playClick();
+                      setSelectedDisposal(opt.id);
+                      clearError();
+                    }}
+                    className={`${diegeticMode ? 'p-3.5 sm:p-4 gap-2' : 'p-5 gap-3'} rounded-xl border-2 text-center transition-all flex flex-col items-center ${
+                      isLockedSolved ? 'cursor-default' : 'active:scale-[0.985]'
+                    } ${
                       isSelected
-                        ? 'bg-cyan-950/30 border-cyan-400 scale-[1.02]'
+                        ? isLockedSolved
+                          ? 'bg-emerald-950/35 border-emerald-400'
+                          : 'bg-cyan-950/30 border-cyan-400 scale-[1.02]'
+                        : isLockedSolved
+                        ? 'bg-slate-950/60 border-slate-800/70 opacity-50'
                         : 'bg-slate-950 border-slate-800 hover:border-slate-600'
                     }`}
                   >
                     <div className={`${diegeticMode ? 'p-2.5' : 'p-3'} rounded-full bg-slate-900`}>
-                      <Icon className={`${diegeticMode ? 'w-5 h-5' : 'w-6 h-6'} ${isSelected ? 'text-cyan-400' : 'text-slate-400'}`} />
+                      <Icon
+                        className={`${diegeticMode ? 'w-5 h-5' : 'w-6 h-6'} ${
+                          isSelected
+                            ? isLockedSolved
+                              ? 'text-emerald-300'
+                              : 'text-cyan-400'
+                            : 'text-slate-400'
+                        }`}
+                      />
                     </div>
                     <h3 className="font-bold text-white text-sm">{opt.name}</h3>
                     <p className="text-xs text-slate-400 flex-1 leading-relaxed">{opt.desc}</p>
@@ -453,15 +474,23 @@ export default function Level7({ onComplete, onScoreUpdate, onMistake, diegeticM
             </div>
 
             {diegeticMode ? (
-              <StationCommandButton
-                onClick={handleValidateStep3}
-                tone="cyan"
-                disabled={!selectedDisposal}
-                isError={isErrorFlash}
-                label={isErrorFlash ? 'FILIÈRE INADAPTÉE' : 'CLÔTURER LE TICKET'}
-                showEnterKey={Boolean(selectedDisposal)}
-                hotkeyEnter
-              />
+              step === 4 ? (
+                <StationCommandButton
+                  solved
+                  tone="emerald"
+                  label="Maintenance validée"
+                />
+              ) : (
+                <StationCommandButton
+                  onClick={handleValidateStep3}
+                  tone="cyan"
+                  disabled={!selectedDisposal}
+                  isError={isErrorFlash}
+                  label={isErrorFlash ? 'FILIÈRE INADAPTÉE' : 'CLÔTURER LE TICKET'}
+                  showEnterKey={Boolean(selectedDisposal)}
+                  hotkeyEnter
+                />
+              )
             ) : (
               <div className="flex justify-center pt-2">
                 <ActionButton
@@ -477,30 +506,17 @@ export default function Level7({ onComplete, onScoreUpdate, onMistake, diegeticM
           </motion.div>
         )}
 
-        {step === 4 && (
-          diegeticMode ? (
-            <StationCommandButton
-              key="l7-step-4-diegetic"
-              onClick={onComplete}
-              tone="emerald"
-              label="ARCHIVER & QUITTER"
-              sublabel="Échangeur thermique débloqué"
-              icon={<ArrowRight className="w-4 h-4 shrink-0" />}
-              showEnterKey
-              hotkeyEnter
-            />
-          ) : (
-            <LevelSuccessCard
-              key="l7-step-4"
-              title="MAINTENANCE CIRCULAIRE VALIDÉE"
-              description={
-                <>
-                  Plus de 70 % de l'empreinte écologique d'un matériel informatique provient de sa fabrication (dont l'eau ultra-pure nécessaire à la gravure des puces et <TechTerm term="GPU">GPU</TechTerm>). En ciblant la panne réelle et en recyclant la pièce via les <TechTerm term="DEEE">DEEE</TechTerm>, vous avez économisé 1 185 litres d'<TechTerm term="Eau virtuelle">eau virtuelle</TechTerm> !
-                </>
-              }
-              onContinue={onComplete}
-            />
-          )
+        {step === 4 && !diegeticMode && (
+          <LevelSuccessCard
+            key="l7-step-4"
+            title="MAINTENANCE CIRCULAIRE VALIDÉE"
+            description={
+              <>
+                Plus de 70 % de l'empreinte écologique d'un matériel informatique provient de sa fabrication (dont l'eau ultra-pure nécessaire à la gravure des puces et <TechTerm term="GPU">GPU</TechTerm>). En ciblant la panne réelle et en recyclant la pièce via les <TechTerm term="DEEE">DEEE</TechTerm>, vous avez économisé 1 185 litres d'<TechTerm term="Eau virtuelle">eau virtuelle</TechTerm> !
+              </>
+            }
+            onContinue={onComplete}
+          />
         )}
         </AnimatePresence>
       </div>

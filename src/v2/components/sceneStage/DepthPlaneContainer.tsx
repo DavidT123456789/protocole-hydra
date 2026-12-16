@@ -750,7 +750,11 @@ export function DepthPlaneContainer({
         const safeHotspotId = hotspot.id.replace(/[^a-zA-Z0-9_-]/g, '-');
         const scanPatternId = `${svgIdPrefix}-scan-${safeHotspotId}`;
         const sheenGradId = `${svgIdPrefix}-sheen-${safeHotspotId}`;
-        const svgQuad = buildCoverAlignedSvgQuad(quad.points, quad.sourceAspectRatio);
+        const svgQuad = buildCoverAlignedSvgQuad(
+          quad.points,
+          quad.sourceAspectRatio,
+          quad.cornerRadius
+        );
         const scanPatternHeight = Number((0.36 * svgQuad.scaleY).toFixed(4));
         const scanBarY = Number((0.24 * svgQuad.scaleY).toFixed(4));
         const scanBarHeight = Number((0.12 * svgQuad.scaleY).toFixed(4));
@@ -819,8 +823,8 @@ export function DepthPlaneContainer({
                 )}
               </defs>
 
-              <polygon
-                points={svgQuad.points}
+              <path
+                d={svgQuad.pathD}
                 fill={palette.wash}
                 className={
                   !prefersReducedMotion && isEngaged && screenTone === 'locked'
@@ -828,9 +832,9 @@ export function DepthPlaneContainer({
                     : undefined
                 }
               />
-              <polygon points={svgQuad.points} fill={`url(#${scanPatternId})`} />
+              <path d={svgQuad.pathD} fill={`url(#${scanPatternId})`} />
               {!prefersReducedMotion && isEngaged && (
-                <polygon points={svgQuad.points} fill={`url(#${sheenGradId})`} />
+                <path d={svgQuad.pathD} fill={`url(#${sheenGradId})`} />
               )}
             </svg>
 
@@ -840,16 +844,16 @@ export function DepthPlaneContainer({
               preserveAspectRatio={svgQuad.preserveAspectRatio}
               className="absolute inset-0 w-full h-full overflow-visible pointer-events-none"
             >
-              <polygon
-                points={svgQuad.points}
+              <path
+                d={svgQuad.pathD}
                 fill="none"
                 stroke={palette.haloStroke}
                 strokeWidth={hasPhysicalStates ? '3.2' : '4.2'}
                 vectorEffect="non-scaling-stroke"
                 strokeLinejoin="round"
               />
-              <polygon
-                points={svgQuad.points}
+              <path
+                d={svgQuad.pathD}
                 fill="none"
                 stroke={palette.stroke}
                 strokeWidth={hasPhysicalStates ? '1.25' : '1.4'}

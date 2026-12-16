@@ -289,6 +289,8 @@ export default function NaiaDialogue({
     ? 'NAÏA · Diagnostic'
     : activeChannel === 'hint'
     ? 'NAÏA · Indice'
+    : activeChannel === 'success' && Boolean(successFeedback?.title)
+    ? 'NAÏA'
     : emotion === 'happy' || activeChannel === 'success'
     ? objective || activeChannel === 'success'
       ? 'NAÏA · Validé'
@@ -584,7 +586,7 @@ export default function NaiaDialogue({
                 className="w-3.5 h-3.5 text-emerald-400 shrink-0"
                 aria-hidden="true"
               />
-              <span className="text-[10px] font-bold uppercase tracking-[0.14em] [word-spacing:-0.3em] text-emerald-300 truncate">
+              <span className="text-[10px] font-bold tracking-[0.14em] [word-spacing:-0.3em] text-emerald-300 truncate">
                 NAÏA · {successFeedback.title}
               </span>
             </>
@@ -734,7 +736,7 @@ export default function NaiaDialogue({
                     className="w-3.5 h-3.5 text-emerald-400 shrink-0"
                     aria-hidden="true"
                   />
-                  <span className="text-[10px] font-bold uppercase tracking-[0.12em] [word-spacing:-0.25em] text-emerald-300 leading-tight">
+                  <span className="text-[10px] font-bold tracking-[0.12em] [word-spacing:-0.25em] text-emerald-300 leading-tight">
                     {successFeedback.title}
                   </span>
                 </div>
@@ -838,7 +840,7 @@ export default function NaiaDialogue({
           <div className="flex-1 min-w-0 flex flex-col gap-0.5">
             {hasSegmentedControl && speakerHeaderBar}
             {activeChannel === 'success' && successFeedback?.title && (
-              <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.14em] [word-spacing:-0.3em] text-emerald-300">
+              <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold tracking-[0.14em] [word-spacing:-0.3em] text-emerald-300">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
                 <span>{successFeedback.title}</span>
               </div>

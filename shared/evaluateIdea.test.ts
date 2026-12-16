@@ -299,7 +299,7 @@ test('Cloudflare middleware and handlers enforce security, ENT iframe compatibil
   });
   assert.equal(devWrong401.status, 401);
 
-  // /api/dev-auth succeeds with matching DEV_PASSWORD
+  // /api/dev-auth succeeds with matching DEV_PASSWORD and returns a verifiable session token
   const dev200 = await cfDevAuth({
     request: new Request('https://aqua.example/api/dev-auth', {
       method: 'POST',
@@ -309,8 +309,55 @@ test('Cloudflare middleware and handlers enforce security, ENT iframe compatibil
     env: { DEV_PASSWORD: 'secret-prof-password' },
   });
   assert.equal(dev200.status, 200);
-  const devBody = (await dev200.json()) as { answers: Record<number, string> };
+  const devBody = (await dev200.json()) as { answers: Record<number, string>; token: string };
   assert.equal(devBody.answers[3], 'Capteur C (Zone Industrielle)');
+  assert.equal(typeof devBody.token, 'string');
+  assert.ok(devBody.token.length > 0);
+
+  // /api/dev-auth restores session from a valid token
+  const devToken200 = await cfDevAuth({
+    request: new Request('https://aqua.example/api/dev-auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: devBody.token }),
+    }),
+    env: { DEV_PASSWORD: 'secret-prof-password' },
+  });
+  assert.equal(devToken200.status, 200);
+  const devTokenBody = (await devToken200.json()) as { answers: Record<number, string>; token: string };
+  assert.equal(devTokenBody.answers[3], 'Capteur C (Zone Industrielle)');
+
+  // /api/dev-auth rejects malformed or rotated-password tokens with 401
+  const devBadToken401 = await cfDevAuth({
+    request: new Request('https://aqua.example/api/dev-auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: 'v1.bad.token' }),
+    }),
+    env: { DEV_PASSWORD: 'secret-prof-password' },
+  });
+  assert.equal(devBadToken401.status, 401);
+
+  const devRotatedToken401 = await cfDevAuth({
+    request: new Request('https://aqua.example/api/dev-auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: devBody.token }),
+    }),
+    env: { DEV_PASSWORD: 'new-prof-password' },
+  });
+  assert.equal(devRotatedToken401.status, 401);
+
+  // /api/dev-auth never bypasses a wrong password even if a valid token is also provided
+  const devWrongPassWithToken401 = await cfDevAuth({
+    request: new Request('https://aqua.example/api/dev-auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: 'wrong', token: devBody.token }),
+    }),
+    env: { DEV_PASSWORD: 'secret-prof-password' },
+  });
+  assert.equal(devWrongPassWithToken401.status, 401);
 
   // /api/evaluate malformed JSON -> 400 INVALID_JSON
   const evalBadJson = await cfEvaluate({
