@@ -1,4 +1,5 @@
 import type { RoomAmbienceMode } from '../v2/types';
+import { RoomAmbienceEngine } from './roomAmbienceEngine';
 
 interface VoiceOptions {
   freq: number;
@@ -21,24 +22,50 @@ class SoundManager {
   isMuted: boolean = false;
   initialized: boolean = false;
   private lastClickAt: number = 0;
+  private lastDialTickAt: number = 0;
+  private dialTickParity: number = 0;
+  private noiseBuffer: AudioBuffer | null = null;
   private lastFeedbackAt: number = 0;
   private lastHotspotHoverAt: number = 0;
-  private ambienceNodes: {
-    mode: RoomAmbienceMode;
-    gain: GainNode;
-    filter: BiquadFilterNode;
-    droneOsc: OscillatorNode;
-    subOsc: OscillatorNode;
-    lfoOsc: OscillatorNode;
-    noiseSource: AudioBufferSourceNode;
-  } | null = null;
+  private ambienceEngine = new RoomAmbienceEngine();
   private pendingAmbienceMode: RoomAmbienceMode | null = null;
   private ambienceStabilization: number = 0;
+  private ambienceDucked: boolean = false;
+  private speechDucking: boolean = false;
+
+  private getEffectiveDuckLevel(): number {
+    if (this.speechDucking) return 0.26;
+    if (this.ambienceDucked) return 0.62;
+    return 1;
+  }
+
+  private flushPendingAmbience() {
+    if (
+      !this.isMuted &&
+      this.pendingAmbienceMode &&
+      this.ctx &&
+      this.masterGain &&
+      this.ctx.state === 'running'
+    ) {
+      this.ambienceEngine.start(
+        this.ctx,
+        this.masterGain,
+        this.pendingAmbienceMode,
+        this.ambienceStabilization,
+        this.getEffectiveDuckLevel()
+      );
+    }
+  }
 
   init() {
     if (this.initialized) {
       if (this.ctx && this.ctx.state === 'suspended') {
-        this.ctx.resume().catch(() => {});
+        this.ctx
+          .resume()
+          .then(() => this.flushPendingAmbience())
+          .catch(() => {});
+      } else {
+        this.flushPendingAmbience();
       }
       return;
     }
@@ -63,6 +90,15 @@ class SoundManager {
       this.masterGain.connect(this.compressor);
       this.compressor.connect(this.ctx.destination);
       this.initialized = true;
+
+      if (this.ctx.state === 'running') {
+        this.flushPendingAmbience();
+      } else {
+        this.ctx
+          .resume()
+          .then(() => this.flushPendingAmbience())
+          .catch(() => {});
+      }
     } catch (e) {
       console.error('Web Audio API not supported', e);
     }
@@ -73,7 +109,9 @@ class SoundManager {
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime(muted ? 0 : 0.34, this.ctx.currentTime, 0.015);
     }
-    if (!muted && this.pendingAmbienceMode && !this.ambienceNodes) {
+    if (muted) {
+      this.ambienceEngine.stop(260);
+    } else if (this.pendingAmbienceMode) {
       this.startAmbience(this.pendingAmbienceMode);
     }
   }
@@ -153,6 +191,137 @@ class SoundManager {
     } catch {
       /* ignore audio errors */
     }
+  }
+
+  /**
+   * Lazily allocates a short white-noise buffer reused for crisp mechanical transients.
+   */
+  private getNoiseBuffer(): AudioBuffer | null {
+    if (!this.ctx) return null;
+    if (this.noiseBuffer && this.noiseBuffer.sampleRate === this.ctx.sampleRate) {
+      return this.noiseBuffer;
+    }
+    const length = Math.max(1, Math.floor(this.ctx.sampleRate * 0.04));
+    const buffer = this.ctx.createBuffer(1, length, this.ctx.sampleRate);
+    const channel = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) {
+      channel[i] = Math.random() * 2 - 1;
+    }
+    this.noiseBuffer = buffer;
+    return buffer;
+  }
+
+  /**
+   * Schedules a short bandpass-filtered noise impulse for mechanical clicks and ratchet detents.
+   */
+  private scheduleNoiseBurst({
+    delay = 0,
+    duration,
+    vol,
+    centerFreq,
+    q = 2.5,
+  }: {
+    delay?: number;
+    duration: number;
+    vol: number;
+    centerFreq: number;
+    q?: number;
+  }) {
+    if (!this.ctx || !this.masterGain) return;
+    const buffer = this.getNoiseBuffer();
+    if (!buffer) return;
+    try {
+      const start = this.ctx.currentTime + delay;
+      const end = start + duration;
+
+      const src = this.ctx.createBufferSource();
+      src.buffer = buffer;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(Math.max(80, centerFreq), start);
+      filter.Q.setValueAtTime(q, start);
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(vol, start + Math.min(0.0009, duration * 0.25));
+      gain.gain.exponentialRampToValueAtTime(0.0001, end);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain);
+
+      src.start(start, 0, Math.min(buffer.duration, duration + 0.006));
+      src.stop(end + 0.008);
+    } catch {
+      /* ignore audio errors */
+    }
+  }
+
+  /**
+   * Single mechanical detent ("cliquet"): micro pawl-lift followed 7.5ms later by
+   * the crisp brass notch seat + damped shaft body.
+   */
+  private scheduleDialDetent(delay: number, direction: 1 | -1, gainScale: number) {
+    this.dialTickParity = (this.dialTickParity + 1) & 1;
+    const dirFactor = direction > 0 ? 1.06 : 0.94;
+    const parityFactor = this.dialTickParity === 0 ? 1.025 : 0.975;
+    const jitter = 0.97 + Math.random() * 0.06;
+    const pitch = dirFactor * parityFactor * jitter;
+
+    // 1) Micro pawl lift as the tooth ridge passes ("ti-")
+    this.scheduleNoiseBurst({
+      delay,
+      duration: 0.0065,
+      vol: 0.11 * gainScale,
+      centerFreq: 4100 * pitch,
+      q: 3.6,
+    });
+
+    // 2) Main spring-ball / ratchet detent snap 7.5ms later ("-quet")
+    const snapDelay = delay + 0.0075;
+    this.scheduleNoiseBurst({
+      delay: snapDelay,
+      duration: 0.013,
+      vol: 0.26 * gainScale,
+      centerFreq: 2950 * pitch,
+      q: 3.0,
+    });
+
+    // 3) Crisp knurled-brass metallic tooth transient
+    this.scheduleVoice({
+      freq: 1780 * pitch,
+      endFreq: 960 * dirFactor,
+      type: 'triangle',
+      delay: snapDelay,
+      attack: 0.0008,
+      duration: 0.015,
+      vol: 0.13 * gainScale,
+      filterFreq: 3800,
+      filterEndFreq: 1400,
+    });
+
+    // 4) Subtle high inharmonic metallic sheen
+    this.scheduleVoice({
+      freq: 3650 * pitch,
+      endFreq: 2400 * dirFactor,
+      type: 'sine',
+      delay: snapDelay,
+      attack: 0.0007,
+      duration: 0.0085,
+      vol: 0.048 * gainScale,
+    });
+
+    // 5) Damped cast-iron/brass shaft weight so the click feels physical, not thin plastic
+    this.scheduleVoice({
+      freq: 340 * dirFactor,
+      endFreq: 145,
+      type: 'sine',
+      delay: snapDelay,
+      attack: 0.001,
+      duration: 0.02,
+      vol: 0.095 * gainScale,
+    });
   }
 
   /**
@@ -275,6 +444,25 @@ class SoundManager {
       vol: 0.07,
       attack: 0.002,
     });
+  }
+
+  /**
+   * Tactile mechanical ratchet / detent tick ("cliquet / tiqueti") for rotary brass dials & thumbwheels.
+   * Supports directional nuance (up brighter, down deeper) and staggered multi-detent bursts on fast spins.
+   */
+  playDialTick(direction: 1 | -1 = 1, steps = 1) {
+    const now = this.getNowMs();
+    if (now - this.lastDialTickAt < 18) return;
+    this.lastDialTickAt = now;
+    this.markFeedback();
+    if (!this.ensureReady(true)) return;
+
+    const count = Math.max(1, Math.min(4, Math.round(Math.abs(steps))));
+    for (let i = 0; i < count; i++) {
+      const delay = i * 0.022;
+      const gainScale = i === 0 ? 1 : Math.max(0.62, 1 - i * 0.12);
+      this.scheduleDialDetent(delay, direction, gainScale);
+    }
   }
 
   /**
@@ -683,162 +871,54 @@ class SoundManager {
     });
   }
 
-  private getAmbienceParams(mode: RoomAmbienceMode) {
-    switch (mode) {
-      case 'datacenter':
-        return { baseCutoff: 280, maxCutoffAdd: 160, baseDrone: 78, droneSpan: 32, baseSub: 117, subSpan: 48, baseVol: 0.04, volSpan: 0.01 };
-      case 'governance':
-        return { baseCutoff: 320, maxCutoffAdd: 140, baseDrone: 98, droneSpan: 26, baseSub: 146.83, subSpan: 38, baseVol: 0.034, volSpan: 0.008 };
-      case 'symbiose':
-        return { baseCutoff: 420, maxCutoffAdd: 150, baseDrone: 130.81, droneSpan: 24, baseSub: 196.0, subSpan: 36, baseVol: 0.032, volSpan: 0.008 };
-      case 'calm':
-        return { baseCutoff: 360, maxCutoffAdd: 140, baseDrone: 110, droneSpan: 10, baseSub: 164.81, subSpan: 15, baseVol: 0.032, volSpan: 0.004 };
-      case 'pumping':
-      default:
-        return { baseCutoff: 210, maxCutoffAdd: 190, baseDrone: 62, droneSpan: 48, baseSub: 92.5, subSpan: 72.3, baseVol: 0.042, volSpan: 0.01 };
-    }
-  }
-
   /**
-   * Subtle procedural Web Audio room ambience tailored per room mode.
+   * Distinct procedural Web Audio room ambience & generative music tailored per room mode.
    */
   startAmbience(mode: RoomAmbienceMode = 'pumping') {
     this.pendingAmbienceMode = mode;
     if (this.isMuted) return;
     if (!this.ensureReady(false) || !this.ctx || !this.masterGain) return;
-    if (this.ambienceNodes) {
-      this.ambienceNodes.mode = mode;
-      this.setAmbienceStabilization(mode === 'calm' ? 1 : this.ambienceStabilization);
-      return;
-    }
-
-    try {
-      const params = this.getAmbienceParams(mode);
-      const now = this.ctx.currentTime;
-      const gain = this.ctx.createGain();
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(params.baseVol, now + 1.2);
-
-      const filter = this.ctx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.Q.setValueAtTime(0.9, now);
-      filter.frequency.setValueAtTime(params.baseCutoff, now);
-
-      // Soft pink-ish noise buffer (2 seconds loop)
-      const bufferSize = this.ctx.sampleRate * 2;
-      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
-      const data = buffer.getChannelData(0);
-      let b0 = 0;
-      let b1 = 0;
-      let b2 = 0;
-      for (let i = 0; i < bufferSize; i++) {
-        const white = Math.random() * 2 - 1;
-        b0 = 0.997 * b0 + white * 0.029;
-        b1 = 0.985 * b1 + white * 0.032;
-        b2 = 0.950 * b2 + white * 0.048;
-        data[i] = (b0 + b1 + b2 + white * 0.08) * 0.35;
-      }
-      const noiseSource = this.ctx.createBufferSource();
-      noiseSource.buffer = buffer;
-      noiseSource.loop = true;
-
-      // Low industrial / aquatic hum oscillators
-      const droneOsc = this.ctx.createOscillator();
-      droneOsc.type = 'triangle';
-      droneOsc.frequency.setValueAtTime(params.baseDrone, now);
-
-      const droneGain = this.ctx.createGain();
-      droneGain.gain.setValueAtTime(0.22, now);
-
-      const subOsc = this.ctx.createOscillator();
-      subOsc.type = 'sine';
-      subOsc.frequency.setValueAtTime(params.baseSub, now);
-
-      const subGain = this.ctx.createGain();
-      subGain.gain.setValueAtTime(0.14, now);
-
-      // Slow breathing LFO on filter cutoff
-      const lfoOsc = this.ctx.createOscillator();
-      lfoOsc.type = 'sine';
-      lfoOsc.frequency.setValueAtTime(0.18, now);
-      const lfoGain = this.ctx.createGain();
-      lfoGain.gain.setValueAtTime(45, now);
-      lfoOsc.connect(lfoGain);
-      lfoGain.connect(filter.frequency);
-
-      noiseSource.connect(filter);
-      droneOsc.connect(droneGain);
-      droneGain.connect(filter);
-      subOsc.connect(subGain);
-      subGain.connect(filter);
-
-      filter.connect(gain);
-      gain.connect(this.masterGain);
-
-      noiseSource.start(now);
-      droneOsc.start(now);
-      subOsc.start(now);
-      lfoOsc.start(now);
-
-      this.ambienceNodes = {
-        mode,
-        gain,
-        filter,
-        droneOsc,
-        subOsc,
-        lfoOsc,
-        noiseSource,
-      };
-      this.setAmbienceStabilization(mode === 'calm' ? 1 : this.ambienceStabilization);
-    } catch {
-      /* ignore audio context errors */
-    }
+    this.ambienceEngine.start(
+      this.ctx,
+      this.masterGain,
+      mode,
+      mode === 'calm' ? 1 : this.ambienceStabilization,
+      this.getEffectiveDuckLevel()
+    );
   }
 
   /**
-   * Smoothly shifts room ambience from tense alert state (0) to calm stabilized flow (1).
+   * Smoothly shifts room ambience from alert state (0) to stabilized calm (1).
    */
   setAmbienceStabilization(ratio: number) {
     const clamped = Math.max(0, Math.min(1, ratio));
     this.ambienceStabilization = clamped;
-    if (!this.ambienceNodes || !this.ctx) return;
-    try {
-      const params = this.getAmbienceParams(this.ambienceNodes.mode);
-      const now = this.ctx.currentTime;
-      this.ambienceNodes.filter.frequency.setTargetAtTime(params.baseCutoff + clamped * params.maxCutoffAdd, now, 0.4);
-      this.ambienceNodes.droneOsc.frequency.setTargetAtTime(params.baseDrone + clamped * params.droneSpan, now, 0.5);
-      this.ambienceNodes.subOsc.frequency.setTargetAtTime(params.baseSub + clamped * params.subSpan, now, 0.5);
-      this.ambienceNodes.gain.gain.setTargetAtTime(params.baseVol - clamped * params.volSpan, now, 0.4);
-    } catch {
-      /* ignore */
-    }
+    this.ambienceEngine.setStabilization(clamped);
   }
 
-  stopAmbience(fadeMs = 650) {
-    this.pendingAmbienceMode = null;
-    const nodes = this.ambienceNodes;
-    this.ambienceNodes = null;
-    if (!nodes || !this.ctx) return;
-    try {
-      const safeFadeMs = Math.max(120, fadeMs);
-      const timeConstant = Math.max(0.05, safeFadeMs / 3400);
-      const now = this.ctx.currentTime;
-      nodes.gain.gain.cancelScheduledValues(now);
-      nodes.gain.gain.setTargetAtTime(0.0001, now, timeConstant);
-      setTimeout(() => {
-        try {
-          nodes.noiseSource.stop();
-          nodes.droneOsc.stop();
-          nodes.subOsc.stop();
-          nodes.lfoOsc.stop();
-          nodes.gain.disconnect();
-        } catch {
-          /* ignore cleanup errors */
-        }
-      }, safeFadeMs + 140);
-    } catch {
-      /* ignore */
+  /**
+   * Gently ducks room ambience while a puzzle modal is open for comfortable focus.
+   */
+  setAmbienceDucked(ducked: boolean) {
+    this.ambienceDucked = ducked;
+    this.ambienceEngine.setDuckLevel(this.getEffectiveDuckLevel(), 0.25);
+  }
+
+  /**
+   * Ducks ambience clearly whenever NAÏA speaks aloud via speech synthesis.
+   */
+  setSpeechDucking(speaking: boolean) {
+    this.speechDucking = speaking;
+    this.ambienceEngine.setDuckLevel(this.getEffectiveDuckLevel(), speaking ? 0.14 : 0.34);
+  }
+
+  stopAmbience(fadeMs = 650, expectedMode?: RoomAmbienceMode) {
+    if (expectedMode) {
+      const currentMode = this.ambienceEngine.getMode() ?? this.pendingAmbienceMode;
+      if (currentMode !== expectedMode) return;
     }
+    this.pendingAmbienceMode = null;
+    this.ambienceEngine.stop(fadeMs);
   }
 
   /**

@@ -7,8 +7,7 @@ export function formatMissionClock(elapsedSeconds: number): string {
 
 export const MAX_LIVES = 3;
 export const HEART_COST_POINTS = 150;
-export const MISTAKE_SCORE_PENALTY = 30;
-export const SCANNER_EXTRA_COST_POINTS = 15;
+export const SCANNER_COST_POINTS = 25;
 export const LAB_REOPEN_PENALTY_POINTS = 50;
 export const TERM_DISCOVERY_DELAY_MS = 2500; // 2,5 s de lecture avant validation dans le glossaire
 export const TERM_DISCOVERY_POINTS = 15;
@@ -48,14 +47,14 @@ export interface Evaluation {
 }
 
 export const HINTS: Record<number, string | Record<number, string>> = {
-  1: "Commencez par convertir les 18 L en millilitres (le bouton « Aide calcul » peut vous guider), puis simplifiez les deux nombres par 100 pour rendre la division plus facile de tête !",
-  2: "Astuce : toutes les vannes ouvertes totalisent 225 L/s. Plutôt que de tout recalculer, cherchez simplement 2 vannes à fermer dont la somme vaut l'excès de 90 L/s (225 − 135 = 90) !",
-  3: "Comparez chaque secteur aux valeurs au repos (~4,3 bar et ~5 L/min) : un usage nocturne prévu augmente le débit sans faire baisser la pression, alors qu'une vraie fuite fait chuter la pression en même temps.",
-  4: "Procédez par élimination : la latence ne dépend que de la distance (écartez d'emblée le site > 40 ms). Sur les sites restants, testez les 3 refroidissements pour voir lequel exploite le froid naturel sans évaporer d'eau ni alourdir le PUE.",
-  5: "Le seuil de 55 gCO₂/kWh porte sur la moyenne des 6 heures d'affilée : vérifiez sur la courbe quel creux reste suffisamment large sous la ligne pointillée avant la remontée du pic matinal.",
-  6: "Calculez l'ordre de grandeur : à 2,5 Wh par requête, le grand LLM (175B) dépasse le plafond de 50 kWh/jour dès qu'un flux excède 20 000 requêtes ! Réservez-le aux tâches rares et complexes, et réutilisez une architecture sobre sur plusieurs flux.",
+  1: "Une fois les 18 L exprimés en millilitres, simplifiez les deux nombres par 100 (deux zéros de moins de chaque côté) : la division se fait alors facilement de tête !",
+  2: "Plutôt que d'additionner les vannes ouvertes, soustrayez la cible au total (225 − 135 = 90 L/s) et cherchez 2 vannes dont la somme fait 90 !",
+  3: "Comparez chaque secteur au repos (~4,3 bar et ~5 L/min) : un usage nocturne prévu élève le débit seul, alors qu'une vraie fuite provoque en plus une chute de pression.",
+  4: "Procédez par élimination : écartez d'emblée le site dont la latence dépasse 40 ms, puis comparez les 3 systèmes de refroidissement sur les sites restants pour respecter à la fois le seuil d'eau et le PUE.",
+  5: "Cherchez sur la courbe le creux suffisamment large sous la ligne pointillée, bien avant la remontée du pic matinal.",
+  6: "Calculez l'ordre de grandeur : à 2,5 Wh par requête, le grand LLM (175B) dépasse seul le plafond de 50 kWh/jour dès 20 000 requêtes ! Réservez-le uniquement aux tâches rares et complexes.",
   7: {
-    1: "Une température élevée mais sous la limite maximale (en plein calcul IA) est normale : fiez-vous aux compteurs d'erreurs matérielles dans les journaux plutôt qu'à la chaleur.",
+    1: "Inspectez les journaux système de chaque composant : cherchez celui qui enregistre des erreurs EDAC non corrigibles plutôt que de vous arrêter à la température.",
     2: "Principe de réparabilité : fabriquer ou remplacer un serveur entier mobilise beaucoup plus d'eau virtuelle que de n'intervenir que sur le composant défectueux.",
     3: "Une pièce hors service ne doit ni dormir dans une armoire ni transmettre la panne à quelqu'un d'autre : cherchez la filière capable d'en récupérer proprement les matières premières.",
   },
@@ -65,11 +64,11 @@ export const HINTS: Record<number, string | Record<number, string>> = {
   },
   9: {
     1: "Pour passer sous 75 To, passez chaque jeu au crible de 3 questions : concerne-t-il bien notre bassin local ? Est-il déjà couvert par un autre jeu ? Son format est-il vraiment adapté à des calculs ?",
-    2: "Observez l'encadré d'audit du Quartier Nord : demandez-vous si l'angle mort vient d'un manque de puissance de calcul ou d'un déficit de mesures réelles sur ce territoire.",
+    2: "Observez l'encadré d'audit du Quartier Nord : demandez-vous si l'angle mort vient d'un manque de puissance de calcul ou d'un déficit de mesures terrain sur ce territoire.",
   },
-  10: "Il y a exactement 4 articles réellement contraignants à retenir. Une vraie règle impose une obligation locale, vérifiable et appliquée avant déploiement — écartez les promesses floues, symboliques ou sans contrôle.",
-  11: "Aidez-vous de l'accordéon « Fonctionnement de l'algorithme » et du bouton « Aide Scratch → Python ». Dans le bloc if, on regroupe les deux cas où l'on coupe l'arrosage (opérateur logique OU) ; dans le else, on calcule le besoin et on arrose au moment le plus frais.",
-  12: "Comparez le coût électrique (MW/U) de chaque secteur : la Publicité pèse plus de 3 fois plus lourd que les Réseaux d'eau ! Réduisez d'abord les usages les plus énergivores au strict minimum autorisé, puis répartissez le reste entre Climat et Réseaux.",
+  10: "Il y a exactement 4 articles réellement contraignants à retenir : écartez les promesses floues, symboliques, différées ou sans contrôle indépendant.",
+  11: "Dans le bloc if, une seule condition vraie suffit à couper la pompe (opérateur logique OU) ; dans le else, calculez d'abord le besoin puis choisissez le créneau où l'évaporation est la plus faible.",
+  12: "Commencez par couper la Publicité (très gourmande en MW), calez Citoyens dans sa fourchette, puis répartissez le reste entre Climat et Réseaux en surveillant la jauge MW.",
 };
 
 export function getLevelHint(level: number, step?: number): string | null {

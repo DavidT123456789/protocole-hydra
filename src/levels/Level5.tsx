@@ -151,8 +151,8 @@ export default function Level5({ onComplete, onScoreUpdate, onMistake, diegeticM
       const isSolarTrap = startHour >= 9 && startHour <= 14;
       triggerError(
         isSolarTrap
-          ? `Le creux solaire de midi est trop court (2 h) pour un entraînement de ${DURATION_HOURS} h : la moyenne monte à ${avgIntensity} gCO₂/kWh (> ${TARGET_MAX_INTENSITY}). Visez le long creux éolien nocturne !`
-          : `Ce créneau est trop carboné (${avgIntensity} gCO₂/kWh) : visez sous ${TARGET_MAX_INTENSITY} gCO₂/kWh (regardez du côté de l'éolien nocturne).`
+          ? `Le creux solaire de midi est trop court (2 h) pour un entraînement continu de ${DURATION_HOURS} h : la moyenne dépasse le seuil maximal.`
+          : `Ce créneau reste trop carboné sur ${DURATION_HOURS} h : la moyenne dépasse le seuil maximal autorisé.`
       );
       onMistake?.();
     }
@@ -167,7 +167,7 @@ export default function Level5({ onComplete, onScoreUpdate, onMistake, diegeticM
           variant={diegeticMode ? 'minimal' : 'default'}
           message={
             <>
-              En attendant la bascule vers Luleå, les serveurs <TechTerm term="Cloud">cloud</TechTerm> secondaires d'HYDRA tournent encore sur le réseau électrique européen, où un entraînement de <TechTerm term="Machine Learning">machine learning</TechTerm> consomme <strong className="font-mono text-white">{TRAINING_ENERGY_KWH} kWh</strong> pendant <strong className="font-mono text-white">{DURATION_HOURS} h</strong> d'affilée. Selon l'heure, le réseau alterne entre éolien, solaire et centrales à gaz.
+              En attendant la bascule vers Luleå, les serveurs <TechTerm term="Cloud">cloud</TechTerm> secondaires d'HYDRA tournent encore sur le réseau électrique européen, où un entraînement de <TechTerm term="Machine Learning">machine learning</TechTerm> consomme <strong className="tabular-nums text-white">{TRAINING_ENERGY_KWH}&nbsp;kWh</strong> pendant <strong className="tabular-nums text-white">{DURATION_HOURS}&nbsp;h</strong> d'affilée. Selon l'heure, le réseau alterne entre éolien, solaire et centrales à gaz.
             </>
           }
           reaction={errorMsg ? { message: errorMsg, emotion: 'alert' } : null}
@@ -202,13 +202,25 @@ export default function Level5({ onComplete, onScoreUpdate, onMistake, diegeticM
         }
         objective={
           <>
-            Faites glisser la fenêtre temporelle sur la courbe pour garder l'intensité carbone sous <strong className="font-mono text-white">{TARGET_MAX_INTENSITY} gCO₂/kWh</strong>.
+            Placez le créneau d&apos;entraînement de{' '}
+            <strong className="tabular-nums text-white">{DURATION_HOURS}&nbsp;h</strong> sur la
+            courbe pour rester sous{' '}
+            <strong className="tabular-nums text-white">
+              {TARGET_MAX_INTENSITY}&nbsp;gCO₂/kWh
+            </strong>{' '}
+            en moyenne.
           </>
         }
       >
       <div className={`${diegeticMode ? 'space-y-2.5' : 'space-y-4'} text-slate-300`}>
         {/* Visual Carbon Intensity Graph */}
-        <div className={`${diegeticMode ? 'p-3 sm:p-3.5' : 'p-5 sm:p-6'} bg-slate-950 rounded-2xl border border-white/10 relative`}>
+        <div
+          className={
+            diegeticMode
+              ? 'relative px-0.5 sm:px-1 pt-0.5'
+              : 'p-5 sm:p-6 bg-slate-950 rounded-2xl border border-white/10 relative'
+          }
+        >
           <div className={`flex flex-wrap items-center justify-between gap-2 ${diegeticMode ? 'mb-1.5' : 'mb-3'}`}>
             <div className="flex items-center gap-2">
               <LineChart className="w-5 h-5 text-cyan-400" />
@@ -216,9 +228,11 @@ export default function Level5({ onComplete, onScoreUpdate, onMistake, diegeticM
                 Prévision d'Intensité Carbone (24h)
               </h3>
             </div>
-            <span className={`text-xs ${diegeticMode ? 'px-2 py-0.5' : 'px-2.5 py-1'} rounded bg-slate-900 border border-slate-700 text-slate-300`}>
-              Objectif : ≤ <strong className="text-emerald-400">{TARGET_MAX_INTENSITY} gCO₂/kWh</strong>
-            </span>
+            {!diegeticMode && (
+              <span className="text-xs px-2.5 py-1 rounded bg-slate-900 border border-slate-700 text-slate-300">
+                Objectif : ≤ <strong className="text-emerald-400">{TARGET_MAX_INTENSITY} gCO₂/kWh</strong>
+              </span>
+            )}
           </div>
 
           {/* Grid mix regimes aligned with the 24h timeline */}

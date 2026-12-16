@@ -3,7 +3,9 @@ import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { Play, RotateCcw, Trophy } from 'lucide-react';
 import NaiaDialogue from '../components/NaiaDialogue';
 import CinematicPlayer from '../v2/components/CinematicPlayer';
+import HydraSmokeCanvas from '../v2/components/HydraSmokeCanvas';
 import ParallaxBackdrop25D from '../v2/components/ParallaxBackdrop25D';
+import { SMOKE_PUFF_URLS } from '../v2/utils/smokePlumeMath';
 import type { ParallaxLayer } from '../v2/types';
 import { PROLOGUE_CINEMATIC } from '../v2/data/act1Data';
 import { ROOM_CONFIGS, getRoomForLevel } from '../v2/data/roomRegistry';
@@ -16,6 +18,7 @@ import {
 } from '../v2/utils/assetPreloader';
 import { LEVEL_NAMES, MISSION_ACTS, TOTAL_PLAYABLE_LEVELS, OUTRO_LEVEL } from '../constants';
 import { EASE_OUT_EXPO, EASE_IN_OUT } from '../utils/motion';
+import { UI_BUTTONS } from '../utils/uiTheme';
 
 const TITLE_HD_COMPOSITE = '/v2/title/hd-composite.webp';
 
@@ -88,7 +91,7 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
 
   useEffect(() => {
     hasPlayedAppIntro = true;
-    const layerUrls = TITLE_PARALLAX_LAYERS.map((l) => l.src);
+    const layerUrls = [...TITLE_PARALLAX_LAYERS.map((l) => l.src), ...SMOKE_PUFF_URLS];
     const titleUrls = [TITLE_HD_COMPOSITE, ...layerUrls];
     pinActiveImageUrls(titleUrls);
 
@@ -112,7 +115,7 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
   // Once the visible splash backdrop is ready, decode the 5 parallax layers cleanly, then warm the likely next screen on idle
   useEffect(() => {
     if (!splashCompositeLoaded) return;
-    const layerUrls = TITLE_PARALLAX_LAYERS.map((l) => l.src);
+    const layerUrls = [...TITLE_PARALLAX_LAYERS.map((l) => l.src), ...SMOKE_PUFF_URLS];
     preloadImageUrls(layerUrls, isNaiaRevealed ? 'high' : 'normal');
 
     const idleTargets = savedResumeRoom
@@ -186,7 +189,8 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
           subtitle={`Briefing — ${briefingAgentName}`}
           slides={PROLOGUE_CINEMATIC}
           nextRoomAssets={getRoomAssetUrls(ROOM_CONFIGS.salle1, 'alert')}
-          finalCtaLabel="ENTRER DANS LA STATION"
+          finalCtaLabel="Entrer dans la station"
+          ambienceMode="governance"
           isMuted={isMuted}
           onToggleMute={onToggleMute}
           onBack={() => setBriefingAgentName(null)}
@@ -211,26 +215,22 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
             ambientAmplitudeY={0.08}
             mountLayers={isNaiaRevealed}
             layerFetchPriority="high"
+            beforeLayerIndex={2}
+            beforeLayersSlot={
+              isNaiaRevealed ? (
+                <HydraSmokeCanvas
+                  pass="back"
+                  reducedMotion={Boolean(prefersReducedMotion)}
+                  paused={!isNaiaRevealed}
+                />
+              ) : null
+            }
             betweenLayerIndex={2}
             betweenLayersSlot={
               isNaiaRevealed && !prefersReducedMotion ? (
                 <div aria-hidden="true" className="absolute inset-0 pointer-events-none">
                   {/* Subtle HYDRA red thermal breath locked to the HYDRA plane */}
                   <div className="absolute right-[14%] top-[44%] w-72 h-44 rounded-full bg-[radial-gradient(circle,rgba(239,68,68,0.22)_0%,transparent_72%)] blur-3xl animate-pulse" />
-
-                  {/* Rising cooling plumes emerging behind the foreground glass */}
-                  <div
-                    style={{ animationDelay: '0s', animationDuration: '5.0s' }}
-                    className="absolute right-[28%] top-[18%] w-28 h-28 rounded-full bg-[radial-gradient(circle,rgba(226,232,240,0.18)_0%,transparent_72%)] blur-xl animate-steam-rise"
-                  />
-                  <div
-                    style={{ animationDelay: '1.8s', animationDuration: '5.6s' }}
-                    className="absolute right-[17%] top-[15%] w-32 h-32 rounded-full bg-[radial-gradient(circle,rgba(226,232,240,0.16)_0%,transparent_72%)] blur-xl animate-steam-rise"
-                  />
-                  <div
-                    style={{ animationDelay: '3.2s', animationDuration: '6.2s' }}
-                    className="absolute right-[22%] top-[24%] w-24 h-24 rounded-full bg-[radial-gradient(circle,rgba(248,113,113,0.14)_0%,transparent_72%)] blur-2xl animate-steam-rise"
-                  />
                 </div>
               ) : null
             }
@@ -307,7 +307,7 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
                   }}
                   className="block font-mono text-xs sm:text-[13px] font-bold uppercase tracking-[0.34em] text-cyan-300 mb-1.5 drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]"
                 >
-                  MISSION
+                  PROTOCOLE
                 </motion.span>
                 <motion.span
                   initial={
@@ -324,9 +324,9 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
                     delay: isInitialLaunch ? 0.2 : 0.07,
                     ease: EASE_OUT_EXPO,
                   }}
-                  className="inline-block"
+                  className="inline-block tracking-[0.06em]"
                 >
-                  AQUA <span className="text-emerald-400">IA</span>
+                  HYDRA
                 </motion.span>
               </h1>
               <motion.p
@@ -339,8 +339,8 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
                 }}
                 className="text-xs sm:text-sm font-medium text-slate-200/90 drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]"
               >
-                Escape game · <span className="font-mono text-white">{MISSION_ACTS.length} actes</span> ·{' '}
-                <span className="font-mono text-white">{TOTAL_PLAYABLE_LEVELS} niveaux</span>
+                Escape game · IA &amp; Eau · <span className="font-semibold tabular-nums text-white">{MISSION_ACTS.length}&nbsp;actes</span> ·{' '}
+                <span className="font-semibold tabular-nums text-white">{TOTAL_PLAYABLE_LEVELS}&nbsp;niveaux</span>
               </motion.p>
             </div>
 
@@ -375,7 +375,7 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
                         handleRevealNaia();
                       }
                     }}
-                    className="group relative inline-flex items-center justify-center gap-3 px-7 py-3.5 rounded-2xl font-bold text-xs sm:text-sm uppercase tracking-[0.18em] text-white bg-slate-950/75 hover:bg-slate-900/85 border border-cyan-300/45 hover:border-cyan-200/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_0_28px_rgba(34,211,238,0.22),0_12px_32px_rgba(0,0,0,0.65)] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_0_36px_rgba(52,211,153,0.34),0_14px_36px_rgba(0,0,0,0.75)] transition-all duration-200 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                    className="group relative inline-flex items-center justify-center gap-2.5 h-10 px-5 rounded-lg font-medium text-[13px] sm:text-sm tracking-[0.01em] text-slate-100 hover:text-white bg-slate-950/50 hover:bg-slate-950/75 backdrop-blur-md border border-white/[0.16] hover:border-emerald-300/50 transition-colors duration-200 active:opacity-85 cursor-pointer whitespace-nowrap"
                   >
                     {hasSavedGame && onLoadGame ? (
                       isFinished ? (
@@ -471,17 +471,17 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
                             onMouseEnter={warmSavedRoom}
                             onFocus={warmSavedRoom}
                             onClick={onLoadGame}
-                            className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs sm:text-[13px] uppercase tracking-[0.1em] text-white bg-gradient-to-r from-cyan-600/95 via-teal-600/95 to-cyan-500/95 hover:from-cyan-500 hover:via-teal-500 hover:to-cyan-400 border border-cyan-300/45 hover:border-cyan-200/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.34),0_0_20px_rgba(6,182,212,0.28),0_8px_20px_rgba(0,0,0,0.45)] transition-all duration-200 active:scale-[0.985] cursor-pointer whitespace-nowrap"
+                            className={`${UI_BUTTONS.base} ${UI_BUTTONS.cyan} w-full h-9.5 sm:h-9 px-3.5 text-[13px]`}
                           >
                             {isFinished ? (
                               <>
-                                <Trophy className="w-4 h-4 text-yellow-300 shrink-0" />
-                                <span>REVOIR MON DOSSIER</span>
+                                <Trophy className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+                                <span>Revoir mon dossier</span>
                               </>
                             ) : (
                               <>
-                                <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-                                <span>REPRENDRE</span>
+                                <RotateCcw className="w-3.5 h-3.5 text-cyan-300 shrink-0 transition-transform duration-150 group-hover:-rotate-45" />
+                                <span>Reprendre la mission</span>
                               </>
                             )}
                           </button>
@@ -499,17 +499,17 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
                             onFocus={warmPrologueStart}
                             onChange={(e) => setName(e.target.value)}
                             placeholder="Votre pseudo d'agent"
-                            className="w-full bg-slate-950/90 border border-white/15 rounded-xl px-3.5 py-2 text-white text-center lg:text-left font-mono text-xs sm:text-sm placeholder:text-slate-500 focus:outline-none focus:border-cyan-400/70 focus:ring-2 focus:ring-cyan-400/20 transition-all"
+                            className="w-full h-9.5 sm:h-9 bg-white/[0.04] hover:bg-white/[0.06] focus:bg-white/[0.07] border border-white/[0.09] hover:border-white/[0.16] rounded-lg px-3 text-white text-center lg:text-left font-sans text-[13px] placeholder:text-slate-500 focus:outline-none focus:border-cyan-300/45 transition-colors"
                             maxLength={20}
                           />
                           <button
                             type="submit"
                             onMouseEnter={warmPrologueStart}
                             onFocus={warmPrologueStart}
-                            className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs sm:text-[13px] uppercase tracking-[0.1em] text-white bg-gradient-to-r from-emerald-600/95 via-teal-600/95 to-cyan-500/95 hover:from-emerald-500 hover:via-teal-500 hover:to-cyan-400 border border-emerald-300/45 hover:border-cyan-200/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.34),0_0_20px_rgba(16,185,129,0.28),0_8px_20px_rgba(0,0,0,0.45)] transition-all duration-200 active:scale-[0.985] cursor-pointer whitespace-nowrap"
+                            className={`${UI_BUTTONS.base} ${UI_BUTTONS.primary} w-full h-9.5 sm:h-9 px-3.5 text-[13px]`}
                           >
-                            <Play className="w-3.5 h-3.5 fill-current shrink-0" />
-                            <span>DÉMARRER LA MISSION</span>
+                            <Play className="w-3 h-3 text-emerald-300 fill-emerald-300 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" />
+                            <span>Démarrer la mission</span>
                           </button>
                         </form>
                       )

@@ -2,7 +2,7 @@
 cd /d "%~dp0"
 
 echo ==================================================
-echo    Mise a jour et publication en ligne - Aqua IA
+echo    Mise a jour et publication en ligne - Protocole Hydra
 echo ==================================================
 echo.
 

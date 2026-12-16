@@ -1,3 +1,6 @@
+import type { RoomVfxEmitterConfig } from './utils/roomVfxMath';
+import type { NaiaEmotion } from '../utils/naiaTheme';
+
 export type PlayableLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
 export type RoomId = 'salle1' | 'salle2' | 'salle3' | 'salle4';
 export type StationThemeVariant =
@@ -17,7 +20,7 @@ export type RoomAmbienceMode = 'pumping' | 'datacenter' | 'governance' | 'symbio
 
 export type CinematicSpeaker = 'naia' | 'hydra' | 'narrator';
 export type CinematicCameraMotion = 'zoom-in' | 'zoom-out' | 'pan-left' | 'pan-right';
-export type NaiaPortraitEmotion = 'neutral' | 'alert' | 'happy' | 'thinking' | 'sad';
+export type NaiaPortraitEmotion = NaiaEmotion;
 
 export interface ParallaxLayer {
   id: string;
@@ -125,6 +128,12 @@ export interface InventoryItem {
   useActionLabel?: string;
   /** Libellé discret affiché dans l'en-tête du terminal une fois l'objet clé validé */
   activeBadgeLabel?: string;
+  /** Portrait redressé du détenteur d'un badge d'accès (affiché sur l'écran biométrique du terminal) */
+  holderPortraitUrl?: string;
+  /** Nom du détenteur affiché sur l'écran d'identification du terminal */
+  holderName?: string;
+  /** Rôle / accréditation affiché sur l'écran d'identification du terminal */
+  holderRole?: string;
 }
 
 export interface StabilizationReport {
@@ -164,6 +173,20 @@ export interface RoomHotspot {
   unlockAtLevel?: PlayableLevel;
   /** ID d'un contenant ouvrable (ex: tiroir) qui doit être ouvert pour activer cette zone */
   containedIn?: string;
+  /** Quadrilatère en perspective (coordonnées % 0..100) pour animer directement la vitre d'un écran au survol */
+  hoverScreenQuad?: {
+    clipPath: string;
+    points: string;
+    /** Ratio natif (largeur/hauteur) du sprite plein cadre associé pour caler l'overlay SVG en object-cover (xMidYMid slice) */
+    sourceAspectRatio?: number;
+  };
+  /** Sprites plein cadre RGBA (object-cover) soudés au plan pour changer réellement l'état d'un écran physique */
+  screenStates?: {
+    offSrc: string;
+    lockedHoverSrc: string;
+    activeSrc: string;
+    completedSrc: string;
+  };
 }
 
 export type HotspotStatus =
@@ -234,6 +257,10 @@ export interface StageVisualConfig {
   globalCrossfadeByStage: number[];
   revealMasks: StageRevealMask[];
   ambientEffects: StageAmbientEffect[];
+  /** Painted GPU/CSS sprite VFX emitters (steam jets, vapor plumes, water spray, floor splash) */
+  spriteVfx?: RoomVfxEmitterConfig[];
+  /** Subtle continuous layer motion (e.g. holotable hologram floating in both alert and stabilized states) */
+  animatedLayers?: Partial<Record<DepthLayerId, 'holo-float'>>;
   beacons: StageBeacon[];
   pulseTargets: Record<number, { x: string; y: string }>;
   pulseTone?: 'cyan' | 'emerald';

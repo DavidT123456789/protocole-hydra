@@ -36,7 +36,7 @@ export const SALLE4_ITEMS: InventoryItem[] = [
     name: "Carnet d'Agronomie · Irrigation",
     shortLabel: 'Agronomie',
     kind: 'clue',
-    spriteUrl: '/v2/items/carnet-agro.webp',
+    spriteUrl: '/v2/items/carnet-agro.webp?v=2',
     sceneProp: {
       layer: 'near',
       left: 17.0,
@@ -50,10 +50,8 @@ export const SALLE4_ITEMS: InventoryItem[] = [
     searchClue: 'Un carnet ouvert sur le rebord bois parmi les plantes à gauche…',
     summary: 'Notes de terrain sur la programmation des capteurs agricoles.',
     detail:
-      "Pour éviter le gaspillage par évaporation et ruissellement, l'arrosage doit s'interrompre si l'humidité dépasse déjà la limite OU si une pluie est annoncée, puis s'exécuter aux heures les plus fraîches.",
+      "En hydrologie agricole, arroser un sol déjà humide ou avant la pluie entraîne du ruissellement, et un algorithme qui déclenche l'arrosage en plein midi perd une grande part de l'eau par évaporation.",
     relatedLevel: 11,
-    hintTip:
-      "Combinez les deux conditions d'arrêt avec un opérateur logique inclusif et réservez l'arrosage au moment le plus frais.",
     glossaryTerms: ['Algorithme', 'Hydrologie'],
   },
   {
@@ -65,10 +63,8 @@ export const SALLE4_ITEMS: InventoryItem[] = [
     searchClue: 'Un petit écran incliné sur le rebord avant de la table centrale…',
     summary: 'Coût électrique comparé des usages numériques du territoire.',
     detail:
-      "Tous les postes n'ont pas le même impact électrique par unité d'eau : les usages superflus comme la publicité ciblée pèsent nettement plus lourd en MW que les réseaux vitaux.",
+      "Sur le datacenter, à eau égale, les calculs d'IA publicitaire tirent plus de 3 fois plus de puissance électrique (MW) que les réseaux d'eau vitaux.",
     relatedLevel: 12,
-    hintTip:
-      'Coupez d’abord les usages publicitaires énergivores tout en préservant le service public citoyen minimal, puis favorisez Climat et Réseaux.',
     glossaryTerms: ['IA', 'Datacenter'],
   },
   {
@@ -76,7 +72,7 @@ export const SALLE4_ITEMS: InventoryItem[] = [
     name: 'Mémento · Prompt Sobre',
     shortLabel: 'Prompt',
     kind: 'clue',
-    spriteUrl: '/v2/items/guide-prompt-sobre.webp',
+    spriteUrl: '/v2/items/guide-prompt-sobre.webp?v=2',
     sceneProp: {
       layer: 'far',
       left: 72.0,
@@ -90,10 +86,8 @@ export const SALLE4_ITEMS: InventoryItem[] = [
     searchClue: "Une fiche technique posée à droite sur l'établi du Lab…",
     summary: 'Bonnes pratiques de sobriété pour concevoir votre brevet.',
     detail:
-      "Une information factuelle simple relève d'une recherche classique plutôt que d'une IA générative ; lorsqu'un LLM est justifié, un prompt structuré dès le premier envoi évite de multiplier les relances.",
+      "Une recherche factuelle simple ne nécessite pas d'IA générative ; lorsqu'un LLM est justifié, structurer problème, contexte, contraintes et format dans un seul prompt limite les relances et l'eau virtuelle consommée.",
     relatedLevel: 13,
-    hintTip:
-      'Précisez problème, contexte, contraintes et format attendu en un seul prompt clair, puis choisissez le rendu adapté à votre brevet.',
     glossaryTerms: ['Prompt', 'IA Générative', 'LLM', 'Eau virtuelle'],
   },
 ];
@@ -336,7 +330,7 @@ export function getSalle4GuideMessage(state: RoomState): {
 
   if (state.currentLevel === 11) {
     return {
-      emotion: 'happy',
+      emotion: 'neutral',
       message:
         "Bienvenue dans l'Observatoire Symbiose ! Commencez par la station agritech à gauche pour programmer l'algorithme d'arrosage intelligent.",
     };
@@ -344,14 +338,14 @@ export function getSalle4GuideMessage(state: RoomState): {
 
   if (state.currentLevel === 12) {
     return {
-      emotion: 'thinking',
+      emotion: 'neutral',
       message:
         "L'irrigation est calibrée ! Place au répartiteur maître au centre de la salle pour équilibrer eau, puissance électrique et utilité citoyenne.",
     };
   }
 
   return {
-    emotion: 'happy',
+    emotion: 'neutral',
     message:
       "Dernière étape sur le banc de l'Innovation Lab à droite : imaginez et déposez votre propre brevet éco-numérique pour conclure la mission !",
   };

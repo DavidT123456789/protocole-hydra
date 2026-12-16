@@ -5,7 +5,9 @@ import {
   resolveKeyScanRitual,
   getEffectiveUsedItemIds,
   resolveInventoryItemStatus,
+  resolvePersistentScannedTargets,
   resolveRoomScannerCost,
+  selectNextScannerTargetItem,
 } from './stationItemUsage.ts';
 import { ACT1_HOTSPOTS, ACT1_ITEMS } from '../data/act1Data.ts';
 import { SALLE2_HOTSPOTS, SALLE2_ITEMS } from '../data/act2CoreData.ts';
@@ -247,12 +249,12 @@ describe('stationItemUsage', () => {
     );
   });
 
-  it('grants 1 free scan per room then charges 15 pts only while room is active and items remain', () => {
-    assert.equal(resolveRoomScannerCost({ scanCountInRoom: 0, remainingCluesCount: 2 }), 0);
-    assert.equal(resolveRoomScannerCost({ scanCountInRoom: 1, remainingCluesCount: 2 }), 15);
-    assert.equal(resolveRoomScannerCost({ scanCountInRoom: 4, remainingCluesCount: 1 }), 15);
+  it('charges 25 pts from the first scan while hidden items remain (including teacher mode), and stays free once clear or in visit mode', () => {
+    assert.equal(resolveRoomScannerCost({ scanCountInRoom: 0, remainingCluesCount: 2 }), 25);
+    assert.equal(resolveRoomScannerCost({ scanCountInRoom: 1, remainingCluesCount: 2 }), 25);
+    assert.equal(resolveRoomScannerCost({ scanCountInRoom: 4, remainingCluesCount: 1 }), 25);
     assert.equal(
-      resolveRoomScannerCost({ scanCountInRoom: 2, remainingCluesCount: 0 }),
+      resolveRoomScannerCost({ scanCountInRoom: 0, remainingCluesCount: 0 }),
       0
     );
     assert.equal(
@@ -265,9 +267,150 @@ describe('stationItemUsage', () => {
     );
     assert.equal(
       resolveRoomScannerCost({ scanCountInRoom: 3, isDevMode: true, remainingCluesCount: 2 }),
-      0
+      25
     );
   });
+
+  it('targets a single priority uncollected item per scan (key -> active level clue -> upcoming clue -> remaining)', () => {
+    // At level 1 with nothing collected -> prioritizes key item badge-clara
+    assert.equal(
+      selectNextScannerTargetItem({
+        roomItems: ACT1_ITEMS,
+        roomHotspots: ACT1_HOTSPOTS,
+        collectedItems: [],
+        currentLevel: 1,
+      })?.id,
+      'badge-clara'
+    );
+
+    // At level 2 after badge-clara is collected -> prioritizes level-2 clue note-vannes
+    assert.equal(
+      selectNextScannerTargetItem({
+        roomItems: ACT1_ITEMS,
+        roomHotspots: ACT1_HOTSPOTS,
+        collectedItems: ['badge-clara'],
+        currentLevel: 2,
+      })?.id,
+      'note-vannes'
+    );
+
+    // At level 2 after badge-clara + note-vannes collected -> prioritizes upcoming level-3 clue journal-03h
+    assert.equal(
+      selectNextScannerTargetItem({
+        roomItems: ACT1_ITEMS,
+        roomHotspots: ACT1_HOTSPOTS,
+        collectedItems: ['badge-clara', 'note-vannes'],
+        currentLevel: 2,
+      })?.id,
+      'journal-03h'
+    );
+
+    // Skips already-scanned items so the player never pays twice for the same clue
+    assert.equal(
+      selectNextScannerTargetItem({
+        roomItems: ACT1_ITEMS,
+        roomHotspots: ACT1_HOTSPOTS,
+        collectedItems: ['badge-clara'],
+        scannedItemIds: ['note-vannes'],
+        currentLevel: 2,
+      })?.id,
+      'journal-03h'
+    );
+
+    // Once all remaining uncollected items have been scanned -> returns null
+    assert.equal(
+      selectNextScannerTargetItem({
+        roomItems: ACT1_ITEMS,
+        roomHotspots: ACT1_HOTSPOTS,
+        collectedItems: ['badge-clara'],
+        scannedItemIds: ['note-vannes', 'journal-03h', 'rapport-bassin'],
+        currentLevel: 2,
+      }),
+      null
+    );
+
+    // Once all items are collected -> returns null
+    assert.equal(
+      selectNextScannerTargetItem({
+        roomItems: ACT1_ITEMS,
+        roomHotspots: ACT1_HOTSPOTS,
+        collectedItems: ACT1_ITEMS.map((i) => i.id),
+        currentLevel: 3,
+      }),
+      null
+    );
+  });
+
+  it('keeps persistent locator targets active until pickup and redirects closed containers cleanly', () => {
+    // Scanned badge-clara inside closed desk drawer -> redirects persistent glow to drawer-desk
+    const closedDrawer = resolvePersistentScannedTargets({
+      roomItems: ACT1_ITEMS,
+      roomHotspots: ACT1_HOTSPOTS,
+      collectedItems: [],
+      scannedItemIds: ['badge-clara', 'note-vannes'],
+      openContainerIds: [],
+    });
+    assert.deepEqual(closedDrawer.containerIds, ['drawer-desk']);
+    assert.deepEqual(closedDrawer.itemIds, ['note-vannes']);
+    assert.deepEqual(closedDrawer.hotspotIds, ['note-vannes']);
+
+    // Once drawer-desk opens -> transfers persistent glow from drawer to badge-clara itself
+    const openDrawer = resolvePersistentScannedTargets({
+      roomItems: ACT1_ITEMS,
+      roomHotspots: ACT1_HOTSPOTS,
+      collectedItems: [],
+      scannedItemIds: ['badge-clara', 'note-vannes'],
+      openContainerIds: ['drawer-desk'],
+    });
+    assert.deepEqual(openDrawer.containerIds, []);
+    assert.deepEqual(openDrawer.itemIds, ['badge-clara', 'note-vannes']);
+    assert.deepEqual(openDrawer.hotspotIds, ['badge-clara', 'note-vannes']);
+
+    // Once items are picked up -> persistent cues clear automatically
+    const afterPickup = resolvePersistentScannedTargets({
+      roomItems: ACT1_ITEMS,
+      roomHotspots: ACT1_HOTSPOTS,
+      collectedItems: ['badge-clara', 'note-vannes'],
+      scannedItemIds: ['badge-clara', 'note-vannes'],
+      openContainerIds: ['drawer-desk'],
+    });
+    assert.deepEqual(afterPickup.containerIds, []);
+    assert.deepEqual(afterPickup.itemIds, []);
+    assert.deepEqual(afterPickup.hotspotIds, []);
+  });
+
+  it('keeps puzzle-linked field notes free of duplicate hintTip strings and keeps NAÏA hints prefix-free', async () => {
+    const { HINTS } = await import('../../constants.ts');
+    const allItems = [
+      ...ACT1_ITEMS,
+      ...SALLE2_ITEMS,
+      ...SALLE3_ITEMS,
+      ...SALLE4_ITEMS,
+    ];
+
+    for (const item of allItems) {
+      assert.ok(item.detail.trim().length > 20, `Expected meaningful detail on ${item.id}`);
+      if (item.relatedLevel !== undefined && item.kind !== 'key') {
+        assert.equal(
+          item.hintTip,
+          undefined,
+          `Puzzle-linked field note ${item.id} should not duplicate NAÏA hints via hintTip`
+        );
+      }
+    }
+
+    for (const [lvl, entry] of Object.entries(HINTS)) {
+      const hintTexts = typeof entry === 'string' ? [entry] : Object.values(entry);
+      for (const text of hintTexts) {
+        assert.equal(
+          /^\s*(astuce|indice)\s*:/i.test(text),
+          false,
+          `HINTS[${lvl}] should not start with a redundant "Astuce :" or "Indice :" prefix`
+        );
+      }
+    }
+  });
 });
+
 
 

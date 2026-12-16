@@ -82,7 +82,7 @@ export default function HydraLog({
             alt=""
             aria-hidden="true"
             onError={() => setEmblemFailed(true)}
-            className="w-4 h-4 rounded-full object-cover border border-rose-400/45 shrink-0"
+            className="w-[18px] h-[18px] object-contain shrink-0"
           />
         ) : (
           <StatusIcon className={`w-3.5 h-3.5 shrink-0 ${style.tag}`} aria-hidden="true" />

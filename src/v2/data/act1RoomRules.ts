@@ -1,4 +1,4 @@
-import type { Act1RoomState, HotspotStatus, RoomHotspot } from '../types';
+import type { Act1RoomState, HotspotStatus, NaiaPortraitEmotion, RoomHotspot } from '../types';
 import {
   getRoomHotspotStatus,
   getRoomStabilizationRatio,
@@ -20,7 +20,7 @@ export function getAct1StabilizationRatio(
 
 /**
  * Calcule l'état interactif d'un hotspot de la Salle 1 selon l'avancée et l'inventaire.
- * En mode enseignant (`isDevMode`), aucun verrou d'objet ou de niveau ne bloque l'inspection.
+ * Le comportement est identique en mode élève et en mode enseignant.
  */
 export function getHotspotStatus(
   hotspot: RoomHotspot,
@@ -44,7 +44,7 @@ export function getHotspotStatus(
  * Retourne le texte d'orientation contextuel de NAÏA dans la Salle 1.
  */
 export function getAct1RoomGuideMessage(state: Act1RoomState): {
-  emotion: 'neutral' | 'alert' | 'happy' | 'thinking' | 'sad';
+  emotion: NaiaPortraitEmotion;
   message: string;
 } {
   if (state.act1Completed) {
@@ -56,15 +56,15 @@ export function getAct1RoomGuideMessage(state: Act1RoomState): {
   }
 
   if (state.currentLevel === 1) {
-    if (!state.collectedItems.includes('badge-clara') && !state.isDevMode) {
+    if (!state.collectedItems.includes('badge-clara')) {
       return {
-        emotion: 'alert',
+        emotion: 'neutral',
         message:
           "Commencez par fouiller le bureau à gauche : ouvrez le tiroir pour récupérer le badge d'accès de Clara et déverrouiller la tablette.",
       };
     }
     return {
-      emotion: 'thinking',
+      emotion: 'neutral',
       message:
         "Badge validé ! Cliquez sur la tablette de relevé sur le bureau pour calculer l'empreinte en eau par image d'HYDRA.",
     };
@@ -72,14 +72,14 @@ export function getAct1RoomGuideMessage(state: Act1RoomState): {
 
   if (state.currentLevel === 2) {
     return {
-      emotion: 'alert',
+      emotion: 'neutral',
       message:
         "Les calculs sont clairs, mais les conduites vibrent encore ! Inspectez le panneau des 5 vannes sur le mur de gauche (pensez à consulter la note d'atelier).",
     };
   }
 
   return {
-    emotion: 'thinking',
+    emotion: 'neutral',
     message:
       "Le refroidissement est régulé, mais une fuite souterraine vide encore le réseau municipal. Ouvrez la table holographique au centre-droit pour localiser le secteur touché.",
   };

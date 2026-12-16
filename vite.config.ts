@@ -25,6 +25,11 @@ export default defineConfig(() => {
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
+          // Strip unreferenced raw chat-upload source files from production dist/
+          const distUploads = path.resolve(distDir, 'assets/aistudio');
+          if (fs.existsSync(distUploads)) {
+            fs.rmSync(distUploads, {recursive: true, force: true});
+          }
         },
       },
     ],
@@ -34,6 +39,7 @@ export default defineConfig(() => {
       },
     },
     server: {
+      allowedHosts: true as const,
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',

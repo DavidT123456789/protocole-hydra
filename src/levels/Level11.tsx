@@ -255,7 +255,7 @@ export default function Level11({ onComplete, onScoreUpdate, onMistake, diegetic
 
     const t1 = setTimeout(() => {
       if (!isCase1Correct) {
-        const msg = `Échec Cas 1 (${case1Matches}/5 trous justes dans la lecture et le bloc if) : avec de la pluie annoncée, la pompe doit rester coupée (vérifiez la condition if et arrosage = False).`;
+        const msg = `Échec Cas 1 (${case1Matches}/5 trous justes dans la lecture et le bloc if) : malgré la pluie annoncée, la pompe ne se coupe pas correctement.`;
         setIsTesting(false);
         setShowFrenchHelp(true);
         triggerError(msg);
@@ -283,7 +283,7 @@ export default function Level11({ onComplete, onScoreUpdate, onMistake, diegetic
       const t2 = setTimeout(() => {
         setIsTesting(false);
         if (!isCase2Correct) {
-          const msg = `Échec Cas 2 (${case2Matches}/3 trous justes dans le bloc else) : sur sol sec sans pluie, il faut calculer le besoin en eau, activer arrosage = True et arroser à l'aube.`;
+          const msg = `Échec Cas 2 (${case2Matches}/3 trous justes dans le bloc else) : sur sol sec sans pluie, l'arrosage ne se déclenche pas avec les bons paramètres.`;
           setMoisture(10);
           setShowFrenchHelp(true);
           triggerError(msg);
@@ -609,13 +609,13 @@ export default function Level11({ onComplete, onScoreUpdate, onMistake, diegetic
         {[
           {
             title: 'Cas 1 : Pluie annoncée (45 %)',
-            expect: 'Attendu : arrosage = False (0 L)',
+            expect: 'Attendu : pompe coupée (0 L)',
             status: testBench.case1,
             icon: CloudRain,
           },
           {
             title: 'Cas 2 : Sol sec (18 %) + Soleil',
-            expect: 'Attendu : arrosage = True à l\'aube',
+            expect: 'Attendu : arrosage actif au moment le plus frais',
             status: testBench.case2,
             icon: Sun,
           },

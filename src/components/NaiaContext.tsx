@@ -7,10 +7,24 @@ export interface NaiaHintContextValue {
   objectiveText: string;
   setObjectiveText: (text: string) => void;
   isMuted?: boolean;
+  discoveredTermsSet?: ReadonlySet<string>;
 }
 
 export const NaiaHintContext = createContext<NaiaHintContextValue | null>(null);
 
 export function useNaiaHints() {
   return useContext(NaiaHintContext);
+}
+
+export interface StationNaiaDockContextValue {
+  dockContainer: HTMLDivElement | null;
+  headerActionContainer?: HTMLDivElement | null;
+  isLocked: boolean;
+  dockPlacement?: 'top' | 'left';
+}
+
+export const StationNaiaDockContext = createContext<StationNaiaDockContextValue | null>(null);
+
+export function useStationNaiaDock() {
+  return useContext(StationNaiaDockContext);
 }

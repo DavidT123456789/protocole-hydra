@@ -92,11 +92,11 @@ export default function Level7({ onComplete, onScoreUpdate, onMistake, diegeticM
       clearError();
       setStep(2);
     } else if (selectedComponent === 'cpu') {
-      triggerError("Le processeur est à 64 °C (largement sous la limite de 95 °C) et n'a aucune erreur.");
+      triggerError("Le processeur reste dans sa plage normale et ne signale aucune erreur matérielle.");
     } else if (selectedComponent === 'gpu') {
-      triggerError("Faux positif ! Le GPU chauffe (84 °C, sous la limite de 90 °C) à cause d'un entraînement IA en cours, mais affiche 0 erreur VRAM : il fonctionne.");
+      triggerError("Faux positif : le GPU chauffe sous forte charge IA mais reste sous sa limite thermique sans erreur VRAM.");
     } else {
-      triggerError("Le disque NVMe affiche 96 % de santé disque et 0 secteur réalloué : il est sain.");
+      triggerError("Le disque NVMe ne signale aucun secteur défectueux : il est sain.");
     }
   };
 
@@ -107,9 +107,9 @@ export default function Level7({ onComplete, onScoreUpdate, onMistake, diegeticM
       clearError();
       setStep(3);
     } else if (selectedAction === 'replace_all') {
-      triggerError("Gaspillage critique (1 200 L d'eau) : le processeur, le GPU et le stockage fonctionnent encore !");
+      triggerError("Gaspillage critique : le reste du serveur fonctionne encore parfaitement !");
     } else {
-      triggerError("Mieux que le neuf, mais remplacer tout le serveur (180 L) reste superflu pour une seule barrette défaillante (15 L).");
+      triggerError("Mieux que le neuf, mais remplacer le serveur entier reste disproportionné pour une panne isolée.");
     }
   };
 

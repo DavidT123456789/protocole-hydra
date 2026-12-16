@@ -437,7 +437,7 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
                 Kit enseignant
               </h2>
               <p className="text-xs text-slate-400 truncate mt-0.5">
-                Préparer, animer et débriefer Mission Aqua IA
+                Préparer, animer et débriefer Protocole Hydra · Niveau 4e–3e
               </p>
             </div>
           </div>
@@ -459,7 +459,7 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
               aria-label="Fermer le kit enseignant"
               className={`${UI_SURFACES.iconCloseButton} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400`}
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
             </button>
           </div>
         </div>
@@ -726,7 +726,7 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
                 className="space-y-3.5"
               >
                 <p className="text-xs text-slate-300 leading-relaxed">
-                  Ancrage <strong className="text-white">Technologie (Cycle 4)</strong> et{' '}
+                  Ancrage <strong className="text-white">Technologie 4e–3e</strong> (programme Cycle 4 · juin 2025) et{' '}
                   <strong className="text-white">Pix</strong> · Survolez un niveau (ex.{' '}
                   <span className="font-mono text-cyan-300">N7</span>) pour voir son titre, ou dépliez un thème.
                 </p>

@@ -198,38 +198,161 @@ export function resolveInventoryItemStatus(args: {
 
 /**
  * Resolves the point cost of the next room scanner pulse:
- * - First scan in a room is always free (0 pts) for classroom accessibility and Level 1 (0 score start).
- * - Visit mode, teacher/dev mode, stabilized rooms, and rooms with no hidden items left are always free (0 pts).
- * - Subsequent scans in an active room with hidden items left cost `extraCostPoints` (default 15 pts, non-blocking at floor 0).
+ * - Visit mode, stabilized rooms, and rooms with no hidden items left are free (0 pts)
+ *   so the scanner remains an accessible navigation aid for interactive stations and exits.
+ * - While an active room still has hidden items to find, every targeted scan costs `costPoints`
+ *   (default 25 pts, requiring at least `costPoints` in score to activate), including in teacher mode.
  */
 export function resolveRoomScannerCost(args: {
-  scanCountInRoom: number;
+  scanCountInRoom?: number;
   roomCompleted?: boolean;
   remainingCluesCount?: number;
   visitMode?: boolean;
   isDevMode?: boolean;
-  extraCostPoints?: number;
+  costPoints?: number;
 }): number {
   const {
-    scanCountInRoom,
     roomCompleted = false,
     remainingCluesCount = 1,
     visitMode = false,
-    isDevMode = false,
-    extraCostPoints = 15,
+    costPoints = 25,
   } = args;
 
-  if (
-    visitMode ||
-    isDevMode ||
-    roomCompleted ||
-    remainingCluesCount <= 0 ||
-    scanCountInRoom <= 0
-  ) {
+  if (visitMode || roomCompleted || remainingCluesCount <= 0) {
     return 0;
   }
 
-  return Math.max(0, extraCostPoints);
+  return Math.max(0, costPoints);
 }
+
+/**
+ * Selects the single highest-priority uncollected item to pinpoint during a paid targeted scan:
+ * 1. An uncollected key item required by an active/locked station in the room.
+ * 2. An uncollected clue item directly tied to the current active puzzle level.
+ * 3. The earliest upcoming clue item tied to a later level in the room.
+ * 4. Any remaining uncollected item in room order.
+ */
+export function selectNextScannerTargetItem(args: {
+  roomItems: InventoryItem[];
+  roomHotspots: RoomHotspot[];
+  collectedItems: string[];
+  scannedItemIds?: string[];
+  currentLevel: PlayableLevel;
+}): InventoryItem | null {
+  const {
+    roomItems,
+    roomHotspots,
+    collectedItems,
+    scannedItemIds = [],
+    currentLevel,
+  } = args;
+  const uncollected = roomItems.filter(
+    (item) =>
+      !collectedItems.includes(item.id) && !scannedItemIds.includes(item.id)
+  );
+  if (uncollected.length === 0) return null;
+
+  const requiredKeyIds = new Set(
+    roomHotspots
+      .filter((h) => h.kind === 'puzzle' && h.requiresItemId)
+      .map((h) => h.requiresItemId as string)
+  );
+
+  // 1. Key item required to unlock a station (prioritize current/earlier level first)
+  const uncollectedKeys = uncollected.filter(
+    (item) => item.kind === 'key' || requiredKeyIds.has(item.id)
+  );
+  if (uncollectedKeys.length > 0) {
+    const activeKey = uncollectedKeys.find((item) =>
+      roomHotspots.some(
+        (h) =>
+          h.kind === 'puzzle' &&
+          h.requiresItemId === item.id &&
+          h.puzzleLevel !== undefined &&
+          h.puzzleLevel <= currentLevel
+      )
+    );
+    return activeKey ?? uncollectedKeys[0];
+  }
+
+  // 2. Clue directly useful for the active puzzle level
+  const activeClue = uncollected.find((item) => item.relatedLevel === currentLevel);
+  if (activeClue) return activeClue;
+
+  // 3. Earliest upcoming level clue
+  const upcomingClues = uncollected
+    .filter(
+      (item) =>
+        item.relatedLevel !== undefined && item.relatedLevel > currentLevel
+    )
+    .sort((a, b) => (a.relatedLevel ?? 99) - (b.relatedLevel ?? 99));
+  if (upcomingClues.length > 0) return upcomingClues[0];
+
+  // 4. Any remaining uncollected document / archive
+  return uncollected[0];
+}
+
+export interface PersistentScannedTargets {
+  /** Uncollected scanned item IDs currently exposed in the scene (for RGBA sceneProp glow) */
+  itemIds: string[];
+  /** Uncollected scanned hotspot IDs currently exposed in the scene (for hotspot ring glow) */
+  hotspotIds: string[];
+  /** Closed container IDs holding at least one uncollected scanned item */
+  containerIds: string[];
+}
+
+/**
+ * Resolves which scene targets should keep a persistent visual locator cue until pickup:
+ * - If a scanned, uncollected item sits inside a closed container, redirect the persistent cue to that container.
+ * - Once the container is opened (or if the item is directly in the room), glow the item/hotspot itself.
+ * - Once collected (or hidden during pickup/flight), the persistent cue clears automatically.
+ */
+export function resolvePersistentScannedTargets(args: {
+  roomItems: InventoryItem[];
+  roomHotspots: RoomHotspot[];
+  collectedItems: string[];
+  scannedItemIds: string[];
+  openContainerIds: string[];
+}): PersistentScannedTargets {
+  const {
+    roomItems,
+    roomHotspots,
+    collectedItems,
+    scannedItemIds,
+    openContainerIds,
+  } = args;
+
+  const collectedSet = new Set(collectedItems);
+  const scannedSet = new Set(scannedItemIds);
+  const openSet = new Set(openContainerIds);
+
+  const itemIds: string[] = [];
+  const hotspotIds: string[] = [];
+  const containerIds = new Set<string>();
+
+  for (const item of roomItems) {
+    if (!scannedSet.has(item.id) || collectedSet.has(item.id)) continue;
+    const hotspot = roomHotspots.find(
+      (h) => h.kind === 'item' && h.itemId === item.id
+    );
+    const containerId = hotspot?.containedIn ?? item.sceneProp?.containedIn;
+    if (containerId && !openSet.has(containerId)) {
+      containerIds.add(containerId);
+      continue;
+    }
+    itemIds.push(item.id);
+    if (hotspot) {
+      hotspotIds.push(hotspot.id);
+    }
+  }
+
+  return {
+    itemIds,
+    hotspotIds,
+    containerIds: Array.from(containerIds),
+  };
+}
+
+
 
 

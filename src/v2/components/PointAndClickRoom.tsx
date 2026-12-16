@@ -1,15 +1,16 @@
-import React, { Fragment, useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
-import { X, AudioLines, Square, Info, CheckCircle2 } from 'lucide-react';
-import { FACTS, LEVEL_NAMES, SCANNER_EXTRA_COST_POINTS } from '../../constants';
-import { NaiaAvatar } from '../../components/NaiaDialogue';
-import TechTerm from '../../components/TechTerm';
+import { X, AudioLines, Square, CheckCircle2 } from 'lucide-react';
+import { FACTS, LEVEL_NAMES, SCANNER_COST_POINTS } from '../../constants';
+import { NaiaAvatar } from '../../components/NaiaAvatar';
 import { soundManager } from '../../utils/soundManager';
-import { naiaSpeech } from '../../utils/naiaSpeech';
+import { getNaiaEmotionTheme } from '../../utils/naiaTheme';
+import { useNaiaSpeech } from '../../utils/useNaiaSpeech';
 import {
   MODAL_BACKDROP_MOTION,
   MODAL_PANEL_MOTION,
 } from '../../utils/motion';
+import { UI_BUTTONS, UI_SURFACES } from '../../utils/uiTheme';
 import SceneStage25D from './SceneStage25D';
 import InventoryDock from './InventoryDock';
 import DiegeticStationModal from './DiegeticStationModal';
@@ -20,6 +21,13 @@ import FlyingCollectibleOverlay, {
   type FlyingCollectible,
   type OriginPickupRipple,
 } from './FlyingCollectibleOverlay';
+import SecretVaultModal from './SecretVaultModal';
+import {
+  getSecretVaultsForRoom,
+  selectRoomSecretSonarTarget,
+  type SecretVaultConfig,
+} from '../utils/secretVaultRules';
+import type { BonusMissionId } from '../../components/BonusMissions';
 import type { RoomConfig } from '../data/roomRegistry';
 import {
   getRoomHotspotStatus,
@@ -39,9 +47,12 @@ import {
 import {
   getEffectiveUsedItemIds,
   resolveKeyScanRitual,
+  resolvePersistentScannedTargets,
   resolveRoomScannerCost,
   resolveStationDocumentContext,
+  selectNextScannerTargetItem,
 } from '../utils/stationItemUsage';
+import { linkGlossaryTermsInText } from '../utils/inlineGlossary';
 import type {
   InventoryItem,
   NaiaPortraitEmotion,
@@ -58,10 +69,19 @@ export interface PointAndClickRoomProps {
   levelAttemptKey: number;
   collectedItems: string[];
   usedItemIds?: string[];
+  scannedItemIds?: string[];
+  score?: number;
+  lives?: number;
   roomScanCount?: number;
   midActHealCueKey?: number;
+  unlockedSecretIds?: BonusMissionId[];
+  completedSecretIds?: BonusMissionId[];
+  onUnlockSecret?: (id: BonusMissionId) => void;
+  onCompleteSecret?: (id: BonusMissionId) => void;
+  onSecretMistake?: () => void;
   onCollectItem: (itemId: string) => void;
   onUseItem?: (itemId: string) => void;
+  onScanItem?: (itemId: string) => void;
   onRoomScan?: (costPoints: number) => void;
   onPuzzleComplete: (solvedLevel: PlayableLevel) => void;
   onExitRoom: () => void;
@@ -84,10 +104,19 @@ export default function PointAndClickRoom({
   levelAttemptKey,
   collectedItems,
   usedItemIds = [],
+  scannedItemIds: persistedScannedItemIds = [],
+  score = 0,
+  lives = 3,
   roomScanCount = 0,
   midActHealCueKey = 0,
+  unlockedSecretIds = [],
+  completedSecretIds = [],
+  onUnlockSecret,
+  onCompleteSecret,
+  onSecretMistake,
   onCollectItem,
   onUseItem,
+  onScanItem,
   onRoomScan,
   onPuzzleComplete,
   onExitRoom,
@@ -102,6 +131,9 @@ export default function PointAndClickRoom({
   const [isActivePuzzleSolved, setIsActivePuzzleSolved] = useState(false);
   const [zoomOrigin, setZoomOrigin] = useState<{ x: number; y: number } | null>(null);
   const [scannerActive, setScannerActive] = useState(false);
+  const [scannerBusy, setScannerBusy] = useState(false);
+  const [scannerPopoverOpen, setScannerPopoverOpen] = useState(false);
+  const [localScannedItemIds, setLocalScannedItemIds] = useState<string[]>([]);
   const [highlightedHotspotId, setHighlightedHotspotId] = useState<string | null>(null);
   const [newlyCollectedId, setNewlyCollectedId] = useState<string | null>(null);
   const [flyingCollectibles, setFlyingCollectibles] = useState<FlyingCollectible[]>([]);
@@ -109,7 +141,6 @@ export default function PointAndClickRoom({
   const [justLandedId, setJustLandedId] = useState<string | null>(null);
   const [openContainerIds, setOpenContainerIds] = useState<string[]>([]);
   const [localUsedItemIds, setLocalUsedItemIds] = useState<string[]>([]);
-  const [acknowledgedDocIds, setAcknowledgedDocIds] = useState<string[]>([]);
   const [requireKeyScanOnOpen, setRequireKeyScanOnOpen] = useState(false);
   const [showcaseSession, setShowcaseSession] = useState<{
     item: InventoryItem;
@@ -122,13 +153,27 @@ export default function PointAndClickRoom({
   } | null>(null);
   const [isNaiaOpen, setIsNaiaOpen] = useState(true);
   const [hasUnreadNaia, setHasUnreadNaia] = useState(false);
-  const [isSpeakingNaia, setIsSpeakingNaia] = useState(false);
-  const speechAvailable =
-    typeof window !== 'undefined' && 'speechSynthesis' in window;
+  const {
+    speechAvailable,
+    isSpeaking: isSpeakingNaia,
+    stopSpeech: stopNaiaSpeech,
+    toggleSpeech: toggleNaiaSpeech,
+  } = useNaiaSpeech(isMuted);
   const [inspectedReportLevel, setInspectedReportLevel] = useState<PlayableLevel | null>(null);
+  const [activeSecretVaultId, setActiveSecretVaultId] = useState<BonusMissionId | null>(null);
   const [visualStage, setVisualStage] = useState<number>(() =>
     getRoomVisualStage(currentLevel, room.startLevel, room.endLevel, roomDone)
   );
+  const roomSecretVaults = useMemo(() => getSecretVaultsForRoom(room.id), [room.id]);
+  const activeSecretVault = useMemo(
+    () =>
+      activeSecretVaultId
+        ? roomSecretVaults.find((v) => v.id === activeSecretVaultId) ?? null
+        : null,
+    [activeSecretVaultId, roomSecretVaults]
+  );
+  const visualStageRef = useRef(visualStage);
+  visualStageRef.current = visualStage;
   const [evolutionPulseKey, setEvolutionPulseKey] = useState(0);
 
   const openTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -185,12 +230,36 @@ export default function PointAndClickRoom({
   // Reset transient UI state when changing room or external level jump
   useEffect(() => {
     flushPendingItemCommits();
+    if (openTimerRef.current) {
+      clearTimeout(openTimerRef.current);
+      openTimerRef.current = null;
+    }
+    if (scannerTimerRef.current) {
+      clearTimeout(scannerTimerRef.current);
+      scannerTimerRef.current = null;
+    }
+    if (highlightTimerRef.current) {
+      clearTimeout(highlightTimerRef.current);
+      highlightTimerRef.current = null;
+    }
+    if (stageRevealTimerRef.current) {
+      clearTimeout(stageRevealTimerRef.current);
+      stageRevealTimerRef.current = null;
+    }
+    if (landedTimerRef.current) {
+      clearTimeout(landedTimerRef.current);
+      landedTimerRef.current = null;
+    }
     setActivePuzzleLevel(null);
     setIsActivePuzzleSolved(false);
     setInspectedReportLevel(null);
+    setActiveSecretVaultId(null);
     setZoomOrigin(null);
     scannerActiveRef.current = false;
     setScannerActive(false);
+    setScannerBusy(false);
+    setScannerPopoverOpen(false);
+    setLocalScannedItemIds([]);
     setHighlightedHotspotId(null);
     setNewlyCollectedId(null);
     setFlyingCollectibles([]);
@@ -199,7 +268,10 @@ export default function PointAndClickRoom({
     setOpenContainerIds([]);
     setRequireKeyScanOnOpen(false);
     setShowcaseSession(null);
-    if (overrideTimerRef.current) clearTimeout(overrideTimerRef.current);
+    if (overrideTimerRef.current) {
+      clearTimeout(overrideTimerRef.current);
+      overrideTimerRef.current = null;
+    }
     clearAutoCollapseTimer();
     pendingUnreadAfterOverrideRef.current = false;
     setNaiaOverride(null);
@@ -212,16 +284,28 @@ export default function PointAndClickRoom({
 
   // Close open puzzle/report if level jumps externally (e.g. Teacher level select)
   useEffect(() => {
+    if (openTimerRef.current) {
+      clearTimeout(openTimerRef.current);
+      openTimerRef.current = null;
+    }
     setActivePuzzleLevel(null);
     setIsActivePuzzleSolved(false);
     setInspectedReportLevel(null);
+    setActiveSecretVaultId(null);
     setZoomOrigin(null);
     setRequireKeyScanOnOpen(false);
     activePuzzleSolvedRef.current = false;
     if (!pendingChoreographyRef.current) {
-      setVisualStage(
-        getRoomVisualStage(currentLevel, room.startLevel, room.endLevel, roomDone)
+      const nextStage = getRoomVisualStage(
+        currentLevel,
+        room.startLevel,
+        room.endLevel,
+        roomDone
       );
+      if (nextStage > visualStageRef.current) {
+        setEvolutionPulseKey((k) => k + 1);
+      }
+      setVisualStage(nextStage);
     }
   }, [currentLevel, room.startLevel, room.endLevel, roomDone, levelAttemptKey]);
 
@@ -249,6 +333,7 @@ export default function PointAndClickRoom({
       !isNaiaOpen ||
       activePuzzleLevel !== null ||
       inspectedReportLevel !== null ||
+      activeSecretVault !== null ||
       showcaseSession !== null
     ) {
       return;
@@ -265,7 +350,14 @@ export default function PointAndClickRoom({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isNaiaOpen, activePuzzleLevel, inspectedReportLevel, showcaseSession, clearAutoCollapseTimer]);
+  }, [
+    isNaiaOpen,
+    activePuzzleLevel,
+    inspectedReportLevel,
+    activeSecretVault,
+    showcaseSession,
+    clearAutoCollapseTimer,
+  ]);
 
   const stabilizationRatio = useMemo(
     () =>
@@ -278,25 +370,35 @@ export default function PointAndClickRoom({
     [currentLevel, room.startLevel, room.endLevel, roomDone]
   );
 
-  // Room ambience lifecycle (smoothly fades to zen silence once the room is stabilized)
+  // Room ambience lifecycle: distinct soundscape per room, settling into calm when stabilized
+  // (Salle 4 keeps its sunlit music & nature blooming even after stabilization / terrace open)
   useEffect(() => {
     if (isMuted || isTabHidden) {
       soundManager.stopAmbience(320);
       return;
     }
-    if (roomDone) {
-      soundManager.stopAmbience(1800);
-      return;
-    }
+    soundManager.setAmbienceStabilization(roomDone ? 1 : stabilizationRatio);
+    soundManager.setAmbienceDucked(
+      activePuzzleLevel !== null || activeSecretVault !== null
+    );
     soundManager.startAmbience(room.ambienceMode);
-    soundManager.setAmbienceStabilization(stabilizationRatio);
-  }, [isMuted, isTabHidden, roomDone, room.ambienceMode, stabilizationRatio]);
+  }, [
+    isMuted,
+    isTabHidden,
+    roomDone,
+    room.ambienceMode,
+    stabilizationRatio,
+    activePuzzleLevel,
+    activeSecretVault,
+  ]);
 
   useEffect(() => {
+    const mode = room.ambienceMode;
     return () => {
-      soundManager.stopAmbience();
+      soundManager.setAmbienceDucked(false);
+      soundManager.stopAmbience(650, mode);
     };
-  }, []);
+  }, [room.ambienceMode]);
 
   const roomState: RoomState = useMemo(
     () => ({
@@ -397,7 +499,7 @@ export default function PointAndClickRoom({
   }, [midActHealCueKey]);
 
   const pingHotspot = useCallback(
-    (hotspotId: string) => {
+    (hotspotId: string, durationMs = 4500) => {
       // If the targeted item/hotspot is hidden inside a closed container (e.g. desk drawer),
       // redirect the highlight pulse to that container so the player sees what to open.
       const targetHotspot = room.hotspots.find(
@@ -407,13 +509,13 @@ export default function PointAndClickRoom({
         targetHotspot?.containedIn &&
         !openContainerIds.includes(targetHotspot.containedIn)
           ? targetHotspot.containedIn
-          : hotspotId;
+          : targetHotspot?.id ?? hotspotId;
 
       if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
       setHighlightedHotspotId(resolvedId);
       highlightTimerRef.current = setTimeout(() => {
         setHighlightedHotspotId(null);
-      }, 3500);
+      }, durationMs);
     },
     [room.hotspots, openContainerIds]
   );
@@ -429,10 +531,20 @@ export default function PointAndClickRoom({
     setHighlightedHotspotId((curr) => (curr === containerId ? null : curr));
   }, []);
 
-  const remainingCluesCount = useMemo(
+  const scannedItemIds = useMemo(() => {
+    const roomItemIdSet = new Set(room.items.map((item) => item.id));
+    return Array.from(
+      new Set([...persistedScannedItemIds, ...localScannedItemIds])
+    ).filter((id) => roomItemIdSet.has(id));
+  }, [room.items, persistedScannedItemIds, localScannedItemIds]);
+
+  const remainingUnscannedCount = useMemo(
     () =>
-      room.items.filter((item) => !collectedItems.includes(item.id)).length,
-    [room.items, collectedItems]
+      room.items.filter(
+        (item) =>
+          !collectedItems.includes(item.id) && !scannedItemIds.includes(item.id)
+      ).length,
+    [room.items, collectedItems, scannedItemIds]
   );
 
   const nextScanCost = useMemo(
@@ -440,43 +552,173 @@ export default function PointAndClickRoom({
       resolveRoomScannerCost({
         scanCountInRoom: roomScanCount,
         roomCompleted: roomDone,
-        remainingCluesCount,
+        remainingCluesCount: remainingUnscannedCount,
         visitMode,
         isDevMode,
-        extraCostPoints: SCANNER_EXTRA_COST_POINTS,
+        costPoints: SCANNER_COST_POINTS,
       }),
-    [roomScanCount, roomDone, remainingCluesCount, visitMode, isDevMode]
+    [roomScanCount, roomDone, remainingUnscannedCount, visitMode, isDevMode]
   );
 
-  const isFirstFreeScan =
-    nextScanCost === 0 &&
-    roomScanCount === 0 &&
-    !roomDone &&
-    !visitMode &&
-    !isDevMode &&
-    remainingCluesCount > 0;
+  const canAffordScan = nextScanCost <= 0 || score >= nextScanCost;
 
   const triggerScanner = useCallback(() => {
     if (scannerActiveRef.current) return;
+
+    const allRoomItemsCollected = room.items.every((item) =>
+      collectedItems.includes(item.id)
+    );
+    if (allRoomItemsCollected) {
+      const secretTarget = selectRoomSecretSonarTarget(
+        roomSecretVaults,
+        completedSecretIds
+      );
+      if (secretTarget) {
+        const isCoarsePointer =
+          typeof window !== 'undefined' &&
+          Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+        scannerActiveRef.current = true;
+        setScannerBusy(true);
+        soundManager.playInspect();
+        pingHotspot(`vault:${secretTarget.id}`, isCoarsePointer ? 6500 : 5500);
+        showTemporaryGuide(
+          'thinking',
+          secretTarget.sonarClue,
+          isCoarsePointer ? 6500 : 5500
+        );
+        if (scannerTimerRef.current) clearTimeout(scannerTimerRef.current);
+        scannerTimerRef.current = setTimeout(() => {
+          scannerActiveRef.current = false;
+          setScannerBusy(false);
+        }, 2500);
+        return;
+      }
+
+      soundManager.playClick();
+      showTemporaryGuide(
+        'happy',
+        'Tous les éléments de cette salle ont déjà été trouvés !',
+        3500
+      );
+      return;
+    }
+
+    if (!canAffordScan) {
+      soundManager.playLocked();
+      return;
+    }
+
     scannerActiveRef.current = true;
     soundManager.playInspect();
-    onRoomScan?.(nextScanCost);
     if (scannerTimerRef.current) clearTimeout(scannerTimerRef.current);
-    setScannerActive(true);
+
     const isCoarsePointer =
       typeof window !== 'undefined' &&
       Boolean(window.matchMedia?.('(pointer: coarse)').matches);
-    scannerTimerRef.current = setTimeout(() => {
-      scannerActiveRef.current = false;
-      setScannerActive(false);
-    }, isCoarsePointer ? 5000 : 3500);
-  }, [nextScanCost, onRoomScan]);
 
-  // Discreet keyboard shortcuts in 2.5D room: S = Scanner, N = NAÏA guide
+    const targetedItem = selectNextScannerTargetItem({
+      roomItems: room.items,
+      roomHotspots: room.hotspots,
+      collectedItems,
+      scannedItemIds,
+      currentLevel,
+    });
+
+    if (targetedItem) {
+      onRoomScan?.(nextScanCost);
+      setLocalScannedItemIds((prev) =>
+        prev.includes(targetedItem.id) ? prev : [...prev, targetedItem.id]
+      );
+      onScanItem?.(targetedItem.id);
+      setScannerBusy(true);
+      pingHotspot(targetedItem.id, isCoarsePointer ? 5500 : 4500);
+      showTemporaryGuide(
+        'thinking',
+        `Scan ciblé : ${targetedItem.searchClue}`,
+        isCoarsePointer ? 6000 : 5000
+      );
+      scannerTimerRef.current = setTimeout(() => {
+        scannerActiveRef.current = false;
+        setScannerBusy(false);
+      }, 2500);
+      return;
+    }
+
+    // All remaining uncollected items were already located by the Sonde -> replay highest-priority item for free
+    const recallItem = selectNextScannerTargetItem({
+      roomItems: room.items,
+      roomHotspots: room.hotspots,
+      collectedItems,
+      scannedItemIds: [],
+      currentLevel,
+    });
+
+    if (recallItem) {
+      setScannerBusy(true);
+      pingHotspot(recallItem.id, isCoarsePointer ? 5500 : 4500);
+      showTemporaryGuide(
+        'thinking',
+        `Rappel Sonde : ${recallItem.searchClue}`,
+        isCoarsePointer ? 5500 : 4500
+      );
+      scannerTimerRef.current = setTimeout(() => {
+        scannerActiveRef.current = false;
+        setScannerBusy(false);
+      }, 2000);
+      return;
+    }
+
+    scannerActiveRef.current = false;
+  }, [
+    canAffordScan,
+    room.items,
+    room.hotspots,
+    collectedItems,
+    scannedItemIds,
+    currentLevel,
+    nextScanCost,
+    onRoomScan,
+    onScanItem,
+    pingHotspot,
+    roomSecretVaults,
+    completedSecretIds,
+  ]);
+
+  const handlePingScannedItem = useCallback(
+    (item: InventoryItem) => {
+      const isCoarsePointer =
+        typeof window !== 'undefined' &&
+        Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+      soundManager.playInspect();
+      pingHotspot(item.id, isCoarsePointer ? 5500 : 4500);
+      showTemporaryGuide(
+        'thinking',
+        `Rappel Sonde : ${item.searchClue}`,
+        isCoarsePointer ? 5500 : 4500
+      );
+    },
+    [pingHotspot]
+  );
+
+  // Close Sonde confirmation popover if a modal or zoom opens
   useEffect(() => {
     if (
       activePuzzleLevel !== null ||
       inspectedReportLevel !== null ||
+      activeSecretVault !== null ||
+      zoomOrigin !== null ||
+      showcaseSession !== null
+    ) {
+      setScannerPopoverOpen(false);
+    }
+  }, [activePuzzleLevel, inspectedReportLevel, activeSecretVault, zoomOrigin, showcaseSession]);
+
+  // Discreet keyboard shortcuts in 2.5D room: S = Sonde, N = NAÏA guide
+  useEffect(() => {
+    if (
+      activePuzzleLevel !== null ||
+      inspectedReportLevel !== null ||
+      activeSecretVault !== null ||
       zoomOrigin !== null ||
       showcaseSession !== null
     ) {
@@ -497,7 +739,14 @@ export default function PointAndClickRoom({
       const key = e.key.toLowerCase();
       if (key === 's') {
         e.preventDefault();
-        triggerScanner();
+        if (scannerActiveRef.current) return;
+        if (nextScanCost > 0) {
+          soundManager.playClick();
+          setScannerPopoverOpen((prev) => !prev);
+        } else {
+          setScannerPopoverOpen(false);
+          triggerScanner();
+        }
       } else if (key === 'n') {
         e.preventDefault();
         soundManager.playClick();
@@ -519,8 +768,10 @@ export default function PointAndClickRoom({
   }, [
     activePuzzleLevel,
     inspectedReportLevel,
+    activeSecretVault,
     zoomOrigin,
     showcaseSession,
+    nextScanCost,
     triggerScanner,
     clearAutoCollapseTimer,
   ]);
@@ -551,6 +802,18 @@ export default function PointAndClickRoom({
       isDevMode,
     }),
     [currentLevel, roomDone, worldHiddenItemIds, isDevMode]
+  );
+
+  const persistentScannedTargets = useMemo(
+    () =>
+      resolvePersistentScannedTargets({
+        roomItems: room.items,
+        roomHotspots: room.hotspots,
+        collectedItems: worldHiddenItemIds,
+        scannedItemIds,
+        openContainerIds,
+      }),
+    [room.items, room.hotspots, worldHiddenItemIds, scannedItemIds, openContainerIds]
   );
 
   const handleRippleDone = useCallback((rippleKey: number) => {
@@ -711,22 +974,14 @@ export default function PointAndClickRoom({
       if (status === 'locked') {
         if (hotspot.requiresItemId) {
           const reqItem = room.items.find((i) => i.id === hotspot.requiresItemId);
-          const reqHotspot = room.hotspots.find(
-            (h) => h.id === hotspot.requiresItemId || h.itemId === hotspot.requiresItemId
-          );
-          const isInsideClosedContainer = Boolean(
-            reqHotspot?.containedIn &&
-              !openContainerIds.includes(reqHotspot.containedIn)
-          );
           soundManager.playLocked();
-          pingHotspot(hotspot.requiresItemId);
           showTemporaryGuide(
             'alert',
             reqItem
-              ? isInsideClosedContainer
-                ? `Ce poste est verrouillé ! Ouvrez le tiroir du bureau pour récupérer « ${reqItem.shortLabel} ».`
-                : `Ce poste est verrouillé ! Récupérez d'abord « ${reqItem.shortLabel} » dans la salle.`
-              : "Ce poste est verrouillé : récupérez d'abord la clé d'accès correspondante."
+              ? canAffordScan
+                ? `Ce poste est verrouillé ! Trouvez d'abord « ${reqItem.shortLabel} » dans la salle (ou utilisez la Sonde).`
+                : `Ce poste est verrouillé ! Fouillez bien la salle (bureau, tiroirs…) pour trouver « ${reqItem.shortLabel} ».`
+              : "Ce poste est verrouillé : trouvez d'abord la clé d'accès dans la salle."
           );
           return;
         }
@@ -798,6 +1053,10 @@ export default function PointAndClickRoom({
   };
 
   const handleCloseStation = () => {
+    if (openTimerRef.current) {
+      clearTimeout(openTimerRef.current);
+      openTimerRef.current = null;
+    }
     if (activePuzzleSolvedRef.current && activePuzzleLevel !== null) {
       handleSolvedInsideRoom(activePuzzleLevel);
       return;
@@ -839,27 +1098,17 @@ export default function PointAndClickRoom({
     [activePuzzleLevel, room.items, room.hotspots, collectedItems]
   );
 
-  const activeClueTip = useMemo(() => {
-    if (!activeStationDocContext) return null;
-    const tips = activeStationDocContext.collectedLinkedItems
-      .filter((i) => Boolean(i.hintTip))
-      .map((i) => i.hintTip as string);
-    return tips.length > 0 ? tips.join(' • ') : null;
-  }, [activeStationDocContext]);
-
-  const handleLocateMissingDocument = useCallback(
-    (itemId: string) => {
-      const missingItem = room.items.find((i) => i.id === itemId);
-      setActivePuzzleLevel(null);
-      setIsActivePuzzleSolved(false);
-      setZoomOrigin(null);
-      pingHotspot(itemId);
-      if (missingItem) {
-        showTemporaryGuide('thinking', missingItem.searchClue);
-      }
-    },
-    [room.items, pingHotspot, showTemporaryGuide]
-  );
+  const handleLocateMissingDocument = useCallback(() => {
+    setActivePuzzleLevel(null);
+    setIsActivePuzzleSolved(false);
+    setZoomOrigin(null);
+    showTemporaryGuide(
+      'thinking',
+      canAffordScan
+        ? 'Une note de terrain utile pour cette énigme se trouve encore dans la salle. Observez le décor ou utilisez la Sonde.'
+        : 'Une note de terrain utile pour cette énigme se trouve encore dans la salle. Observez attentivement le décor autour de vous.'
+    );
+  }, [canAffordScan]);
 
   const activeHotspot = useMemo(
     () =>
@@ -876,69 +1125,35 @@ export default function PointAndClickRoom({
     inspectedReportLevel !== null ? room.reports[inspectedReportLevel] ?? null : null;
 
   const guide = naiaOverride ?? baseGuide;
-
-  const stopNaiaSpeech = useCallback(() => {
-    naiaSpeech.stop(false);
-    setIsSpeakingNaia(false);
-  }, []);
+  const naiaTheme = getNaiaEmotionTheme(guide.emotion);
 
   useEffect(() => {
     stopNaiaSpeech();
   }, [guide.message, stopNaiaSpeech]);
 
   useEffect(() => {
-    if (!isNaiaOpen || isMuted || activePuzzleLevel !== null) {
+    if (!isNaiaOpen || isMuted || activePuzzleLevel !== null || activeSecretVault !== null) {
       stopNaiaSpeech();
     }
-  }, [isNaiaOpen, isMuted, activePuzzleLevel, stopNaiaSpeech]);
+  }, [isNaiaOpen, isMuted, activePuzzleLevel, activeSecretVault, stopNaiaSpeech]);
 
-  useEffect(() => {
-    const onExternalStop = () => setIsSpeakingNaia(false);
-    window.addEventListener('naiaStopSpeech', onExternalStop);
-    return () => {
-      window.removeEventListener('naiaStopSpeech', onExternalStop);
-      stopNaiaSpeech();
-    };
-  }, [stopNaiaSpeech]);
+  const handleOpenSecretVault = useCallback((vault: SecretVaultConfig) => {
+    closeNaiaBubble();
+    soundManager.playClick();
+    setActiveSecretVaultId(vault.id);
+  }, []);
 
   const handleToggleRoomSpeech = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!speechAvailable) return;
-    if (isMuted || soundManager.isMuted) {
-      stopNaiaSpeech();
-      return;
-    }
-    if (isSpeakingNaia) {
-      stopNaiaSpeech();
-      return;
-    }
-    clearAutoCollapseTimer();
-    if (overrideTimerRef.current) clearTimeout(overrideTimerRef.current);
-    naiaSpeech.speak({
+    toggleNaiaSpeech({
       blocks: [guide.message],
       emotion: guide.emotion,
-      onStart: () => setIsSpeakingNaia(true),
-      onEnd: () => setIsSpeakingNaia(false),
+      onBeforeSpeak: () => {
+        clearAutoCollapseTimer();
+        if (overrideTimerRef.current) clearTimeout(overrideTimerRef.current);
+      },
     });
   };
-
-  const naiaBubbleBorder =
-    guide.emotion === 'alert'
-      ? 'border-amber-400/45'
-      : guide.emotion === 'sad'
-      ? 'border-sky-400/40'
-      : guide.emotion === 'happy'
-      ? 'border-emerald-400/40'
-      : 'border-cyan-400/35';
-
-  const naiaUnreadCueBorder =
-    guide.emotion === 'alert'
-      ? 'border-amber-400/50 text-amber-200'
-      : guide.emotion === 'sad'
-      ? 'border-sky-400/50 text-sky-200'
-      : guide.emotion === 'happy'
-      ? 'border-emerald-400/45 text-emerald-200'
-      : 'border-cyan-400/50 text-cyan-200';
 
   const dockDesktopPosClass =
     room.dockPosition === 'top-right'
@@ -946,7 +1161,7 @@ export default function PointAndClickRoom({
       : 'sm:bottom-5 sm:right-5 sm:top-auto sm:left-auto';
 
   return (
-    <div className="fixed inset-0 w-screen h-[100dvh] overflow-hidden bg-slate-950">
+    <div className="fixed inset-0 w-screen h-[100dvh] overflow-hidden bg-[#05070b]">
       {/* Full-Screen 2.5D Room Stage */}
       <SceneStage25D
         fullScreen
@@ -966,17 +1181,28 @@ export default function PointAndClickRoom({
         getStatus={(h) => getRoomHotspotStatus(h, worldRoomState, statusOptions)}
         onHotspotClick={handleHotspotClick}
         highlightedHotspotId={highlightedHotspotId}
+        persistentScannedItemIds={persistentScannedTargets.itemIds}
+        persistentScannedHotspotIds={persistentScannedTargets.hotspotIds}
+        persistentScannedContainerIds={persistentScannedTargets.containerIds}
         scannerActive={scannerActive}
         zoomOrigin={zoomOrigin}
+        secretVaults={roomSecretVaults}
+        unlockedSecretIds={unlockedSecretIds}
+        completedSecretIds={completedSecretIds}
+        onSecretVaultClick={handleOpenSecretVault}
         onStageBackdropClick={() => {
           if (isNaiaOpen) closeNaiaBubble();
         }}
       />
 
-      {/* Subtle Bottom Edge Scrim for Dock & Credit Contrast */}
+      {/* Symmetrical Top & Bottom Edge Scrims (neutral obsidian, z-30 so station modals cover both identically) */}
       <div
         aria-hidden="true"
-        className="fixed bottom-0 inset-x-0 h-20 bg-gradient-to-t from-slate-950/55 via-slate-950/15 to-transparent pointer-events-none z-30"
+        className="fixed top-0 inset-x-0 h-20 bg-gradient-to-b from-[#05070b]/60 via-[#05070b]/18 to-transparent pointer-events-none z-30"
+      />
+      <div
+        aria-hidden="true"
+        className="fixed bottom-0 inset-x-0 h-20 bg-gradient-to-t from-[#05070b]/60 via-[#05070b]/18 to-transparent pointer-events-none z-30"
       />
 
       {/* Floating NAÏA Companion & Dialogue (aligned cleanly below Top-Left HUD Cluster) */}
@@ -1013,10 +1239,12 @@ export default function PointAndClickRoom({
                 exit={{ opacity: 0, x: -6, scale: 0.97 }}
                 transition={{ duration: 0.16 }}
                 onMouseEnter={clearAutoCollapseTimer}
-                className={`mt-0.5 w-[min(22rem,calc(100vw-5.75rem))] sm:w-[356px] rounded-2xl bg-slate-950/76 backdrop-blur-xl border ${naiaBubbleBorder} shadow-[0_16px_44px_rgba(0,0,0,0.62),inset_0_1px_0_rgba(255,255,255,0.08)] px-3.5 py-2.5 sm:px-4 sm:py-3`}
+                className={`mt-0.5 w-[min(22rem,calc(100vw-5.75rem))] sm:w-[356px] rounded-xl rounded-tl-sm bd-hud-plate border transition-colors duration-300 ${naiaTheme.roomBubbleBorder} px-3.5 py-2.5 sm:px-4 sm:py-3`}
               >
                 <div className="flex items-center justify-between gap-2 mb-1">
-                  <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.18em] text-cyan-300/95 leading-none">
+                  <span
+                    className={`text-[10px] font-mono font-semibold uppercase tracking-[0.18em] leading-none transition-colors duration-300 ${naiaTheme.tag}`}
+                  >
                     NAÏA
                   </span>
                   <div className="flex items-center gap-1 -mr-1">
@@ -1039,12 +1267,12 @@ export default function PointAndClickRoom({
                             ? 'Arrêter la lecture'
                             : 'Écouter NAÏA'
                         }
-                        className={`p-1 rounded-md transition-colors cursor-pointer ${
+                        className={`p-1 rounded-md transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 ${naiaTheme.audioFocusRing} ${
                           isMuted
                             ? 'text-slate-600 hover:text-slate-400'
                             : isSpeakingNaia
-                            ? 'text-cyan-300 bg-cyan-500/15'
-                            : 'text-slate-400 hover:text-cyan-200 hover:bg-white/10'
+                            ? naiaTheme.audioActive
+                            : `text-slate-400 ${naiaTheme.audioHover} hover:bg-white/10`
                         }`}
                       >
                         {isSpeakingNaia ? (
@@ -1086,7 +1314,7 @@ export default function PointAndClickRoom({
                 }}
                 aria-label="Lire le message de NAÏA (touche N)"
                 title="Lire le message de NAÏA (touche N)"
-                className={`mt-2.5 inline-flex items-center justify-center gap-1 px-3 py-2.5 rounded-2xl rounded-bl-sm bg-slate-950/76 backdrop-blur-xl border ${naiaUnreadCueBorder} shadow-[0_10px_28px_rgba(0,0,0,0.58)] hover:bg-slate-900/90 hover:scale-105 active:scale-95 transition-[background-color,transform] cursor-pointer`}
+                className={`mt-2.5 inline-flex items-center justify-center gap-1 px-3 py-2.5 rounded-xl rounded-bl-sm bd-hud-plate border ${naiaTheme.roomUnreadCue} hover:bg-[#1a202a] hover:scale-105 active:scale-95 transition-[background-color,border-color,color,transform] duration-300 cursor-pointer`}
               >
                 {[0, 1, 2].map((dotIdx) => (
                   <motion.span
@@ -1125,16 +1353,20 @@ export default function PointAndClickRoom({
             <InventoryDock
               items={room.items}
               collectedItems={collectedItems}
+              scannedItemIds={scannedItemIds}
               usedItemIds={effectiveUsedItemIds}
               currentLevel={currentLevel}
               roomCompleted={roomDone}
               inFlightItemIds={inFlightItemIds}
               justLandedId={justLandedId}
               slotRefsMap={slotRefsMap}
-              scannerActive={scannerActive}
+              scannerActive={scannerBusy || scannerActive}
               scannerCostPoints={nextScanCost}
-              isFirstFreeScan={isFirstFreeScan}
+              canAffordScanner={canAffordScan}
+              scannerPopoverOpen={scannerPopoverOpen}
+              onScannerPopoverOpenChange={setScannerPopoverOpen}
               onTriggerScanner={triggerScanner}
+              onPingScannedItem={handlePingScannedItem}
               newlyCollectedId={newlyCollectedId}
               onInspectCollected={(id) => {
                 if (newlyCollectedId === id) setNewlyCollectedId(null);
@@ -1148,6 +1380,7 @@ export default function PointAndClickRoom({
                 });
               }}
               tooltipPlacement={room.dockPosition === 'top-right' ? 'bottom' : 'top'}
+              actId={room.actId}
             />
           </div>
         </div>
@@ -1178,19 +1411,9 @@ export default function PointAndClickRoom({
             title={LEVEL_NAMES[activePuzzleLevel]}
             hydraMessage={activeHydraInfo?.message ?? null}
             hydraStatus={activeHydraInfo?.tone ?? 'hostile'}
-            clueTip={activeClueTip}
             collectedDocuments={activeStationDocContext?.collectedLinkedItems ?? []}
             missingDocuments={activeStationDocContext?.missingLinkedItems ?? []}
-            autoExpandDocuments={Boolean(
-              activeStationDocContext?.collectedLinkedItems.some(
-                (doc) => !acknowledgedDocIds.includes(doc.id)
-              )
-            )}
-            onDocumentsAcknowledged={(docIds) => {
-              setAcknowledgedDocIds((prev) =>
-                Array.from(new Set([...prev, ...docIds]))
-              );
-            }}
+            canUseScanner={canAffordScan}
             requiredKeyItem={
               activeStationDocContext?.requiredKeyItem &&
               collectedItems.includes(activeStationDocContext.requiredKeyItem.id)
@@ -1237,12 +1460,12 @@ export default function PointAndClickRoom({
             role="dialog"
             aria-modal="true"
             aria-label={`Rapport de stabilisation — ${inspectedReport.title}`}
-            className="fixed inset-0 z-[95] flex items-center justify-center p-4 sm:p-6 bg-slate-950/78 backdrop-blur-md"
+            className={`fixed inset-0 z-[95] flex items-center justify-center p-4 sm:p-6 ${UI_SURFACES.modalBackdrop}`}
           >
             <motion.div
               {...MODAL_PANEL_MOTION}
               onClick={(e) => e.stopPropagation()}
-              className="relative bg-slate-950/90 border border-white/[0.10] rounded-3xl max-w-[480px] w-full p-6 sm:p-7 shadow-[0_28px_80px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.08)] overflow-hidden"
+              className={`relative ${UI_SURFACES.modal} rounded-2xl max-w-[480px] w-full p-6 sm:p-7 overflow-hidden`}
             >
               {/* Luminous emerald top rim light catch */}
               <span
@@ -1250,17 +1473,8 @@ export default function PointAndClickRoom({
                 className="pointer-events-none absolute top-0 inset-x-10 h-px bg-gradient-to-r from-transparent via-emerald-400/55 to-transparent"
               />
 
-              <button
-                type="button"
-                onClick={() => setInspectedReportLevel(null)}
-                aria-label="Fermer le rapport"
-                className="absolute top-3.5 right-3.5 w-9 h-9 rounded-xl inline-flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-
-              <div className="pr-10 space-y-1.5">
-                <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.14em] text-emerald-300">
+              <div className="space-y-1.5">
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-mono tracking-[0.12em] text-emerald-300">
                   <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                   <span>Système stabilisé</span>
                   <span aria-hidden="true" className="text-slate-600">
@@ -1268,7 +1482,7 @@ export default function PointAndClickRoom({
                   </span>
                   <span className="text-slate-300">{inspectedReport.stationLabel}</span>
                 </div>
-                <h3 className="text-lg sm:text-xl font-bold text-white tracking-tight leading-snug text-balance">
+                <h3 className="font-display text-[22px] sm:text-2xl font-bold text-[#f4ede0] tracking-[0.02em] leading-tight text-balance">
                   {inspectedReport.title}
                 </h3>
               </div>
@@ -1278,41 +1492,29 @@ export default function PointAndClickRoom({
                 className="my-4 h-px bg-gradient-to-r from-transparent via-white/[0.1] to-transparent"
               />
 
-              <div className="space-y-3.5">
-                <p className="text-sm sm:text-[15px] text-slate-200/95 leading-relaxed">
-                  {inspectedReport.summary}
-                </p>
+              {(() => {
+                const takeawayText =
+                  FACTS[inspectedReport.level + 1] ?? inspectedReport.summary;
+                const linkedTerms = new Set<string>();
+                const takeawayContent = linkGlossaryTermsInText(
+                  takeawayText,
+                  undefined,
+                  linkedTerms
+                );
 
-                {FACTS[inspectedReport.level + 1] && (
-                  <div className="rounded-xl border border-cyan-400/20 bg-cyan-400/[0.06] px-3.5 py-2.5 flex items-start gap-2.5 text-xs sm:text-[13px] text-cyan-100/95 leading-relaxed">
-                    <Info className="w-4 h-4 shrink-0 mt-0.5 text-cyan-300" />
-                    <span>{FACTS[inspectedReport.level + 1]}</span>
-                  </div>
-                )}
-
-                <div className="pt-3 border-t border-white/[0.08] flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                  <span className="text-[10.5px] font-mono uppercase tracking-[0.14em] text-slate-400 mr-1">
-                    Glossaire :
-                  </span>
-                  {inspectedReport.glossaryTerms.map((term, i) => (
-                    <Fragment key={term}>
-                      {i > 0 && (
-                        <span aria-hidden="true" className="text-slate-600">
-                          ·
-                        </span>
-                      )}
-                      <TechTerm term={term} />
-                    </Fragment>
-                  ))}
-                </div>
-              </div>
+                return (
+                  <p className="text-sm sm:text-[15px] text-slate-200/95 leading-relaxed">
+                    {takeawayContent}
+                  </p>
+                );
+              })()}
 
               <div className="mt-5">
                 <button
                   ref={reportCloseBtnRef}
                   type="button"
                   onClick={() => setInspectedReportLevel(null)}
-                  className="w-full py-3 px-5 rounded-xl bg-white/[0.10] hover:bg-white/[0.16] active:bg-white/[0.20] text-white border border-white/[0.14] font-semibold text-sm transition-colors cursor-pointer"
+                  className={`${UI_BUTTONS.base} w-full h-9.5 sm:h-9 px-4 text-[13px] ${UI_BUTTONS.secondary}`}
                 >
                   Fermer
                 </button>
@@ -1321,6 +1523,31 @@ export default function PointAndClickRoom({
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Diegetic Optional Secret Vault Modal (3-digit room code + classified dossier) */}
+      <SecretVaultModal
+        vault={activeSecretVault}
+        isUnlocked={
+          activeSecretVault
+            ? unlockedSecretIds.includes(activeSecretVault.id) ||
+              completedSecretIds.includes(activeSecretVault.id)
+            : false
+        }
+        isCompleted={
+          activeSecretVault
+            ? completedSecretIds.includes(activeSecretVault.id)
+            : false
+        }
+        isDevMode={isDevMode}
+        onUnlockVault={(id) => {
+          onUnlockSecret?.(id);
+        }}
+        onCompleteVault={(id) => {
+          onCompleteSecret?.(id);
+        }}
+        onMistake={onSecretMistake}
+        onClose={() => setActiveSecretVaultId(null)}
+      />
     </div>
   );
 }

@@ -255,8 +255,10 @@ async function startServer() {
     try {
       const signal = createRequestAbortSignal(req, res);
       const data = await evaluateStudentIdea(apiKey, validation.idea, signal);
+      if (res.writableEnded || signal.aborted) return;
       res.json(data);
     } catch (error: unknown) {
+      if (res.writableEnded || req.destroyed) return;
       console.error("Gemini evaluation error:", error);
       const classified = classifyEvaluateError(error);
       res.status(classified.status).json({
@@ -331,6 +333,8 @@ async function startServer() {
         }
       }
 
+      if (res.writableEnded || signal.aborted) return;
+
       if (imageUrl) {
         res.json({ imageUrl, isFallback: false });
         return;
@@ -338,12 +342,28 @@ async function startServer() {
 
       res.json({ imageUrl: fallbackImageUrl, isFallback: true });
     } catch (error) {
+      if (res.writableEnded || req.destroyed) return;
       console.error("Image generation failed, using fallback image:", error);
       res.json({ imageUrl: fallbackImageUrl, isFallback: true });
     }
   });
 
   if (process.env.NODE_ENV !== "production") {
+    const publicDir = path.resolve(__dirname, "public");
+    const staticAssetOpts = {
+      setHeaders: (res: Response) => {
+        res.setHeader(
+          "Cache-Control",
+          "public, max-age=86400, stale-while-revalidate=604800"
+        );
+      },
+    };
+    app.use("/v2", express.static(path.join(publicDir, "v2"), staticAssetOpts));
+    app.use(
+      "/chapters",
+      express.static(path.join(publicDir, "chapters"), staticAssetOpts)
+    );
+
     const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -353,8 +373,25 @@ async function startServer() {
   } else {
     const distDir = path.resolve(__dirname, "dist");
     if (fs.existsSync(distDir)) {
-      app.use(express.static(distDir));
+      app.use(
+        express.static(distDir, {
+          setHeaders: (res, filePath) => {
+            const rel = path.relative(distDir, filePath).split(path.sep).join("/");
+            if (rel === "index.html") {
+              res.setHeader("Cache-Control", "no-cache");
+            } else if (rel.startsWith("assets/")) {
+              res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+            } else if (rel.startsWith("v2/") || rel.startsWith("chapters/")) {
+              res.setHeader(
+                "Cache-Control",
+                "public, max-age=604800, stale-while-revalidate=86400"
+              );
+            }
+          },
+        })
+      );
       app.get("*", (_req: Request, res: Response) => {
+        res.setHeader("Cache-Control", "no-cache");
         res.sendFile(path.join(distDir, "index.html"));
       });
     }

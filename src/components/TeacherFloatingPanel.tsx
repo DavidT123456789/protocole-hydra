@@ -24,6 +24,8 @@ interface TeacherFloatingPanelProps {
   onPreviewInterlude?: (cinematicId: CinematicPreviewId) => void;
   onPrevLevel: () => void;
   onNextLevel: () => void;
+  nextStepLabel?: string;
+  nextStepAriaLabel?: string;
   onOpenTeacherKit?: () => void;
 }
 
@@ -36,6 +38,8 @@ export default function TeacherFloatingPanel({
   onPreviewInterlude,
   onPrevLevel,
   onNextLevel,
+  nextStepLabel = 'Niveau suivant',
+  nextStepAriaLabel = 'Passer au niveau suivant',
   onOpenTeacherKit,
 }: TeacherFloatingPanelProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -147,10 +151,10 @@ export default function TeacherFloatingPanel({
                       ? 'bg-white/[0.02] text-slate-600 border-white/[0.06] cursor-not-allowed'
                       : 'bg-indigo-400/[0.12] hover:bg-indigo-400/[0.2] text-indigo-100 border-indigo-400/25 cursor-pointer'
                   }`}
-                  title="Passer au niveau suivant"
-                  aria-label="Passer au niveau suivant"
+                  title={nextStepAriaLabel}
+                  aria-label={nextStepAriaLabel}
                 >
-                  <span>Niveau suivant</span>
+                  <span>{nextStepLabel}</span>
                   <FastForward className="w-3.5 h-3.5 shrink-0" />
                 </button>
               </div>

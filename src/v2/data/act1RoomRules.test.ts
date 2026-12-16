@@ -77,16 +77,29 @@ describe('act1RoomRules', () => {
     assert.equal(getHotspotStatus(N1_HOTSPOT, afterBadge), 'active-objective');
   });
 
-  it('allows direct access to all puzzles and exit in teacher dev mode', () => {
-    const devState = {
+  it('enforces the exact same badge, station, exit, and NAÏA rules in teacher mode as in student mode', () => {
+    const devStateBeforeBadge = {
       currentLevel: 1 as const,
       act1Completed: false,
       collectedItems: [],
       isDevMode: true,
     };
-    assert.equal(getHotspotStatus(N1_HOTSPOT, devState), 'active-objective');
-    assert.equal(getHotspotStatus(N2_HOTSPOT, devState), 'available');
-    assert.equal(getHotspotStatus(EXIT_HOTSPOT, devState), 'available');
+    assert.equal(getHotspotStatus(BADGE_HOTSPOT, devStateBeforeBadge), 'active-objective');
+    assert.equal(getHotspotStatus(N1_HOTSPOT, devStateBeforeBadge), 'locked');
+    assert.equal(getHotspotStatus(N2_HOTSPOT, devStateBeforeBadge), 'locked');
+    assert.equal(getHotspotStatus(EXIT_HOTSPOT, devStateBeforeBadge), 'locked');
+    assert.equal(getAct1RoomGuideMessage(devStateBeforeBadge).emotion, 'neutral');
+    assert.match(getAct1RoomGuideMessage(devStateBeforeBadge).message, /tiroir/i);
+
+    const devStateAfterBadge = {
+      ...devStateBeforeBadge,
+      collectedItems: ['badge-clara'],
+    };
+    assert.equal(getHotspotStatus(BADGE_HOTSPOT, devStateAfterBadge), 'collected');
+    assert.equal(getHotspotStatus(N1_HOTSPOT, devStateAfterBadge), 'active-objective');
+    assert.equal(getHotspotStatus(N2_HOTSPOT, devStateAfterBadge), 'locked');
+    assert.equal(getHotspotStatus(EXIT_HOTSPOT, devStateAfterBadge), 'locked');
+    assert.equal(getAct1RoomGuideMessage(devStateAfterBadge).emotion, 'neutral');
   });
 
   it('marks solved puzzles as completed and opens exit only after N3 completion', () => {

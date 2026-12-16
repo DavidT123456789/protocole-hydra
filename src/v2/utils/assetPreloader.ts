@@ -1,5 +1,6 @@
 import type { RoomConfig } from '../data/roomRegistry';
 import type { CinematicSlide, RoomId } from '../types';
+import { getSecretVaultsForRoom } from './secretVaultRules';
 
 export type RoomAssetPhase = 'alert' | 'stabilized' | 'all';
 export type PreloadPriority = 'high' | 'normal' | 'idle';
@@ -36,7 +37,29 @@ const NEXT_CINEMATIC_KEY: Partial<Record<RoomId, 'act1-to-2' | 'act2a-to-2b' | '
 const HYDRA_HOSTILE_PORTRAIT = '/v2/characters/hydra-hostile.webp';
 const HYDRA_SYNCED_PORTRAIT = '/v2/characters/hydra-synced.webp';
 
-export const DEFAULT_MAX_DECODED_IMAGES = 20;
+const ACT1_BEZEL_AND_MAP_ASSETS: readonly string[] = [
+  '/v2/instruments/console-tablet-frame.webp?v=3',
+  '/v2/instruments/console-holotable-slate-4x3.webp',
+  '/v2/instruments/holo-city-map.webp',
+  '/v2/instruments/level1-batch-grid.webp',
+  '/v2/instruments/level1-single-image.webp',
+  '/v2/instruments/level1-water-jug-18l.webp',
+  '/v2/instruments/level1-vial-ml.webp',
+];
+
+const LEVEL2_INSTRUMENT_ASSETS: readonly string[] = [
+  '/v2/instruments/flowmeter-inline.webp',
+  '/v2/instruments/pipe-elbow.webp',
+  '/v2/instruments/pipe-endcap.webp',
+  '/v2/instruments/pipe-flange.webp',
+  '/v2/instruments/pipe-glass-h.webp',
+  '/v2/instruments/pipe-glass-v.webp',
+  '/v2/instruments/valve-wheel.webp',
+];
+
+const WATER_COLUMN_ASSET = '/v2/instruments/water-column.webp';
+
+export const DEFAULT_MAX_DECODED_IMAGES = 32;
 
 /**
  * Pure helper computing memory & concurrency budgets based on network/device constraints.
@@ -72,8 +95,8 @@ export function resolvePreloadBudget(hints?: {
 
   return {
     maxDecodedImages: DEFAULT_MAX_DECODED_IMAGES,
-    highConcurrency: 4,
-    normalConcurrency: 2,
+    highConcurrency: 6,
+    normalConcurrency: 3,
     idleConcurrency: 2,
     allowIdlePrefetch: true,
   };
@@ -150,13 +173,51 @@ export function getRoomAssetUrls(room: RoomConfig, phase: RoomAssetPhase = 'all'
   };
 
   const addSprites = () => {
+    urls.add('/v2/items/sonde-scanner.webp');
     for (const item of room.items) {
       if (item.spriteUrl) urls.add(item.spriteUrl);
+      if (item.holderPortraitUrl) urls.add(item.holderPortraitUrl);
     }
     if (room.interactiveContainers) {
       for (const container of room.interactiveContainers) {
         if (container.closedFrontSrc) urls.add(container.closedFrontSrc);
         if (container.openPlaneSrc) urls.add(container.openPlaneSrc);
+      }
+    }
+    for (const hotspot of room.hotspots) {
+      if (hotspot.screenStates) {
+        urls.add(hotspot.screenStates.offSrc);
+        urls.add(hotspot.screenStates.lockedHoverSrc);
+        urls.add(hotspot.screenStates.activeSrc);
+        urls.add(hotspot.screenStates.completedSrc);
+      }
+    }
+    if (room.id === 'salle1') {
+      for (const instrumentUrl of ACT1_BEZEL_AND_MAP_ASSETS) {
+        urls.add(instrumentUrl);
+      }
+      for (const instrumentUrl of LEVEL2_INSTRUMENT_ASSETS) {
+        urls.add(instrumentUrl);
+      }
+    }
+    for (const vault of getSecretVaultsForRoom(room.id)) {
+      urls.add(vault.closedSrc);
+      urls.add(vault.openSrc);
+      if (vault.id === 'gpu_cost') {
+        urls.add('/v2/gpu-challenge/hw-gpu-miniserver.webp');
+        urls.add('/v2/gpu-challenge/hw-llm-cloud.webp');
+        urls.add('/v2/gpu-challenge/hw-cpu-municipal.webp');
+        urls.add(WATER_COLUMN_ASSET);
+        urls.add('/v2/instruments/flowmeter-inline.webp');
+        urls.add('/v2/instruments/pipe-glass-h.webp');
+      } else if (vault.id === 'mutualization') {
+        urls.add('/v2/gpu-challenge/hw-gpu-miniserver.webp');
+        urls.add('/v2/gpu-challenge/hw-cpu-municipal.webp');
+        urls.add('/v2/gpu-challenge/bldg-piscine.webp');
+        urls.add('/v2/gpu-challenge/bldg-lycee.webp');
+        urls.add('/v2/gpu-challenge/bldg-mairie.webp');
+      } else if (vault.id === 'rebound') {
+        urls.add(WATER_COLUMN_ASSET);
       }
     }
   };

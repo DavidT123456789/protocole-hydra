@@ -1,40 +1,120 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { Lock, AlertTriangle, Droplets, Image as ImageIcon, ArrowRight, ArrowDown, Calculator, CheckCircle2, ChevronDown, Send } from 'lucide-react';
+import {
+  Activity,
+  ArrowDown,
+  ArrowRight,
+  Calculator,
+  CheckCircle2,
+  ChevronDown,
+  Minus,
+  Plus,
+  Zap,
+} from 'lucide-react';
 import NaiaDialogue from '../components/NaiaDialogue';
+import { useStationNaiaDock } from '../components/NaiaContext';
 import TechTerm from '../components/TechTerm';
-import NumberInput from '../components/NumberInput';
 import LevelHeader from '../components/LevelHeader';
 import LevelShell from '../components/LevelShell';
 import MissionWorkspace from '../components/MissionWorkspace';
-import ActionButton from '../components/ActionButton';
 import LevelSuccessCard from '../components/LevelSuccessCard';
 import Collapsible from '../components/Collapsible';
 import StationCommandButton from '../v2/components/StationCommandButton';
 import { soundManager } from '../utils/soundManager';
 import { useErrorFeedback } from '../utils/useErrorFeedback';
 import { EASE_OUT_EXPO, SPRING_SNAPPY } from '../utils/motion';
+import {
+  LEVEL1_DIRECT_COOLING_LITERS,
+  LEVEL1_DIRECT_COOLING_PCT,
+  LEVEL1_ELECTRICITY_LITERS,
+  LEVEL1_ELECTRICITY_PCT,
+  LEVEL1_MAX_INPUT_ML,
+  LEVEL1_SESSION_IMAGES,
+  LEVEL1_SESSION_LITERS,
+  LEVEL1_SLIDER_MAX_ML,
+  clampDoserMl,
+  evaluateLevel1Calibration,
+  getWaterVolumeEquivalent,
+  isLevel1ConversionValid,
+} from '../utils/instrumentMath';
 
-export default function Level1({ onComplete, onScoreUpdate, onMistake, diegeticMode = false, onSolvedStateChange }: { onComplete: () => void; onScoreUpdate: (points: number, water: number) => void; onMistake?: () => void; diegeticMode?: boolean; onSolvedStateChange?: (solved: boolean) => void; key?: string }) {
+const BATCH_GRID_IMG = '/v2/instruments/level1-batch-grid.webp';
+const SINGLE_IMAGE_IMG = '/v2/instruments/level1-single-image.webp';
+const TANK_18L_IMG = '/v2/instruments/level1-water-jug-18l.webp';
+const VIAL_ML_IMG = '/v2/instruments/level1-vial-ml.webp';
+
+export default function Level1({
+  onComplete,
+  onScoreUpdate,
+  onMistake,
+  diegeticMode = false,
+  onSolvedStateChange,
+}: {
+  onComplete: () => void;
+  onScoreUpdate: (points: number, water: number) => void;
+  onMistake?: () => void;
+  diegeticMode?: boolean;
+  onSolvedStateChange?: (solved: boolean) => void;
+  key?: string;
+}) {
   const [waterAmount, setWaterAmount] = useState<number>(0);
+  const [inputDraft, setInputDraft] = useState<string>('');
+  const [hoveredBreakdown, setHoveredBreakdown] = useState<'direct' | 'indirect' | null>(null);
   const [showConversionHelper, setShowConversionHelper] = useState(false);
   const [conversionDraft, setConversionDraft] = useState('');
   const { errorMsg, isErrorFlash, triggerError, clearError } = useErrorFeedback();
+  const [lastVerdict, setLastVerdict] = useState<'idle' | 'ok' | 'over' | 'under'>('idle');
   const [isSuccess, setIsSuccess] = useState(false);
+  const [hasScored, setHasScored] = useState(false);
+
+  const stationDock = useStationNaiaDock();
+  const onSolvedStateChangeRef = useRef(onSolvedStateChange);
+  onSolvedStateChangeRef.current = onSolvedStateChange;
 
   useEffect(() => {
-    onSolvedStateChange?.(isSuccess);
-  }, [isSuccess, onSolvedStateChange]);
+    onSolvedStateChangeRef.current?.(isSuccess);
+  }, [isSuccess]);
 
-  const [hasScored, setHasScored] = useState(false);
-  const parsedConversion = parseInt(conversionDraft.replace(/\s+/g, ''), 10);
-  const isConversionValid = parsedConversion === 18000;
+  const isConversionValid = isLevel1ConversionValid(conversionDraft);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (waterAmount <= 0 || isSuccess) return;
-    if (waterAmount === 12) {
+  const applyWaterAmount = useCallback(
+    (nextRaw: number) => {
+      const clamped = clampDoserMl(nextRaw, 0, LEVEL1_MAX_INPUT_ML);
+      setWaterAmount(clamped);
+      setInputDraft(clamped > 0 ? String(clamped) : '');
+      setLastVerdict('idle');
       clearError();
+    },
+    [clearError]
+  );
+
+  const handleStep = useCallback(
+    (delta: number) => {
+      if (isSuccess) return;
+      soundManager.playClick();
+      applyWaterAmount(waterAmount + delta);
+    },
+    [isSuccess, waterAmount, applyWaterAmount]
+  );
+
+  const handleInputChange = (raw: string) => {
+    if (isSuccess) return;
+    const digitsOnly = raw.replace(/[^\d]/g, '').slice(0, 3);
+    setInputDraft(digitsOnly);
+    const parsed = digitsOnly === '' ? 0 : clampDoserMl(Number.parseInt(digitsOnly, 10));
+    setWaterAmount(parsed);
+    setLastVerdict('idle');
+    clearError();
+  };
+
+  const handleValidate = useCallback(() => {
+    if (waterAmount <= 0 || isSuccess) return;
+    const verdict = evaluateLevel1Calibration(waterAmount);
+    setLastVerdict(verdict.status);
+    if (verdict.isCorrect) {
+      clearError();
+      setShowConversionHelper(false);
       setIsSuccess(true);
       soundManager.playSuccess();
       if (!hasScored) {
@@ -42,132 +122,48 @@ export default function Level1({ onComplete, onScoreUpdate, onMistake, diegeticM
         onScoreUpdate(100, 0);
       }
     } else {
-      triggerError("Pas tout à fait ! Vérifiez vos unités : convertissez d'abord les litres en millilitres avant de diviser.");
+      triggerError(
+        verdict.errorMessage ??
+          'Estimation incohérente avec le relevé de 18 L pour 1 500 images.'
+      );
       onMistake?.();
     }
-  };
+  }, [waterAmount, isSuccess, clearError, hasScored, onScoreUpdate, triggerError, onMistake]);
 
-  const consoleHeader = (
-    <div className={diegeticMode ? 'space-y-2 pb-3 border-b border-white/[0.07]' : 'bg-blue-950/25 border border-blue-500/25 p-4 rounded-2xl space-y-2.5'}>
-      <div className="flex items-center justify-between gap-2">
-        <p className="font-mono font-bold text-blue-300 text-xs uppercase tracking-wider">
-          Console <TechTerm term="Datacenter" />
-        </p>
-        <span className="text-[11px] font-mono text-cyan-300/90 bg-slate-950/60 border border-cyan-500/20 rounded-md px-2 py-0.5">
-          1 L = 1 000 mL
-        </span>
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs text-slate-300">
-          Eau consommée pour <strong className="text-white">1 image</strong> (en mL)
-        </span>
-        {!isSuccess && (
-          <button
-            type="button"
-            onClick={() => {
-              soundManager.playClick();
-              setShowConversionHelper((prev) => !prev);
-            }}
-            aria-expanded={showConversionHelper}
-            className={`inline-flex items-center gap-1.5 text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg border transition-colors cursor-pointer ${
-              showConversionHelper
-                ? 'bg-cyan-950/60 border-cyan-400/50 text-cyan-200'
-                : 'bg-slate-900/80 border-slate-700 text-slate-300 hover:border-cyan-400/60 hover:text-cyan-200'
-            }`}
-          >
-            <Calculator className="w-3.5 h-3.5 text-cyan-400" />
-            <span>{showConversionHelper ? "Masquer l'aide" : 'Aide calcul'}</span>
-            <ChevronDown
-              className={`w-3.5 h-3.5 text-cyan-400/80 transition-transform duration-200 ease-out ${
-                showConversionHelper ? 'rotate-180' : ''
-              }`}
-            />
-          </button>
-        )}
-      </div>
+  const cylinderFillPct =
+    waterAmount <= 0
+      ? 0
+      : Math.max(4, Math.min(100, Math.round((waterAmount / LEVEL1_SLIDER_MAX_ML) * 1000) / 10));
+  const volumeEquivalent = getWaterVolumeEquivalent(waterAmount);
 
-      <Collapsible isOpen={showConversionHelper && !isSuccess} innerClassName="pt-2">
-        <div className="p-3 rounded-lg bg-slate-950/80 border border-cyan-500/25 space-y-2 text-xs">
-          <div className="flex flex-wrap items-center gap-2 font-mono">
-            <span className="text-slate-300 font-bold">1.</span>
-            <span className="text-slate-200">18 L =</span>
-            <input
-              type="text"
-              inputMode="numeric"
-              value={conversionDraft}
-              onChange={(e) => setConversionDraft(e.target.value.replace(/[^\d\s]/g, ''))}
-              placeholder="?"
-              aria-label="Conversion de 18 litres en millilitres"
-              className={`w-24 px-2 py-1 rounded bg-slate-900 border text-center font-bold focus:outline-none transition-colors ${
-                isConversionValid
-                  ? 'border-emerald-400 text-emerald-300'
-                  : conversionDraft.length > 0
-                  ? 'border-amber-500/60 text-amber-200'
-                  : 'border-slate-700 text-white focus:border-cyan-400'
-              }`}
-            />
-            <span className="text-cyan-300 font-bold">mL</span>
-            <AnimatePresence>
-              {isConversionValid && (
-                <motion.span
-                  initial={{ scale: 0.5, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  exit={{ scale: 0.5, opacity: 0 }}
-                  transition={SPRING_SNAPPY}
-                  className="inline-flex shrink-0"
-                >
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400" aria-hidden="true" />
-                </motion.span>
-              )}
-            </AnimatePresence>
-          </div>
-          <div className="text-[11px] font-mono text-slate-400">
-            <AnimatePresence mode="wait" initial={false}>
-              {isConversionValid ? (
-                <motion.span
-                  key="conv-valid"
-                  initial={{ opacity: 0, y: 3 }}
-                  animate={{ opacity: 1, y: 0, transition: { duration: 0.2, ease: EASE_OUT_EXPO } }}
-                  exit={{ opacity: 0 }}
-                  className="text-emerald-300 block"
-                >
-                  2. Calculez ensuite : <strong>18 000 mL ÷ 1 500 images</strong> = ? mL
-                </motion.span>
-              ) : (
-                <motion.span
-                  key="conv-hint"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1, transition: { duration: 0.16 } }}
-                  exit={{ opacity: 0 }}
-                  className="block"
-                >
-                  2. Puis divisez ce volume en mL par 1 500 images.
-                </motion.span>
-              )}
-            </AnimatePresence>
-          </div>
-        </div>
-      </Collapsible>
-    </div>
-  );
+  const formattedDirectLiters = LEVEL1_DIRECT_COOLING_LITERS.toLocaleString('fr-FR', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+  const formattedIndirectLiters = LEVEL1_ELECTRICITY_LITERS.toLocaleString('fr-FR', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
 
   const content = (
     <>
       {!diegeticMode && <LevelHeader level={1} icon={Calculator} />}
 
-      <div className={diegeticMode ? 'mb-2.5 sm:mb-3' : 'mb-3.5 sm:mb-4'}>
+      {diegeticMode ? (
         <NaiaDialogue
-          variant={diegeticMode ? 'minimal' : 'default'}
+          variant="minimal"
           message={
             <>
-              Première étape, Agent : avant de brider HYDRA, mesurons précisément sa consommation d'eau. Ce relevé indique le volume pompé pour générer des images haute définition par <TechTerm term="IA" />.
+              Première étape, Agent : avant de brider HYDRA, mesurons précisément sa consommation
+              d&apos;eau. Ce relevé indique le volume pompé pour générer des images haute
+              définition par <TechTerm term="IA" />.
             </>
           }
           reaction={errorMsg ? { message: errorMsg, emotion: 'alert' } : null}
           successFeedback={
-            diegeticMode && isSuccess
+            isSuccess
               ? {
-                  title: 'ACCÈS AUTORISÉ',
+                  title: 'RELEVÉ VALIDÉ · 12 mL / IMAGE',
                   message:
                     "Exactement : 18 000 mL ÷ 1 500 = 12 mL par image HD (eau directe de refroidissement et indirecte des centrales électriques). Multiplié par des milliards de requêtes, l'impact devient colossal !",
                 }
@@ -176,7 +172,23 @@ export default function Level1({ onComplete, onScoreUpdate, onMistake, diegeticM
           onDismissReaction={clearError}
           emotion={isSuccess ? 'happy' : 'neutral'}
         />
-      </div>
+      ) : (
+        <div className="mb-3.5 sm:mb-4">
+          <NaiaDialogue
+            variant="default"
+            message={
+              <>
+                Première étape, Agent : avant de brider HYDRA, mesurons précisément sa consommation
+                d&apos;eau. Ce relevé indique le volume pompé pour générer des images haute
+                définition par <TechTerm term="IA" />.
+              </>
+            }
+            reaction={errorMsg ? { message: errorMsg, emotion: 'alert' } : null}
+            onDismissReaction={clearError}
+            emotion={isSuccess ? 'happy' : 'neutral'}
+          />
+        </div>
+      )}
 
       <MissionWorkspace
         compact={diegeticMode}
@@ -187,195 +199,628 @@ export default function Level1({ onComplete, onScoreUpdate, onMistake, diegeticM
             ? null
             : {
                 status: 'hostile',
-                message: "Génération HD en continu : 1 500 images/session. Pompage prioritaire de 18 L sur le réseau potable.",
+                message:
+                  'Génération HD en continu : 1 500 images/session. Empreinte hydrique totale : 18 L sur le réseau potable et les centrales.',
               }
         }
         objective={
           <>
-            Calculez combien de <strong className="text-white">millilitres (mL)</strong> d'eau sont consommés pour <strong className="text-white">1 seule image</strong>.
+            Calculez le coût en eau d&apos;
+            <strong className="text-white">une image HD</strong> en{' '}
+            <strong className="text-cyan-300">millilitres (mL)</strong> à partir du relevé de
+            session ci-dessous.
           </>
         }
       >
-      <div className="space-y-4 text-slate-300">
-        <div className="flex flex-col lg:flex-row gap-5 items-stretch">
-          {/* Visual Representation */}
-          <div className="w-full lg:w-3/5 glass p-5 rounded-2xl relative flex flex-col justify-center">
-            {/* Decorative background grid */}
-            <div className="absolute inset-0 bg-[linear-gradient(to_right,#10b98112_1px,transparent_1px),linear-gradient(to_bottom,#10b98112_1px,transparent_1px)] bg-[size:32px_32px] pointer-events-none"></div>
-            
-            <div className="relative z-10 flex flex-col justify-between gap-5">
-              <div className="flex items-center gap-2 text-amber-400 font-mono font-bold justify-center bg-amber-950/25 py-2 px-3 rounded-lg border border-amber-500/20 relative group">
-                <div className="absolute inset-0 rounded-lg overflow-hidden pointer-events-none">
-                  <div className="absolute inset-0 bg-gradient-to-r from-transparent via-amber-500/5 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
-                </div>
-                <AlertTriangle className="w-4 h-4 relative z-10 shrink-0" />
-                <span className="text-[11px] md:text-xs tracking-wider relative z-10">Rapport d'Analyse : Consommation <TechTerm term="IA" /></span>
+        <div
+          data-testid="level1-telemetry-tablet"
+          className="space-y-2 text-slate-200"
+        >
+          {/* Top Telemetry Log Header Bar + Collapsible Symbolic Scratchpad */}
+          <div className="rounded-xl border border-cyan-500/25 bg-[#08131d]/90 shadow-[inset_0_1px_0_rgba(103,232,249,0.08)] overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
+                <Activity className="w-3.5 h-3.5 text-cyan-400 shrink-0" aria-hidden="true" />
+                <span className="font-mono text-[10.5px] font-bold uppercase tracking-[0.1em] text-cyan-300">
+                  Journal télémétrique · Session #S1-GPU
+                </span>
+                <span aria-hidden="true" className="hidden sm:inline text-slate-600 font-mono text-xs">
+                  ·
+                </span>
+                <span className="hidden sm:inline font-mono text-[10.5px] text-slate-400">
+                  Cluster HYDRA-01
+                </span>
+                <span aria-hidden="true" className="hidden sm:inline text-slate-600 font-mono text-xs">
+                  ·
+                </span>
+                <span className="hidden sm:inline font-mono text-[10.5px] font-semibold text-sky-300 tabular-nums">
+                  100 % complété
+                </span>
               </div>
-              
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-6 sm:gap-8 py-2">
-                {/* Input Side */}
-                <div className="flex flex-col items-center gap-2.5">
-                  <div className="p-4 bg-slate-950 border border-blue-500/30 rounded-2xl shadow-inner">
-                    <ImageIcon className="w-11 h-11 text-blue-400" />
-                  </div>
-                  <div className="text-center space-y-0.5">
-                    <span className="text-[11px] text-blue-400/80 font-bold uppercase tracking-wider">Volume Production</span>
-                    <span className="font-mono font-black text-white text-xl block tracking-tight">1 500 IMAGES</span>
-                    <span className="text-[11px] text-slate-400">Générées en HD / session</span>
-                  </div>
-                </div>
 
-                <div className="flex flex-col items-center">
-                  <div className="relative hidden sm:block">
-                    <ArrowRight className="w-8 h-8 text-emerald-400/70 relative z-10" aria-hidden="true" />
-                  </div>
-                  <ArrowDown className="w-6 h-6 text-emerald-400/70 sm:hidden my-1" aria-hidden="true" />
-                </div>
-
-                {/* Output Side */}
-                <div className="flex flex-col items-center gap-2.5">
-                  <div className="p-4 bg-slate-950 border border-emerald-500/30 rounded-2xl shadow-inner">
-                    <Droplets className="w-11 h-11 text-emerald-400" />
-                  </div>
-                  <div className="text-center space-y-0.5">
-                    <span className="text-[11px] text-emerald-400/80 font-bold uppercase tracking-wider">Empreinte Totale</span>
-                    <span className="font-mono font-black text-white text-xl block tracking-tight">18 LITRES D'EAU</span>
-                    <span className="text-xs text-slate-400 block">
-                      (≈ 18 bouteilles d'1 L)
-                    </span>
-                    <span className="text-[11px] text-slate-400 flex items-center justify-center gap-1 pt-0.5">
-                      <TechTerm term="Refroidissement" /> + électricité
-                    </span>
-                  </div>
-                </div>
-              </div>
+              {!isSuccess && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundManager.playClick();
+                    setShowConversionHelper((prev) => !prev);
+                  }}
+                  aria-expanded={showConversionHelper}
+                  data-testid="conversion-helper-toggle"
+                  className={`inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    showConversionHelper
+                      ? 'text-amber-300 hover:text-amber-200'
+                      : 'text-cyan-300 hover:text-cyan-200'
+                  }`}
+                >
+                  <Calculator className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {showConversionHelper ? 'Masquer le brouillon' : 'Brouillon de calcul'}
+                  </span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 transition-transform duration-200 ease-out ${
+                      showConversionHelper ? 'rotate-180' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
+              )}
             </div>
+
+            <Collapsible isOpen={showConversionHelper && !isSuccess}>
+              <div
+                data-testid="conversion-helper-panel"
+                className="px-3 py-2 bg-[#0c1622] border-t border-cyan-500/20 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs font-mono"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] text-slate-400 tabular-nums whitespace-nowrap">
+                    1 L = 1 000 mL
+                  </span>
+                  <span aria-hidden="true" className="text-slate-600">
+                    |
+                  </span>
+                  <span className="text-slate-200 tabular-nums whitespace-nowrap">18 L =</span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={conversionDraft}
+                    onChange={(e) => setConversionDraft(e.target.value.replace(/[^\d\s]/g, ''))}
+                    placeholder="?"
+                    aria-label="Conversion de 18 litres en millilitres"
+                    data-testid="conversion-draft-input"
+                    className={`w-24 px-2 py-0.5 rounded-md bg-slate-950/90 border text-center font-bold tabular-nums focus:outline-none transition-colors ${
+                      isConversionValid
+                        ? 'border-emerald-400 text-emerald-300'
+                        : conversionDraft.length > 0
+                        ? 'border-amber-400/60 text-amber-200'
+                        : 'border-cyan-400/35 text-white focus:border-cyan-300'
+                    }`}
+                  />
+                  <span className="text-cyan-200 font-bold">mL</span>
+                  <AnimatePresence>
+                    {isConversionValid && (
+                      <motion.span
+                        initial={{ scale: 0.5, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        exit={{ scale: 0.5, opacity: 0 }}
+                        transition={SPRING_SNAPPY}
+                        className="inline-flex shrink-0"
+                      >
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400" aria-hidden="true" />
+                      </motion.span>
+                    )}
+                  </AnimatePresence>
+                </div>
+
+                <div className="flex items-center gap-1.5 text-[11.5px] tabular-nums whitespace-nowrap">
+                  <ArrowRight className="w-3.5 h-3.5 text-slate-500 shrink-0" aria-hidden="true" />
+                  <AnimatePresence mode="wait" initial={false}>
+                    {isConversionValid ? (
+                      <motion.span
+                        key="conv-valid"
+                        initial={{ opacity: 0, y: 2 }}
+                        animate={{
+                          opacity: 1,
+                          y: 0,
+                          transition: { duration: 0.18, ease: EASE_OUT_EXPO },
+                        }}
+                        exit={{ opacity: 0 }}
+                        className="text-emerald-300"
+                      >
+                        <strong className="text-white">18 000 mL</strong> ÷ 1 500 ={' '}
+                        <strong className="text-emerald-200">? mL / img</strong>
+                      </motion.span>
+                    ) : (
+                      <motion.span
+                        key="conv-pending"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1, transition: { duration: 0.14 } }}
+                        exit={{ opacity: 0 }}
+                        className="text-slate-400"
+                      >
+                        ? mL ÷ 1 500 = ? mL / img
+                      </motion.span>
+                    )}
+                  </AnimatePresence>
+                </div>
+              </div>
+            </Collapsible>
           </div>
 
-          {/* Interaction Area */}
-          {diegeticMode ? (
-            <div className="w-full lg:w-2/5 flex flex-col">
-              <div
-                className={`flex-1 flex flex-col justify-between rounded-2xl border p-4 gap-3.5 transition-colors duration-300 ${
-                  isSuccess
-                    ? 'bg-emerald-950/20 border-emerald-500/35'
-                    : 'bg-slate-900/75 border-cyan-500/25'
-                }`}
-              >
-                {consoleHeader}
+          {/* Main 2-Block Proportionality Mirror: Full Batch (1 500 images ↔ 18 L) → Single Extracted Image (1 image ↔ ? mL) */}
+          <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1.15fr)_auto_minmax(0,1fr)] gap-2 items-stretch">
+            {/* LEFT BLOCK: Full Batch (1 500 images HD ↔ 18 L total) */}
+            <section
+              aria-labelledby="l1-card-batch"
+              className="flex flex-col rounded-xl border border-white/[0.1] bg-[#091420]/92 px-3 py-2.5 sm:px-3.5 sm:py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]"
+            >
+              {/* Header */}
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <h3
+                  id="l1-card-batch"
+                  className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.1em] text-slate-300"
+                >
+                  Lot complet · Charge <TechTerm term="GPU">GPU</TechTerm>
+                </h3>
+                <span className="inline-flex items-center gap-1.5 text-[10.5px] text-slate-400">
+                  <TechTerm term="Serveur">Serveurs IA</TechTerm>
+                  <span aria-hidden="true" className="text-slate-600">
+                    ·
+                  </span>
+                  <TechTerm term="Datacenter">Datacenter</TechTerm>
+                </span>
+              </div>
 
-                {!isSuccess ? (
-                  <form onSubmit={handleSubmit} className="flex-1 flex flex-col justify-between gap-3.5">
+              {/* Row 1 (Visual): Mosaic of generated images = 1 500 images HD */}
+              <div className="relative h-[112px] sm:h-[118px] rounded-lg overflow-hidden border border-cyan-400/25 bg-[#050c14]">
+                <img
+                  src={BATCH_GRID_IMG}
+                  alt="Mosaïque d'écran représentant un lot de 1 500 images HD générées par IA, avec une vignette surlignée en cyan"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover object-[center_36%] select-none"
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#050c14]/95 via-[#050c14]/60 to-transparent"
+                />
+                <div className="absolute left-2.5 bottom-1.5 flex items-baseline gap-1.5">
+                  <span className="font-display text-2xl sm:text-[26px] font-bold tracking-tight text-white tabular-nums leading-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
+                    {LEVEL1_SESSION_IMAGES.toLocaleString('fr-FR')}
+                  </span>
+                  <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-sky-300 whitespace-nowrap drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]">
+                    images HD
+                  </span>
+                </div>
+              </div>
+
+              <div className="border-t border-white/[0.08] my-2" />
+
+              {/* Row 2 (Water Footprint): 18 L Carboy Tank + Exact Breakdown */}
+              <div className="flex items-center gap-3 flex-1">
+                <div className="relative w-[78px] sm:w-[84px] h-[98px] shrink-0 flex items-center justify-center overflow-visible">
+                  <img
+                    src={TANK_18L_IMG}
+                    alt="Réservoir d'eau de 18 litres consommés pour le lot de 1 500 images"
+                    referrerPolicy="no-referrer"
+                    className="relative h-[104px] w-[104px] max-w-none object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.45)] select-none"
+                  />
+                </div>
+
+                <div className="flex-1 min-w-0 flex flex-col justify-center">
+                  <div className="flex items-baseline gap-2 mb-1.5">
+                    <span className="font-display text-3xl sm:text-[34px] font-bold tracking-tight text-cyan-300 tabular-nums leading-none">
+                      {LEVEL1_SESSION_LITERS}
+                    </span>
+                    <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-cyan-200/90 whitespace-nowrap">
+                      Litres (total)
+                    </span>
+                  </div>
+
+                  {/* Segmented Direct vs Indirect Bar */}
+                  <div
+                    className="w-full h-2 rounded-full bg-slate-900/95 p-[1.5px] flex gap-1 mb-2 border border-white/[0.07]"
+                    role="img"
+                    aria-label={`Répartition exacte : ${LEVEL1_DIRECT_COOLING_PCT} % refroidissement direct (${formattedDirectLiters} L) et ${LEVEL1_ELECTRICITY_PCT} % électricité des centrales (${formattedIndirectLiters} L)`}
+                  >
                     <div
-                      className={`flex-1 flex items-center justify-center p-2 rounded-2xl transition-all ${
-                        isErrorFlash ? 'bg-red-500/10 border-2 border-red-500 animate-shake' : ''
+                      onMouseEnter={() => setHoveredBreakdown('direct')}
+                      onMouseLeave={() => setHoveredBreakdown(null)}
+                      style={{ width: `${LEVEL1_DIRECT_COOLING_PCT}%` }}
+                      className={`h-full rounded-l-full bg-cyan-400 transition-opacity duration-150 ${
+                        hoveredBreakdown === 'indirect' ? 'opacity-45' : 'opacity-100'
+                      }`}
+                    />
+                    <div
+                      onMouseEnter={() => setHoveredBreakdown('indirect')}
+                      onMouseLeave={() => setHoveredBreakdown(null)}
+                      style={{ width: `${LEVEL1_ELECTRICITY_PCT}%` }}
+                      className={`h-full rounded-r-full bg-amber-400 transition-opacity duration-150 ${
+                        hoveredBreakdown === 'direct' ? 'opacity-45' : 'opacity-100'
+                      }`}
+                    />
+                  </div>
+
+                  {/* Exact Numeric Breakdown Rows */}
+                  <div className="space-y-0.5 text-[11px]">
+                    <div
+                      onMouseEnter={() => setHoveredBreakdown('direct')}
+                      onMouseLeave={() => setHoveredBreakdown(null)}
+                      className={`flex items-center justify-between gap-2 rounded-md px-1.5 py-0.5 -mx-1.5 transition-colors ${
+                        hoveredBreakdown === 'direct' ? 'bg-cyan-400/10' : ''
                       }`}
                     >
-                      <NumberInput
-                        value={waterAmount}
-                        onChange={(val) => {
-                          setWaterAmount(val);
-                          clearError();
-                        }}
-                        unit="mL"
-                        min={0}
-                        max={999}
-                      />
-                    </div>
-
-                    <StationCommandButton
-                      type="submit"
-                      tone="cyan"
-                      disabled={waterAmount === 0}
-                      isError={isErrorFlash}
-                      icon={<Send className="w-4 h-4" />}
-                      label={
-                        isErrorFlash
-                          ? 'Mesure incorrecte'
-                          : waterAmount > 0
-                          ? 'Transmettre le relevé'
-                          : 'Saisir un volume'
-                      }
-                    />
-                  </form>
-                ) : (
-                  <div className="flex-1 flex flex-col justify-between gap-3.5">
-                    <div className="flex-1 flex flex-col items-center justify-center text-center gap-1.5 py-2">
-                      <CheckCircle2 className="w-7 h-7 text-emerald-400" />
-                      <div className="font-mono text-2xl font-black text-emerald-300 tabular-nums">
-                        12 mL / image
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span
+                          aria-hidden="true"
+                          className="w-2 h-2 rounded-[2px] bg-cyan-400 shrink-0"
+                        />
+                        <span className="text-slate-200 truncate">
+                          <TechTerm term="Refroidissement">Refroidissement direct</TechTerm>
+                        </span>
                       </div>
-                      <span className="text-xs font-mono text-emerald-300/75 uppercase tracking-wider">
-                        Relevé confirmé
+                      <span className="font-mono font-semibold text-cyan-200 tabular-nums whitespace-nowrap shrink-0">
+                        {LEVEL1_DIRECT_COOLING_PCT} % ({formattedDirectLiters} L)
                       </span>
                     </div>
 
-                    <StationCommandButton
-                      onClick={onComplete}
-                      tone="emerald"
-                      label="Revenir dans la salle"
-                      icon={<ArrowRight className="w-4 h-4" />}
-                      iconPosition="right"
-                      hotkeyEnter
-                    />
+                    <div
+                      onMouseEnter={() => setHoveredBreakdown('indirect')}
+                      onMouseLeave={() => setHoveredBreakdown(null)}
+                      className={`flex items-center justify-between gap-2 rounded-md px-1.5 py-0.5 -mx-1.5 transition-colors ${
+                        hoveredBreakdown === 'indirect' ? 'bg-amber-400/10' : ''
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <Zap className="w-3 h-3 text-amber-400 shrink-0" aria-hidden="true" />
+                        <span className="text-slate-200 truncate">
+                          Électricité (centrales)
+                        </span>
+                      </div>
+                      <span className="font-mono font-semibold text-amber-300 tabular-nums whitespace-nowrap shrink-0">
+                        {LEVEL1_ELECTRICITY_PCT} % ({formattedIndirectLiters} L)
+                      </span>
+                    </div>
                   </div>
+                </div>
+              </div>
+            </section>
+
+            {/* CENTER VISUAL EXTRACTION CONNECTOR */}
+            <div
+              aria-hidden="true"
+              className="flex md:flex-col items-center justify-center md:justify-start md:pt-[64px] gap-1 px-0.5 select-none"
+            >
+              <div
+                className={`w-7 h-7 rounded-full border flex items-center justify-center transition-colors duration-200 ${
+                  isSuccess
+                    ? 'border-emerald-400/60 bg-emerald-950/60 text-emerald-300'
+                    : 'border-cyan-400/45 bg-[#091b28] text-cyan-300 shadow-[0_0_12px_rgba(34,211,238,0.18)]'
+                }`}
+              >
+                <ArrowRight className="hidden md:block w-3.5 h-3.5" />
+                <ArrowDown className="md:hidden w-3.5 h-3.5" />
+              </div>
+              <span className="font-mono text-[9.5px] leading-tight text-center text-cyan-300/85 tabular-nums whitespace-nowrap">
+                1 sur 1 500
+              </span>
+            </div>
+
+            {/* RIGHT BLOCK: Single Extracted Image (1 image HD ↔ ? mL / image) */}
+            <section
+              aria-labelledby="l1-card-answer"
+              className={`flex flex-col rounded-xl border px-3 py-2.5 sm:px-3.5 sm:py-3 transition-colors duration-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] ${
+                isSuccess
+                  ? 'border-emerald-400/50 bg-emerald-950/25'
+                  : isErrorFlash
+                  ? lastVerdict === 'under'
+                    ? 'border-amber-400/55 bg-amber-950/20'
+                    : 'border-rose-400/55 bg-rose-950/20'
+                  : 'border-cyan-500/30 bg-[#081622]/92'
+              }`}
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <h3
+                  id="l1-card-answer"
+                  className={`font-mono text-[10.5px] font-semibold uppercase tracking-[0.1em] ${
+                    isSuccess ? 'text-emerald-300' : 'text-cyan-300'
+                  }`}
+                >
+                  Image extraite · Unité
+                </h3>
+                {isSuccess ? (
+                  <span className="inline-flex items-center gap-1 font-mono text-[10.5px] font-semibold text-emerald-300">
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    Validé
+                  </span>
+                ) : (
+                  <span className="font-mono text-[10.5px] text-slate-400">
+                    Coût en eau
+                  </span>
                 )}
               </div>
-            </div>
-          ) : (
-            <div className="w-full lg:w-2/5 flex flex-col justify-between gap-4">
-              {consoleHeader}
 
-              {!isSuccess ? (
-                <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-                  <div className={`p-3 rounded-2xl transition-all ${isErrorFlash ? 'bg-red-500/10 border-2 border-red-500 animate-shake' : ''}`}>
-                    <NumberInput
-                      value={waterAmount}
-                      onChange={(val) => {
-                        setWaterAmount(val);
-                        clearError();
-                      }}
-                      unit="mL"
-                      min={0}
-                      max={999}
+              {/* Row 1 (Visual): Extracted Single Hero Image = 1 image HD */}
+              <div
+                className={`relative h-[112px] sm:h-[118px] rounded-lg overflow-hidden border bg-[#050c14] transition-colors duration-200 ${
+                  isSuccess
+                    ? 'border-emerald-400/65 shadow-[0_0_18px_rgba(52,211,153,0.16)]'
+                    : 'border-cyan-300/55 shadow-[0_0_18px_rgba(34,211,238,0.14)]'
+                }`}
+              >
+                <img
+                  src={SINGLE_IMAGE_IMG}
+                  alt="Image HD unique extraite du lot : un chat astronaute flottant devant une planète turquoise"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover object-[center_32%] select-none"
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#050c14]/95 via-[#050c14]/50 to-transparent"
+                />
+                <div className="absolute left-2.5 bottom-1.5 flex items-baseline gap-1.5">
+                  <span className="font-display text-2xl sm:text-[26px] font-bold tracking-tight text-white tabular-nums leading-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
+                    1
+                  </span>
+                  <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-cyan-300 whitespace-nowrap drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]">
+                    image HD
+                  </span>
+                </div>
+              </div>
+
+              <div className="border-t border-white/[0.08] my-2" />
+
+              {/* Row 2 (Water Footprint Input): Small Graduated Vial + Controls */}
+              <div className="flex items-center gap-2.5 flex-1">
+                <div className="relative w-[54px] sm:w-[60px] h-[98px] shrink-0 flex items-center justify-center overflow-visible">
+                  <div className="relative isolate h-[112px] w-[112px] shrink-0 select-none">
+                    {/* Empty graduated laboratory cylinder */}
+                    <img
+                      src={VIAL_ML_IMG}
+                      alt="Éprouvette graduée de laboratoire dont le niveau d'eau suit votre réglage en millilitres"
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-contain drop-shadow-[0_5px_10px_rgba(0,0,0,0.45)]"
                     />
+
+                    {/* Dynamic liquid column (multiply keeps the dark graduation ticks crisp on top) */}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-[42.8%] right-[42.8%] top-[26.5%] bottom-[19.2%] overflow-hidden rounded-b-[8px] mix-blend-multiply"
+                    >
+                      <div
+                        style={{ height: `${cylinderFillPct}%` }}
+                        className={`absolute inset-x-0 bottom-0 transition-[height,background-color] duration-200 ease-out ${
+                          isSuccess
+                            ? 'bg-gradient-to-t from-emerald-500 via-teal-400 to-cyan-300'
+                            : isErrorFlash
+                            ? lastVerdict === 'under'
+                              ? 'bg-gradient-to-t from-amber-500 via-amber-400 to-amber-300'
+                              : 'bg-gradient-to-t from-rose-500 via-rose-400 to-rose-300'
+                            : 'bg-gradient-to-t from-cyan-500 via-cyan-300 to-sky-200'
+                        }`}
+                      />
+                    </div>
+
+                    {/* Luminous translucent water sheen + 3D elliptical meniscus surface */}
+                    {cylinderFillPct > 0 && (
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute left-[42.8%] right-[42.8%] top-[26.5%] bottom-[19.2%]"
+                      >
+                        <div
+                          style={{ height: `${cylinderFillPct}%` }}
+                          className="absolute inset-x-0 bottom-0 overflow-hidden rounded-b-[8px] transition-[height] duration-200 ease-out"
+                        >
+                          <div
+                            className={`absolute inset-0 ${
+                              isSuccess
+                                ? 'bg-emerald-300/20'
+                                : isErrorFlash
+                                ? lastVerdict === 'under'
+                                  ? 'bg-amber-300/20'
+                                  : 'bg-rose-300/20'
+                                : 'bg-cyan-300/20'
+                            }`}
+                          />
+                          <div className="absolute inset-y-0 left-[14%] w-[18%] bg-gradient-to-r from-white/45 to-transparent" />
+                        </div>
+                        <div
+                          style={{ bottom: `calc(${cylinderFillPct}% - 2.5px)` }}
+                          className={`absolute inset-x-[1px] h-[5px] rounded-full border transition-[bottom,background-color,border-color] duration-200 ease-out ${
+                            isSuccess
+                              ? 'bg-emerald-200/85 border-emerald-300'
+                              : isErrorFlash
+                              ? lastVerdict === 'under'
+                                ? 'bg-amber-200/85 border-amber-300'
+                                : 'bg-rose-200/85 border-rose-300'
+                              : 'bg-cyan-100/85 border-cyan-300'
+                          }`}
+                        />
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex-1 min-w-0 flex flex-col justify-center gap-2.5">
+                  {/* Single Stepper + Direct Keyboard Input */}
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleStep(-1)}
+                      disabled={isSuccess || waterAmount <= 0}
+                      aria-label="Diminuer de 1 millilitre par image"
+                      data-testid="level1-decrement-btn"
+                      className="w-10 h-11 rounded-lg bg-[#0d1824] hover:bg-[#152638] disabled:opacity-45 border border-white/[0.12] hover:border-cyan-400/40 text-slate-100 flex items-center justify-center transition-colors shrink-0"
+                    >
+                      <Minus className="w-4 h-4" />
+                    </button>
+
+                    <div
+                      className={`flex-1 min-w-0 h-11 rounded-lg bg-[#060f18] border px-2.5 flex items-center justify-between gap-1.5 transition-colors ${
+                        isSuccess
+                          ? 'border-emerald-400/60'
+                          : isErrorFlash
+                          ? lastVerdict === 'under'
+                            ? 'border-amber-400/70 animate-shake'
+                            : 'border-rose-400/70 animate-shake'
+                          : 'border-cyan-400/35 focus-within:border-cyan-300 focus-within:ring-2 focus-within:ring-cyan-400/25'
+                      }`}
+                    >
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={inputDraft}
+                        disabled={isSuccess}
+                        onChange={(e) => handleInputChange(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleValidate();
+                          } else if (e.key === 'ArrowUp') {
+                            e.preventDefault();
+                            handleStep(1);
+                          } else if (e.key === 'ArrowDown') {
+                            e.preventDefault();
+                            handleStep(-1);
+                          }
+                        }}
+                        placeholder="?"
+                        aria-label="Coût en eau d'une image HD en millilitres par image"
+                        data-testid="level1-ml-input"
+                        className={`w-full min-w-0 bg-transparent text-center font-mono text-2xl font-bold tabular-nums focus:outline-none placeholder:text-slate-500 ${
+                          isSuccess
+                            ? 'text-emerald-300'
+                            : isErrorFlash
+                            ? lastVerdict === 'under'
+                              ? 'text-amber-300'
+                              : 'text-rose-300'
+                            : 'text-white'
+                        }`}
+                      />
+                      <span className="font-mono text-xs font-semibold text-slate-400 shrink-0 select-none whitespace-nowrap">
+                        mL / img
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleStep(1)}
+                      disabled={isSuccess || waterAmount >= LEVEL1_MAX_INPUT_ML}
+                      aria-label="Augmenter de 1 millilitre par image"
+                      data-testid="level1-increment-btn"
+                      className="w-10 h-11 rounded-lg bg-[#0d1824] hover:bg-[#152638] disabled:opacity-45 border border-white/[0.12] hover:border-cyan-400/40 text-slate-100 flex items-center justify-center transition-colors shrink-0"
+                    >
+                      <Plus className="w-4 h-4" />
+                    </button>
                   </div>
 
-                  <ActionButton
-                    type="submit"
-                    disabled={waterAmount === 0}
-                    isError={isErrorFlash}
-                    fullWidth
+                  {/* Concise Primary Validation Button (no repeated value/unit) */}
+                  <button
+                    type="button"
+                    onClick={handleValidate}
+                    disabled={isSuccess || waterAmount <= 0}
+                    data-testid="level1-submit-btn"
+                    className={`w-full h-10 rounded-lg font-sans text-[13px] font-semibold border transition-all duration-150 inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                      isSuccess
+                        ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200 cursor-default'
+                        : waterAmount <= 0
+                        ? 'bg-white/[0.04] border-white/[0.08] text-slate-400 cursor-not-allowed'
+                        : isErrorFlash
+                        ? lastVerdict === 'under'
+                          ? 'bg-amber-600/80 border-amber-400/60 text-white animate-shake'
+                          : 'bg-rose-600/80 border-rose-400/60 text-white animate-shake'
+                        : 'bg-cyan-600/85 hover:bg-cyan-500/90 active:bg-cyan-700 border-cyan-400/40 text-white shadow-[0_6px_18px_rgba(8,145,178,0.28)]'
+                    }`}
                   >
-                    <Lock className="w-4 h-4" />
-                    DÉVERROUILLER
-                  </ActionButton>
-                </form>
-              ) : (
-                <div className="flex-1 flex flex-col items-center justify-center rounded-2xl bg-emerald-950/25 border border-emerald-500/35 p-5 text-center gap-1.5">
-                  <CheckCircle2 className="w-7 h-7 text-emerald-400" />
-                  <div className="font-mono text-2xl font-black text-emerald-300 tabular-nums">12 mL / image</div>
-                  <span className="text-xs font-mono text-emerald-300/75 uppercase tracking-wider">Relevé confirmé</span>
+                    {isSuccess ? (
+                      <>
+                        <CheckCircle2 className="w-4 h-4 shrink-0" />
+                        <span>Relevé validé</span>
+                      </>
+                    ) : waterAmount <= 0 ? (
+                      <span>Saisissez votre résultat</span>
+                    ) : isErrorFlash ? (
+                      <span>
+                        {lastVerdict === 'over'
+                          ? 'Trop élevé · Réessayer'
+                          : 'Trop faible · Réessayer'}
+                      </span>
+                    ) : (
+                      <span>Valider</span>
+                    )}
+                  </button>
+                  {/* Dynamic Concrete Everyday Volume Benchmark tied directly to the graduated vial */}
+                  <div
+                    data-testid="level1-volume-benchmark"
+                    className="min-h-[16px] text-center font-mono text-[10.5px] tabular-nums leading-tight"
+                  >
+                    {volumeEquivalent ? (
+                      <span
+                        className={
+                          isSuccess ? 'text-emerald-300 font-semibold' : 'text-slate-300'
+                        }
+                      >
+                        Repère : {volumeEquivalent.label}
+                        {volumeEquivalent.referenceMl ? (
+                          <span
+                            className={
+                              isSuccess ? 'text-emerald-300/80' : 'text-slate-400'
+                            }
+                          >
+                            {' '}
+                            ({volumeEquivalent.referenceMl} mL)
+                          </span>
+                        ) : null}
+                      </span>
+                    ) : (
+                      <span className="text-slate-500">
+                        Saisissez un volume en mL pour doser l&apos;éprouvette
+                      </span>
+                    )}
+                  </div>
                 </div>
-              )}
-            </div>
-          )}
-        </div>
+              </div>
+            </section>
+          </div>
 
-        <AnimatePresence>
-          {!diegeticMode && isSuccess && (
-            <LevelSuccessCard
-              title="ACCÈS AUTORISÉ"
-              description="Exactement : 18 000 mL ÷ 1 500 = 12 mL par image HD (eau directe de refroidissement et indirecte des centrales électriques). Multiplié par des milliards de requêtes, l'impact devient colossal ! Passons maintenant à l'action sur le circuit d'HYDRA."
-              buttonLabel="PASSER AU NIVEAU SUIVANT"
-              onContinue={onComplete}
-            />
-          )}
-        </AnimatePresence>
-      </div>
+          {/* Dynamic Return-to-Room CTA portaled cleanly into the modal header */}
+          {diegeticMode &&
+            isSuccess &&
+            (() => {
+              const headerBtn = (
+                <div key="exit-room-cta-l1" data-testid="level1-return-room-cta">
+                  <StationCommandButton
+                    onClick={onComplete}
+                    tone="emerald"
+                    label="Revenir dans la salle"
+                    icon={<ArrowRight className="w-3.5 h-3.5" />}
+                    iconPosition="right"
+                    className="!w-auto !h-7 sm:!h-7.5 !px-3 !text-xs !rounded-xl"
+                    hotkeyEnter
+                  />
+                </div>
+              );
+              return stationDock?.headerActionContainer ? (
+                createPortal(headerBtn, stationDock.headerActionContainer)
+              ) : (
+                <div className="mt-3 flex justify-end">{headerBtn}</div>
+              );
+            })()}
+
+          <AnimatePresence>
+            {!diegeticMode && isSuccess && (
+              <LevelSuccessCard
+                title="RELEVÉ VALIDÉ · 12 mL / IMAGE"
+                description="Exactement : 18 000 mL ÷ 1 500 = 12 mL par image HD (eau directe de refroidissement et indirecte des centrales électriques). Multiplié par des milliards de requêtes, l'impact devient colossal ! Passons maintenant à l'action sur le circuit d'HYDRA."
+                buttonLabel="PASSER AU NIVEAU SUIVANT"
+                onContinue={onComplete}
+              />
+            )}
+          </AnimatePresence>
+        </div>
       </MissionWorkspace>
     </>
   );
 
-  return diegeticMode ? <div className="space-y-3">{content}</div> : <LevelShell>{content}</LevelShell>;
+  return diegeticMode ? <div>{content}</div> : <LevelShell wide>{content}</LevelShell>;
 }

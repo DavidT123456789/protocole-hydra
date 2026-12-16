@@ -242,7 +242,7 @@ export default function TeacherAccessModal({
                 <button
                   type="submit"
                   disabled={isLoading}
-                  className="w-full bg-indigo-500/85 hover:bg-indigo-500 disabled:opacity-50 text-white font-medium text-xs py-2.5 rounded-xl transition-colors cursor-pointer"
+                  className="w-full bg-gradient-to-b from-indigo-800/85 to-indigo-950/95 hover:from-indigo-700/90 hover:to-indigo-900/95 disabled:opacity-50 text-indigo-50 border border-indigo-400/30 hover:border-indigo-300/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_4px_12px_rgba(0,0,0,0.35)] font-medium text-xs py-2.5 rounded-xl transition-all cursor-pointer"
                 >
                   {isLoading ? 'Configuration…' : 'Définir et activer'}
                 </button>
@@ -272,7 +272,7 @@ export default function TeacherAccessModal({
                 <button
                   type="submit"
                   disabled={isLoading}
-                  className="w-full bg-indigo-500/85 hover:bg-indigo-500 disabled:opacity-50 text-white font-medium text-xs py-2.5 rounded-xl transition-colors cursor-pointer"
+                  className="w-full bg-gradient-to-b from-indigo-800/85 to-indigo-950/95 hover:from-indigo-700/90 hover:to-indigo-900/95 disabled:opacity-50 text-indigo-50 border border-indigo-400/30 hover:border-indigo-300/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_4px_12px_rgba(0,0,0,0.35)] font-medium text-xs py-2.5 rounded-xl transition-all cursor-pointer"
                 >
                   {isLoading ? 'Vérification…' : 'Activer'}
                 </button>

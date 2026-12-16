@@ -1,16 +1,19 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
-import { ChevronLeft, ChevronRight, FastForward, Play, Volume2, VolumeX, ArrowLeft, AudioLines, Square } from 'lucide-react';
-import type { CinematicSlide } from '../types';
-import { NaiaAvatar } from '../../components/NaiaDialogue';
+import { ChevronLeft, ChevronRight, FastForward, ArrowRight, Volume2, VolumeX, ArrowLeft, AudioLines, Square } from 'lucide-react';
+import type { CinematicSlide, RoomAmbienceMode } from '../types';
+import { NaiaAvatar } from '../../components/NaiaAvatar';
 import { soundManager } from '../../utils/soundManager';
-import { naiaSpeech } from '../../utils/naiaSpeech';
+import { getNaiaEmotionTheme } from '../../utils/naiaTheme';
+import { useNaiaSpeech } from '../../utils/useNaiaSpeech';
 import { EASE_OUT_EXPO } from '../../utils/motion';
+import { UI_BUTTONS } from '../../utils/uiTheme';
 import {
   getCinematicAssetUrls,
   pinActiveImageUrls,
   preloadImageUrls,
 } from '../utils/assetPreloader';
+import { clampSlideIndex, resolveCinematicStep } from '../utils/cinematicNavigation';
 
 interface CinematicPlayerProps {
   title: string;
@@ -23,6 +26,7 @@ interface CinematicPlayerProps {
   onBack?: () => void;
   isMuted?: boolean;
   onToggleMute?: () => void;
+  ambienceMode?: RoomAmbienceMode;
 }
 
 const CAMERA_ANIMATIONS = {
@@ -54,22 +58,30 @@ export default function CinematicPlayer({
   onBack,
   isMuted = false,
   onToggleMute,
+  ambienceMode = 'calm',
 }: CinematicPlayerProps) {
   const [index, setIndex] = useState(0);
+  const indexRef = useRef(0);
+  const completedRef = useRef(false);
   const [imgErrors, setImgErrors] = useState<Record<string, boolean>>({});
   const [portraitErrors, setPortraitErrors] = useState<Record<string, boolean>>({});
-  const [isSpeaking, setIsSpeaking] = useState(false);
+  const { speechAvailable, isSpeaking, stopSpeech, toggleSpeech } = useNaiaSpeech(isMuted);
+  const [isTabHidden, setIsTabHidden] = useState(
+    () => typeof document !== 'undefined' && document.hidden
+  );
   const prefersReducedMotion = useReducedMotion();
-  const speechAvailable =
-    typeof window !== 'undefined' && 'speechSynthesis' in window;
 
-  const currentSlide = slides[index];
-  const isLast = index >= slides.length - 1;
+  const safeIndex = clampSlideIndex(index, slides.length);
+  indexRef.current = safeIndex >= 0 ? safeIndex : 0;
 
-  const stopSpeech = useCallback(() => {
-    naiaSpeech.stop(false);
-    setIsSpeaking(false);
-  }, []);
+  const currentSlide = safeIndex >= 0 ? slides[safeIndex] : undefined;
+  const isLast = safeIndex >= slides.length - 1;
+
+  useEffect(() => {
+    completedRef.current = false;
+    indexRef.current = 0;
+    setIndex(0);
+  }, [slides]);
 
   useEffect(() => {
     stopSpeech();
@@ -77,53 +89,86 @@ export default function CinematicPlayer({
   }, [currentSlide?.id, isMuted, stopSpeech]);
 
   useEffect(() => {
-    const onExternalStop = () => setIsSpeaking(false);
-    window.addEventListener('naiaStopSpeech', onExternalStop);
-    return () => window.removeEventListener('naiaStopSpeech', onExternalStop);
+    const onVisibilityChange = () => setIsTabHidden(document.hidden);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
   }, []);
+
+  useEffect(() => {
+    if (isMuted || isTabHidden) {
+      soundManager.stopAmbience(320, ambienceMode);
+      return;
+    }
+    soundManager.setAmbienceStabilization(ambienceMode === 'governance' ? 0.25 : 1);
+    soundManager.setAmbienceDucked(true);
+    soundManager.startAmbience(ambienceMode);
+  }, [isMuted, isTabHidden, ambienceMode]);
+
+  useEffect(() => {
+    return () => {
+      soundManager.setAmbienceDucked(false);
+      soundManager.stopAmbience(650, ambienceMode);
+    };
+  }, [ambienceMode]);
 
   const handleToggleSpeech = useCallback(
     (e?: React.MouseEvent | React.KeyboardEvent) => {
       e?.stopPropagation();
-      if (!speechAvailable || !currentSlide || currentSlide.speaker !== 'naia') return;
-      if (isMuted || soundManager.isMuted) {
-        stopSpeech();
-        return;
-      }
-      if (isSpeaking) {
-        stopSpeech();
-        return;
-      }
-      naiaSpeech.speak({
+      if (!currentSlide || currentSlide.speaker !== 'naia') return;
+      toggleSpeech({
         blocks: [currentSlide.text],
         emotion: currentSlide.emotion ?? 'neutral',
-        onStart: () => setIsSpeaking(true),
-        onEnd: () => setIsSpeaking(false),
       });
     },
-    [speechAvailable, currentSlide, isMuted, isSpeaking, stopSpeech]
+    [currentSlide, toggleSpeech]
   );
 
-  const handlePrev = useCallback(() => {
-    if (index > 0) {
-      soundManager.playClick();
-      setIndex((i) => i - 1);
-    }
-  }, [index]);
-
-  const handleNext = useCallback(() => {
-    soundManager.playClick();
-    if (index < slides.length - 1) {
-      setIndex((i) => i + 1);
-    } else {
-      onComplete();
-    }
-  }, [index, slides.length, onComplete]);
-
-  const handleSkip = useCallback(() => {
-    soundManager.playClick();
+  const triggerComplete = useCallback(() => {
+    if (completedRef.current) return;
+    completedRef.current = true;
     onComplete();
   }, [onComplete]);
+
+  const handlePrev = useCallback(() => {
+    if (completedRef.current) return;
+    const step = resolveCinematicStep(indexRef.current, slides.length, 'prev');
+    if (step.changed) {
+      soundManager.playClick();
+      indexRef.current = step.nextIndex;
+      setIndex(step.nextIndex);
+    }
+  }, [slides.length]);
+
+  const handleNext = useCallback(() => {
+    if (completedRef.current) return;
+    const step = resolveCinematicStep(indexRef.current, slides.length, 'next');
+    soundManager.playClick();
+    if (step.shouldComplete) {
+      triggerComplete();
+    } else if (step.changed) {
+      indexRef.current = step.nextIndex;
+      setIndex(step.nextIndex);
+    }
+  }, [slides.length, triggerComplete]);
+
+  const handleGoTo = useCallback(
+    (targetIdx: number) => {
+      if (completedRef.current) return;
+      const step = resolveCinematicStep(indexRef.current, slides.length, 'goto', targetIdx);
+      if (step.changed) {
+        soundManager.playClick();
+        indexRef.current = step.nextIndex;
+        setIndex(step.nextIndex);
+      }
+    },
+    [slides.length]
+  );
+
+  const handleSkip = useCallback(() => {
+    if (completedRef.current) return;
+    soundManager.playClick();
+    triggerComplete();
+  }, [triggerComplete]);
 
   useEffect(() => {
     const prevOverflow = document.body.style.overflow;
@@ -136,9 +181,9 @@ export default function CinematicPlayer({
   useEffect(() => {
     // Pin current + upcoming slide in bounded LRU pool and pre-decode smoothly
     const currentAssets = currentSlide ? getCinematicAssetUrls([currentSlide]) : [];
-    const nextSlide = slides[index + 1];
+    const nextSlide = safeIndex >= 0 ? slides[safeIndex + 1] : undefined;
     const nextAssets = nextSlide ? getCinematicAssetUrls([nextSlide]) : [];
-    const lookaheadSlide = slides[index + 2];
+    const lookaheadSlide = safeIndex >= 0 ? slides[safeIndex + 2] : undefined;
     const lookaheadAssets = lookaheadSlide ? getCinematicAssetUrls([lookaheadSlide]) : [];
 
     pinActiveImageUrls([...currentAssets, ...nextAssets, ...(nextRoomAssets ?? [])]);
@@ -152,10 +197,10 @@ export default function CinematicPlayer({
 
     if (nextRoomAssets && nextRoomAssets.length > 0) {
       // Promote destination room planes once approaching the final slide
-      const isNearEnd = index >= slides.length - 2;
+      const isNearEnd = safeIndex >= slides.length - 2;
       return preloadImageUrls(nextRoomAssets, isNearEnd ? 'normal' : 'idle');
     }
-  }, [index, slides, currentSlide, nextRoomAssets]);
+  }, [safeIndex, slides, currentSlide, nextRoomAssets]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -197,30 +242,19 @@ export default function CinematicPlayer({
     ? '/v2/characters/hydra-synced.webp'
     : '/v2/characters/hydra-hostile.webp';
   const naiaEmotion = currentSlide.emotion ?? 'neutral';
+  const naiaTheme = getNaiaEmotionTheme(naiaEmotion);
 
   const cardSurfaceClass = isHydraSynced
     ? 'bg-slate-950/85 border-emerald-400/40'
     : isHydra
     ? 'bg-slate-950/88 border-rose-500/35'
-    : naiaEmotion === 'sad'
-    ? 'bg-slate-950/85 border-sky-400/35'
-    : naiaEmotion === 'happy'
-    ? 'bg-slate-950/85 border-emerald-400/35'
-    : naiaEmotion === 'alert'
-    ? 'bg-slate-950/85 border-amber-400/35'
-    : 'bg-slate-950/85 border-cyan-400/25';
+    : naiaTheme.cinematicSurface;
 
-  const badgeToneClass = isHydraSynced
-    ? 'text-emerald-300 bg-emerald-950/70 border-emerald-500/35'
+  const speakerKickerClass = isHydraSynced
+    ? 'text-emerald-300'
     : isHydra
-    ? 'text-rose-300 bg-rose-950/70 border-rose-500/35'
-    : naiaEmotion === 'sad'
-    ? 'text-sky-300 bg-sky-950/70 border-sky-500/30'
-    : naiaEmotion === 'happy'
-    ? 'text-emerald-300 bg-emerald-950/70 border-emerald-500/30'
-    : naiaEmotion === 'alert'
-    ? 'text-amber-300 bg-amber-950/70 border-amber-500/30'
-    : 'text-cyan-300 bg-cyan-950/70 border-cyan-500/30';
+    ? 'text-rose-300'
+    : naiaTheme.tag;
 
   return (
     <motion.div
@@ -235,13 +269,13 @@ export default function CinematicPlayer({
     >
       {/* Fullscreen Animated Storyboard Frame */}
       <div className="absolute inset-0 overflow-hidden bg-slate-950">
-        <AnimatePresence mode="wait">
+        <AnimatePresence initial={false}>
           <motion.div
             key={currentSlide.id}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.45, ease: EASE_OUT_EXPO }}
+            transition={{ duration: 0.35, ease: EASE_OUT_EXPO }}
             className="absolute inset-0 flex items-center justify-center"
           >
             {currentSlide.layers && currentSlide.layers.length > 0 && !imgErrors[currentSlide.id] ? (
@@ -324,7 +358,7 @@ export default function CinematicPlayer({
                 soundManager.playClick();
                 onBack();
               }}
-              className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider text-slate-300 hover:text-white bg-slate-900/75 hover:bg-slate-800/85 border border-white/10 px-3 py-2 rounded-xl backdrop-blur-md transition-colors"
+              className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white bg-slate-950/35 hover:bg-slate-950/65 border border-white/[0.08] hover:border-white/[0.18] backdrop-blur-md transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Retour</span>
@@ -340,32 +374,27 @@ export default function CinematicPlayer({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          {/* Slide Progress Pills (clickable to revisit any slide) */}
-          <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-900/75 border border-white/10 backdrop-blur-md">
+        <div className="flex items-center gap-1.5 shrink-0">
+          {/* Slide Progress Indicators (clickable to revisit any slide) */}
+          <div className="hidden sm:flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-slate-950/35 border border-white/[0.08] backdrop-blur-md">
             {slides.map((s, idx) => (
               <button
                 key={s.id}
                 type="button"
-                onClick={() => {
-                  if (idx !== index) {
-                    soundManager.playClick();
-                    setIndex(idx);
-                  }
-                }}
+                onClick={() => handleGoTo(idx)}
                 aria-label={`Aller à la scène ${idx + 1} sur ${slides.length}`}
-                aria-current={idx === index ? 'step' : undefined}
-                className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
-                  idx === index
+                aria-current={idx === safeIndex ? 'step' : undefined}
+                className={`h-1 rounded-full transition-all duration-300 cursor-pointer ${
+                  idx === safeIndex
                     ? 'w-5 bg-cyan-400'
-                    : idx < index
-                    ? 'w-2 bg-emerald-400/80 hover:bg-emerald-300'
+                    : idx < safeIndex
+                    ? 'w-2 bg-emerald-400/75 hover:bg-emerald-300'
                     : 'w-2 bg-white/20 hover:bg-white/40'
                 }`}
               />
             ))}
-            <span className="ml-1 text-[11px] font-mono text-slate-300 tabular-nums">
-              {index + 1}/{slides.length}
+            <span className="ml-1 text-[11px] font-mono text-slate-400 tabular-nums">
+              {safeIndex + 1}/{slides.length}
             </span>
           </div>
 
@@ -377,19 +406,19 @@ export default function CinematicPlayer({
                 onToggleMute();
               }}
               aria-label={isMuted ? 'Activer le son' : 'Couper le son'}
-              className="p-2 rounded-xl bg-slate-900/75 hover:bg-slate-800/90 text-slate-300 hover:text-white border border-white/10 backdrop-blur-md transition-colors"
+              className="w-8 h-8 inline-flex items-center justify-center rounded-lg bg-slate-950/35 hover:bg-slate-950/65 text-slate-300 hover:text-white border border-white/[0.08] hover:border-white/[0.18] backdrop-blur-md transition-colors cursor-pointer"
             >
-              {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+              {isMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
             </button>
           )}
 
           <button
             type="button"
             onClick={handleSkip}
-            className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider text-slate-200 hover:text-white bg-slate-900/75 hover:bg-slate-800/90 border border-white/15 px-3 py-2 rounded-xl backdrop-blur-md transition-colors"
+            className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white bg-slate-950/35 hover:bg-slate-950/65 border border-white/[0.08] hover:border-white/[0.18] backdrop-blur-md transition-colors cursor-pointer"
           >
             <span>Passer</span>
-            <FastForward className="w-3.5 h-3.5 text-cyan-300" />
+            <FastForward className="w-3 h-3 text-slate-400" />
           </button>
         </div>
       </header>
@@ -429,140 +458,147 @@ export default function CinematicPlayer({
           </AnimatePresence>
 
           <div className="flex-1 min-w-0">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={currentSlide.id}
-                initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
-                transition={{ duration: 0.28, ease: EASE_OUT_EXPO }}
-                className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 backdrop-blur-xl border shadow-[0_24px_60px_rgba(0,0,0,0.75)] flex flex-col sm:flex-row items-start sm:items-center gap-4 ${cardSurfaceClass}`}
-              >
-                {/* Internal mechanical portrait reserved for HYDRA terminal intrusion */}
-                {isHydra && (
-                  <div
-                    className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl overflow-hidden shrink-0 border-2 shadow-lg bg-slate-900 flex items-center justify-center ${
-                      isHydraSynced
-                        ? 'border-emerald-400/60 shadow-emerald-950/60'
-                        : 'border-rose-500/55 shadow-rose-950/60'
-                    }`}
+            <div
+              className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 backdrop-blur-xl border shadow-[0_24px_60px_rgba(0,0,0,0.75)] flex flex-col sm:flex-row items-start sm:items-center gap-4 transition-colors duration-300 ${cardSurfaceClass}`}
+            >
+              <div className="flex-1 min-w-0 w-full">
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={currentSlide.id}
+                    initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+                    transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
+                    className="flex flex-col sm:flex-row items-start sm:items-center gap-4"
                   >
-                    {!portraitErrors[hydraPortraitUrl] ? (
-                      <img
-                        src={hydraPortraitUrl}
-                        alt={currentSlide.speakerLabel}
-                        decoding="async"
-                        onError={() =>
-                          setPortraitErrors((prev) => ({
-                            ...prev,
-                            [hydraPortraitUrl]: true,
-                          }))
-                        }
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <span
-                        className={`font-mono font-bold text-xs ${
-                          isHydraSynced ? 'text-emerald-300' : 'text-rose-300'
+                    {/* Internal mechanical portrait reserved for HYDRA terminal intrusion */}
+                    {isHydra && (
+                      <div
+                        className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl overflow-hidden shrink-0 border-2 shadow-lg bg-slate-900/90 p-1.5 flex items-center justify-center ${
+                          isHydraSynced
+                            ? 'border-emerald-400/60 shadow-emerald-950/60'
+                            : 'border-rose-500/55 shadow-rose-950/60'
                         }`}
                       >
-                        HYDRA
-                      </span>
-                    )}
-                  </div>
-                )}
-
-                {/* Text */}
-                <div className="flex-1 min-w-0 space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`text-[10px] sm:text-[11px] font-mono font-bold uppercase tracking-[0.16em] px-2 py-0.5 rounded-full border ${badgeToneClass}`}
-                    >
-                      {currentSlide.speakerLabel}
-                    </span>
-                    {currentSlide.speaker === 'naia' && speechAvailable && (
-                      <button
-                        type="button"
-                        onClick={handleToggleSpeech}
-                        aria-pressed={isSpeaking}
-                        aria-label={
-                          isMuted
-                            ? 'Son coupé : activez le son pour écouter NAÏA'
-                            : isSpeaking
-                            ? 'Arrêter la lecture vocale'
-                            : 'Écouter NAÏA'
-                        }
-                        title={
-                          isMuted
-                            ? 'Activez le son pour écouter NAÏA'
-                            : isSpeaking
-                            ? 'Arrêter la lecture'
-                            : 'Écouter NAÏA'
-                        }
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-mono transition-colors cursor-pointer ${
-                          isMuted
-                            ? 'border-white/10 text-slate-500 hover:text-slate-400'
-                            : isSpeaking
-                            ? 'border-cyan-400/50 bg-cyan-500/15 text-cyan-200'
-                            : 'border-white/12 bg-white/[0.04] text-slate-300 hover:text-cyan-200 hover:border-cyan-400/35'
-                        }`}
-                      >
-                        {isSpeaking ? (
-                          <Square className="w-2.5 h-2.5 fill-current" />
+                        {!portraitErrors[hydraPortraitUrl] ? (
+                          <img
+                            src={hydraPortraitUrl}
+                            alt={currentSlide.speakerLabel}
+                            decoding="async"
+                            onError={() =>
+                              setPortraitErrors((prev) => ({
+                                ...prev,
+                                [hydraPortraitUrl]: true,
+                              }))
+                            }
+                            className="w-full h-full object-contain drop-shadow-[0_4px_8px_rgba(0,0,0,0.65)]"
+                          />
                         ) : (
-                          <AudioLines className="w-3 h-3" />
+                          <span
+                            className={`font-mono font-bold text-xs ${
+                              isHydraSynced ? 'text-emerald-300' : 'text-rose-300'
+                            }`}
+                          >
+                            HYDRA
+                          </span>
                         )}
-                        <span className="hidden sm:inline">
-                          {isSpeaking ? 'Stop' : 'Écouter'}
-                        </span>
-                      </button>
+                      </div>
                     )}
-                    <span className="sm:hidden text-[11px] font-mono text-slate-400 ml-auto">
-                      {index + 1}/{slides.length}
-                    </span>
-                  </div>
-                  <p className="text-sm sm:text-base text-slate-100 leading-relaxed font-sans">
-                    {currentSlide.text}
-                  </p>
-                </div>
 
-                {/* Action Buttons */}
-                <div className="w-full sm:w-auto shrink-0 flex items-center gap-2">
-                  {index > 0 && (
-                    <button
-                      type="button"
-                      onClick={handlePrev}
-                      aria-label="Scène précédente"
-                      title="Scène précédente (flèche gauche)"
-                      className="shrink-0 inline-flex items-center justify-center p-3 rounded-xl bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-white/12 transition-colors cursor-pointer"
-                    >
-                      <ChevronLeft className="w-4 h-4" />
-                    </button>
-                  )}
+                    {/* Text */}
+                    <div className="flex-1 min-w-0 space-y-1.5">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`text-[11px] font-mono font-bold uppercase tracking-[0.16em] ${speakerKickerClass}`}
+                        >
+                          {currentSlide.speakerLabel}
+                        </span>
+                        {currentSlide.speaker === 'naia' && speechAvailable && (
+                          <>
+                            <span className="text-white/20 text-xs select-none" aria-hidden="true">·</span>
+                            <button
+                              type="button"
+                              onClick={handleToggleSpeech}
+                              aria-pressed={isSpeaking}
+                              aria-label={
+                                isMuted
+                                  ? 'Son coupé : activez le son pour écouter NAÏA'
+                                  : isSpeaking
+                                  ? 'Arrêter la lecture vocale'
+                                  : 'Écouter NAÏA'
+                              }
+                              title={
+                                isMuted
+                                  ? 'Activez le son pour écouter NAÏA'
+                                  : isSpeaking
+                                  ? 'Arrêter la lecture'
+                                  : 'Écouter NAÏA'
+                              }
+                              className={`inline-flex items-center gap-1.5 px-1.5 py-0.5 -my-0.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                                isMuted
+                                  ? 'text-slate-500 hover:text-slate-400'
+                                  : isSpeaking
+                                  ? naiaTheme.audioActive
+                                  : `text-slate-400 ${naiaTheme.audioHover} hover:bg-white/[0.06]`
+                              }`}
+                            >
+                              {isSpeaking ? (
+                                <Square className="w-2.5 h-2.5 fill-current" />
+                              ) : (
+                                <AudioLines className="w-3.5 h-3.5" />
+                              )}
+                              <span className="hidden sm:inline">
+                                {isSpeaking ? 'Arrêter' : 'Écouter'}
+                              </span>
+                            </button>
+                          </>
+                        )}
+                        <span className="sm:hidden text-[11px] font-mono text-slate-400 ml-auto tabular-nums">
+                          {safeIndex + 1}/{slides.length}
+                        </span>
+                      </div>
+                      <p className="text-sm sm:text-[15px] text-slate-100/95 leading-relaxed font-sans">
+                        {currentSlide.text}
+                      </p>
+                    </div>
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+
+              {/* Action Buttons (always mounted so rapid clicks never hit a frozen exiting button or drop focus) */}
+              <div className="w-full sm:w-auto shrink-0 flex items-center gap-1.5">
+                {safeIndex > 0 && (
                   <button
                     type="button"
-                    onClick={handleNext}
-                    className={`flex-1 sm:flex-initial shrink-0 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-sm tracking-wide transition-all shadow-lg ${
-                      isLast
-                        ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-emerald-500/25'
-                        : 'bg-cyan-500 hover:bg-cyan-400 text-slate-950 shadow-cyan-500/25'
-                    }`}
+                    onClick={handlePrev}
+                    aria-label="Scène précédente"
+                    title="Scène précédente (flèche gauche)"
+                    className={`${UI_BUTTONS.base} ${UI_BUTTONS.ghost} shrink-0 w-9 h-9 p-0`}
                   >
-                    {isLast ? (
-                      <>
-                        <Play className="w-4 h-4 fill-current" />
-                        <span>{finalCtaLabel}</span>
-                      </>
-                    ) : (
-                      <>
-                        <span>Suivant</span>
-                        <ChevronRight className="w-4 h-4" />
-                      </>
-                    )}
+                    <ChevronLeft className="w-4 h-4 transition-transform duration-150 group-hover:-translate-x-0.5" />
                   </button>
-                </div>
-              </motion.div>
-            </AnimatePresence>
+                )}
+                <button
+                  type="button"
+                  onClick={handleNext}
+                  className={`${UI_BUTTONS.base} flex-1 sm:flex-initial shrink-0 h-9.5 sm:h-9 px-3.5 text-[13px] ${
+                    isLast ? UI_BUTTONS.primary : UI_BUTTONS.glassPrimary
+                  }`}
+                >
+                  {isLast ? (
+                    <>
+                      <span>{finalCtaLabel}</span>
+                      <ArrowRight className="w-3.5 h-3.5 text-emerald-300 transition-transform duration-150 group-hover:translate-x-0.5" />
+                    </>
+                  ) : (
+                    <>
+                      <span>Suivant</span>
+                      <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-white transition-transform duration-150 group-hover:translate-x-0.5" />
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </footer>

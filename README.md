@@ -2,7 +2,7 @@
 <img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
 </div>
 
-# Mission Aqua IA 🌊🤖
+# Protocole Hydra 🌊🤖
 
 Un escape game éducatif sur l'intelligence artificielle et la consommation d'eau, conçu pour les collégiens.
 
@@ -24,8 +24,8 @@ Un escape game éducatif sur l'intelligence artificielle et la consommation d'ea
 
 1. **Cloner le dépôt :**
    ```bash
-   git clone https://github.com/VOTRE_USERNAME/mission-aqua-ia.git
-   cd mission-aqua-ia
+   git clone https://github.com/VOTRE_USERNAME/protocole-hydra.git
+   cd protocole-hydra
    ```
 
 2. **Installer les dépendances :**

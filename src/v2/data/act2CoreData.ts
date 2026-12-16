@@ -70,7 +70,7 @@ export const SALLE2_ITEMS: InventoryItem[] = [
     name: 'Tube des Plans Climatiques',
     shortLabel: 'Climat',
     kind: 'clue',
-    spriteUrl: '/v2/items/dossier-climat.webp',
+    spriteUrl: '/v2/items/dossier-climat.webp?v=2',
     sceneProp: {
       layer: 'far',
       left: 15.6,
@@ -84,10 +84,8 @@ export const SALLE2_ITEMS: InventoryItem[] = [
     searchClue: 'Un tube de plans bleus roulé sous la console cartographique…',
     summary: "Étude d'implantation et de latence réseau européenne.",
     detail:
-      "Le cahier des charges impose simultanément trois critères stricts : moins de 100 L/MWh d'eau, un PUE inférieur à 1,15 et une latence réseau maximale de 40 ms depuis l'Europe.",
+      "La latence fibre dépend uniquement de la distance géographique à l'Europe, tandis que le refroidissement par air extérieur (Free Cooling) n'atteint un PUE bas sans évaporation que sous climat froid.",
     relatedLevel: 4,
-    hintTip:
-      'Éliminez d’abord les sites dont la latence dépasse 40 ms, puis testez les 3 modes de refroidissement sur les candidats restants.',
     glossaryTerms: ['Latence', 'PUE', 'Refroidissement'],
   },
   {
@@ -109,10 +107,8 @@ export const SALLE2_ITEMS: InventoryItem[] = [
     searchClue: 'Une carte lumineuse posée sur le rebord de la console gauche…',
     summary: 'Relevé horaire des moyens de production électrique.',
     detail:
-      "Un entraînement de 6 heures d'affilée doit maintenir sa moyenne sous 55 gCO₂eq/kWh : un bref creux solaire à midi ne suffit pas s'il remonte avant la fin de la fenêtre.",
+      "Pour un entraînement cloud de machine learning, la production solaire crée un bref creux à midi mais seul le régime éolien nocturne maintient une électricité bas-carbone durable avant le pic matinal.",
     relatedLevel: 5,
-    hintTip:
-      "Cherchez le plateau bas continu d'au moins 6 heures sous la ligne pointillée avant le pic du matin.",
     glossaryTerms: ['Cloud', 'Machine Learning'],
   },
   {
@@ -120,7 +116,7 @@ export const SALLE2_ITEMS: InventoryItem[] = [
     name: 'Rapport de Baie · Nœud Local',
     shortLabel: 'Journaux',
     kind: 'clue',
-    spriteUrl: '/v2/items/journal-baie.webp',
+    spriteUrl: '/v2/items/journal-baie.webp?v=2',
     sceneProp: {
       layer: 'near',
       left: 71.4,
@@ -134,10 +130,8 @@ export const SALLE2_ITEMS: InventoryItem[] = [
     searchClue: "Un presse-papiers posé à droite sur l'établi de maintenance…",
     summary: 'Guide de lecture des journaux matériels (EDAC / SMART).',
     detail:
-      "Un processeur graphique en plein calcul atteint normalement plus de 80 °C sans être en panne. Ce sont les compteurs d'erreurs non corrigibles qui trahissent une défaillance réelle.",
+      "En pleine charge IA, un GPU dépasse couramment 80 °C sans être en panne : ce sont les compteurs d'erreurs matérielles non corrigibles (CPU, RAM) qui signalent une défaillance réelle avant recyclage DEEE. — Note d'exploitation : baie auxiliaire de mutualisation scellée à gauche du cœur neural (code B-624).",
     relatedLevel: 7,
-    hintTip:
-      "Ne confondez pas température de calcul et erreur matérielle : privilégiez la réparation ciblée puis une filière de recyclage dédiée.",
     glossaryTerms: ['CPU', 'GPU', 'RAM', 'DEEE'],
   },
   {
@@ -159,11 +153,9 @@ export const SALLE2_ITEMS: InventoryItem[] = [
     searchClue: "Un schéma accroché sur le pilier près de l'échangeur…",
     summary: 'Principe de récupération de la chaleur fatale en circuit étanche.',
     detail:
-      "Une boucle thermique efficace évite toute évaporation à l'air libre en transférant les calories des serveurs vers un réseau voisin via des échangeurs successifs.",
+      "Une boucle thermique étanche transfère la chaleur fatale des serveurs vers un réseau de chaleur voisin sans évaporation d'eau à l'air libre.",
     relatedLevel: 8,
-    hintTip:
-      'Suivez le fluide étape par étape en alternant toujours un échangeur et une conduite jusqu’au retour refroidi.',
-    glossaryTerms: ['Serveur', 'Chaleur fatale', 'Eau virtuelle'],
+    glossaryTerms: ['Serveur', 'Chaleur fatale'],
   },
 ];
 
@@ -363,8 +355,8 @@ export const SALLE2_STABILIZATION_REPORTS: Record<
     title: 'Cycle de Vie du Matériel',
     stationLabel: 'Établi Matériel',
     summary:
-      "Identifier le composant réellement en panne via les journaux d'erreurs et recycler la pièce hors service évite la fabrication inutile d'un serveur neuf et économise l'eau virtuelle.",
-    glossaryTerms: ['CPU', 'GPU', 'RAM', 'Eau virtuelle', 'DEEE'],
+      "Identifier le composant réellement en panne via les journaux d'erreurs et recycler la pièce hors service évite la fabrication inutile d'un serveur neuf et économise l'eau virtuelle ainsi que l'eau ultra-pure.",
+    glossaryTerms: ['CPU', 'GPU', 'RAM', 'Eau virtuelle', 'Eau ultra-pure', 'DEEE'],
   },
   8: {
     level: 8,
@@ -516,31 +508,31 @@ export function getSalle2GuideMessage(state: RoomState): {
   switch (state.currentLevel) {
     case 4:
       return {
-        emotion: 'thinking',
+        emotion: 'neutral',
         message:
           "Inspectez d'abord la console cartographique en bas à gauche pour relocaliser les gros entraînements d'HYDRA vers un site sobre et réactif.",
       };
     case 5:
       return {
-        emotion: 'alert',
+        emotion: 'neutral',
         message:
           "Les serveurs secondaires tournent encore en pleine pointe carbonée ! Ouvrez le mur de télémétrie à gauche pour replanifier l'entraînement.",
       };
     case 6:
       return {
-        emotion: 'alert',
+        emotion: 'neutral',
         message:
           "Le cœur neural central dirige toutes les requêtes vers un LLM géant ! Cliquez sur la colonne centrale pour équilibrer les architectures.",
       };
     case 7:
       return {
-        emotion: 'thinking',
+        emotion: 'neutral',
         message:
           "Un nœud local signale une panne et HYDRA veut commander un serveur neuf ! Inspectez l'établi matériel au premier plan.",
       };
     default:
       return {
-        emotion: 'thinking',
+        emotion: 'neutral',
         message:
           "Dernier point chaud ici : l'échangeur thermique à droite rejette encore de la vapeur. Raccordez-le en boucle fermée pour passer à la gouvernance.",
       };

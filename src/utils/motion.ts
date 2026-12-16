@@ -1,7 +1,7 @@
 import type { Transition } from 'motion/react';
 
 /**
- * Shared modern motion language for Mission Aqua IA.
+ * Shared modern motion language for Protocole Hydra.
  * Crisp exponential ease-out for entrances, quick settle for exits,
  * and tight non-bouncy springs for tactile UI controls (tabs, pills, drag slots).
  */

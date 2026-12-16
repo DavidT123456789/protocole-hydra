@@ -13,7 +13,6 @@ import {
   TOTAL_PLAYABLE_LEVELS,
   OUTRO_LEVEL,
   HEART_COST_POINTS,
-  MISTAKE_SCORE_PENALTY,
   TERM_DISCOVERY_POINTS,
   LOCKOUT_RESTORE_LIVES,
   getActForLevel,
@@ -25,9 +24,12 @@ import {
   isActCheckpointEntry,
   resolveActCheckpointResume,
 } from './utils/checkpointRules';
+import {
+  resolveTeacherNextStep,
+  resolveTeacherPrevStep,
+} from './utils/teacherSkipRules';
 import Intro from './levels/Intro';
 import MissionRoom25D, { preloadRoomLevel } from './v2/rooms/MissionRoom25D';
-import CinematicPlayer from './v2/components/CinematicPlayer';
 import { ACT1_TO_ACT2_CINEMATIC } from './v2/data/act1Data';
 import { ACT2A_TO_2B_CINEMATIC } from './v2/data/act2CoreData';
 import { ACT2_TO_3_CINEMATIC } from './v2/data/act2GovData';
@@ -42,6 +44,27 @@ import type { PlayableLevel, RoomId } from './v2/types';
 import type { CinematicPreviewId } from './components/TeacherLevelSelect';
 import { TERMS_DICTIONARY } from './components/TechTerm';
 import type { BonusMissionId } from './components/BonusMissions';
+import {
+  computeMissionWaterSaved,
+  getSecretVaultById,
+  resolveMistakeWithShield,
+  resolveSecretVaultReward,
+} from './v2/utils/secretVaultRules';
+import {
+  FINAL_IMAGE_STORAGE_KEY,
+  NETWORK_WATER_BY_LEVEL,
+  type SavedGameInfo,
+  buildSavedGameInfo,
+  parseSavedMissionPayload,
+  parseSavedMissionSummary,
+  saveFinalImageSafely,
+} from './utils/missionPersistence';
+import {
+  ActBokehBackground,
+  AppFeedbackOverlays,
+  LevelLoadingFallback,
+  TransitionCinematics,
+} from './components/AppOverlays';
 
 const preloadOutro = () => import('./levels/Outro');
 const Outro = lazy(preloadOutro);
@@ -60,171 +83,6 @@ function preloadLevel(target: number) {
   if (targetRoom) {
     preloadImageUrls(getRoomAssetUrls(targetRoom, 'alert'), 'normal');
   }
-}
-
-function LevelLoadingFallback() {
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setVisible(true), 250);
-    return () => clearTimeout(timer);
-  }, []);
-
-  if (!visible) return null;
-
-  return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.2 }}
-      className="sm:bg-slate-900/90 border-transparent sm:border-white/10 sm:border px-4 sm:px-6 py-12 sm:rounded-3xl max-w-4xl mx-auto flex flex-col items-center justify-center gap-3 backdrop-blur-xl"
-    >
-      <div className="w-7 h-7 border-2 border-cyan-500/30 border-t-cyan-400 rounded-full animate-spin" />
-      <span className="font-mono text-xs uppercase tracking-widest text-slate-400">
-        Chargement…
-      </span>
-    </motion.div>
-  );
-}
-
-const FINAL_IMAGE_STORAGE_KEY = 'hydrosave_final_image';
-let finalImageSaveGeneration = 0;
-
-// Courbe lissée de stabilisation du réseau hydrique (N1 = diagnostic pur à 0 %, puis paliers réguliers ~7–8 % jusqu'à 86 %)
-const NETWORK_WATER_BY_LEVEL: Record<number, number> = {
-  1: 0,
-  2: 8,
-  3: 16,
-  4: 24,
-  5: 32,
-  6: 40,
-  7: 48,
-  8: 56,
-  9: 64,
-  10: 71,
-  11: 79,
-  12: 86,
-  13: 86,
-};
-
-interface SavedGameInfo {
-  level: number;
-  score: number;
-  elapsedSeconds: number;
-  nickname?: string;
-  isLockedOut?: boolean;
-  isActCheckpointOver?: boolean;
-  actCheckpointLabel?: string;
-  actCheckpointLevel?: number;
-  actCheckpointScore?: number;
-}
-
-const LEGACY_MISSION_DURATION_SECONDS = 40 * 60;
-
-function resolveLegacyElapsedSeconds(raw: {
-  elapsedSeconds?: unknown;
-  timeLeft?: unknown;
-  extraTimeBought?: unknown;
-}): number {
-  if (typeof raw.elapsedSeconds === 'number' && Number.isFinite(raw.elapsedSeconds)) {
-    return Math.max(0, Math.floor(raw.elapsedSeconds));
-  }
-  if (typeof raw.timeLeft === 'number' && Number.isFinite(raw.timeLeft)) {
-    const extra = typeof raw.extraTimeBought === 'number' && Number.isFinite(raw.extraTimeBought)
-      ? Math.max(0, raw.extraTimeBought)
-      : 0;
-    return Math.max(0, Math.floor(LEGACY_MISSION_DURATION_SECONDS + extra - raw.timeLeft));
-  }
-  return 0;
-}
-
-function parseActCheckpoint(raw: unknown): ActCheckpoint | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const candidate = raw as Partial<ActCheckpoint> & { timeLeft?: unknown; extraTimeBought?: unknown };
-  if (
-    candidate.actId !== 1 &&
-    candidate.actId !== 2 &&
-    candidate.actId !== 3 &&
-    candidate.actId !== 4
-  ) {
-    return null;
-  }
-  if (typeof candidate.level !== 'number' || candidate.level < 1 || candidate.level > TOTAL_PLAYABLE_LEVELS) return null;
-  const matchedAct = getActForLevel(candidate.level);
-  if (!matchedAct) return null;
-  return {
-    actId: matchedAct.id,
-    level: candidate.level,
-    score: typeof candidate.score === 'number' ? Math.max(0, candidate.score) : 0,
-    baseNetworkWater:
-      typeof candidate.baseNetworkWater === 'number'
-        ? Math.max(0, Math.min(86, candidate.baseNetworkWater))
-        : NETWORK_WATER_BY_LEVEL[candidate.level - 1] ?? 0,
-    elapsedSeconds: resolveLegacyElapsedSeconds(candidate),
-  };
-}
-
-function buildSavedGameInfo(data: {
-  level: number;
-  score: number;
-  elapsedSeconds: number;
-  lives: number;
-  secondChanceUsed: boolean;
-  nickname?: string;
-  actCheckpoint?: ActCheckpoint | null;
-}): SavedGameInfo {
-  const isPermanentFail = data.level < OUTRO_LEVEL && data.lives <= 0 && data.secondChanceUsed;
-  const currentAct = getActForLevel(data.level);
-  const isActCheckpointOver = Boolean(isPermanentFail && currentAct && currentAct.id > 1);
-  const cp =
-    data.actCheckpoint && currentAct && data.actCheckpoint.actId === currentAct.id
-      ? data.actCheckpoint
-      : null;
-
-  return {
-    level: data.level,
-    score: data.score,
-    elapsedSeconds: data.elapsedSeconds,
-    nickname: data.nickname || '',
-    isLockedOut: data.level < OUTRO_LEVEL && data.lives <= 0 && !data.secondChanceUsed,
-    isActCheckpointOver,
-    actCheckpointLabel: isActCheckpointOver ? currentAct?.label : undefined,
-    actCheckpointLevel: isActCheckpointOver ? cp?.level ?? currentAct?.startLevel : undefined,
-    actCheckpointScore: isActCheckpointOver ? cp?.score ?? data.score : undefined,
-  };
-}
-
-function saveFinalImageSafely(imgUrl: string | null) {
-  const currentGeneration = ++finalImageSaveGeneration;
-  if (!imgUrl) {
-    safeRemoveItem(FINAL_IMAGE_STORAGE_KEY);
-    return;
-  }
-  if (safeSetItem(FINAL_IMAGE_STORAGE_KEY, imgUrl)) {
-    return;
-  }
-  // Si l'image Base64 dépasse le quota localStorage, compresser en JPEG sur un canvas hors écran
-  if (!imgUrl.startsWith('data:image/')) return;
-  const img = new Image();
-  img.onload = () => {
-    if (currentGeneration !== finalImageSaveGeneration) return;
-    try {
-      const maxDim = 720;
-      const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(img.width * scale));
-      canvas.height = Math.max(1, Math.round(img.height * scale));
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      const compressed = canvas.toDataURL('image/jpeg', 0.8);
-      if (currentGeneration !== finalImageSaveGeneration) return;
-      safeSetItem(FINAL_IMAGE_STORAGE_KEY, compressed);
-    } catch {
-      // Ignore si le stockage reste saturé ; l'évaluation texte reste sauvegardée
-    }
-  };
-  img.src = imgUrl;
 }
 
 export default function App() {
@@ -252,6 +110,7 @@ export default function App() {
   // V2 Point & Click State (Salles 1..4)
   const [collectedItems, setCollectedItems] = useState<string[]>([]);
   const [usedItemIds, setUsedItemIds] = useState<string[]>([]);
+  const [scannedItemIds, setScannedItemIds] = useState<string[]>([]);
   const [roomScanCounts, setRoomScanCounts] = useState<Partial<Record<RoomId, number>>>({});
   const [roomReadyToExit, setRoomReadyToExit] = useState<RoomId | null>(null);
   const [activeCinematic, setActiveCinematic] = useState<CinematicPreviewId | null>(null);
@@ -269,19 +128,21 @@ export default function App() {
   const [finalImageUrl, setFinalImageUrl] = useState<string | null>(null);
   const [finalLabWaterMl, setFinalLabWaterMl] = useState<number | null>(null);
   const [completedBonus, setCompletedBonus] = useState<BonusMissionId[]>([]);
+  const [unlockedSecrets, setUnlockedSecrets] = useState<BonusMissionId[]>([]);
+  const [bonusShields, setBonusShields] = useState(0);
+  const [shieldAbsorbedVisible, setShieldAbsorbedVisible] = useState(false);
   const [leaderboardRecorded, setLeaderboardRecorded] = useState(false);
   const [leaderboard, setLeaderboard] = useState<{name: string, score: number}[]>([]);
 
-  const waterSaved = useMemo(() => {
-    if (baseNetworkWater <= 0) return 0;
-    const labBonus = finalEvaluation
-      ? Math.round((finalEvaluation.score / 100) * 12)
-      : devWaterBonus
-      ? 12
-      : 0;
-    const missionBonus = completedBonus.length; // +1 % par défi bonus validé (max +2 %)
-    return Math.min(100, Math.max(0, baseNetworkWater + labBonus + missionBonus));
-  }, [baseNetworkWater, finalEvaluation, devWaterBonus, completedBonus.length]);
+  const waterSaved = useMemo(
+    () =>
+      computeMissionWaterSaved({
+        baseNetworkWater,
+        labScore: finalEvaluation?.score ?? null,
+        devWaterBonus,
+      }),
+    [baseNetworkWater, finalEvaluation, devWaterBonus]
+  );
 
   // Hint & Active Objective State (indices méthodologiques gratuits débloqués dans NAÏA après une erreur)
   const [showHint, setShowHint] = useState(false);
@@ -311,11 +172,21 @@ export default function App() {
   const lastMistakeAtRef = useRef(0);
   const scoreRef = useRef(score);
   const baseNetworkWaterRef = useRef(baseNetworkWater);
+  const livesRef = useRef(lives);
+  livesRef.current = lives;
+  const bonusShieldsRef = useRef(bonusShields);
+  bonusShieldsRef.current = bonusShields;
+  const completedBonusRef = useRef(completedBonus);
+  completedBonusRef.current = completedBonus;
   const successFlashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const shakeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const shieldToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     return () => {
       if (successFlashTimerRef.current) clearTimeout(successFlashTimerRef.current);
+      if (shakeTimerRef.current) clearTimeout(shakeTimerRef.current);
+      if (shieldToastTimerRef.current) clearTimeout(shieldToastTimerRef.current);
     };
   }, []);
 
@@ -350,6 +221,7 @@ export default function App() {
   // Préchargement silencieux des prochains niveaux (et de GameOver) pour des transitions instantanées sans flash
   useEffect(() => {
     if (level === 0) {
+      if (isTitleSplash) return;
       preloadLevel(1);
       preloadLevel(2);
       if (savedGameInfo?.level && savedGameInfo.level > 0 && savedGameInfo.level <= OUTRO_LEVEL) {
@@ -368,15 +240,15 @@ export default function App() {
       preloadLevel(level + 2);
       preloadGameOver().catch(() => {});
     }
-  }, [level, savedGameInfo?.level, savedGameInfo?.actCheckpointLevel]);
+  }, [level, isTitleSplash, savedGameInfo?.level, savedGameInfo?.actCheckpointLevel]);
 
   useEffect(() => {
     if (level === 0) {
-      document.title = 'Mission Aqua IA';
+      document.title = 'Protocole Hydra';
     } else if (level === OUTRO_LEVEL) {
-      document.title = 'Mission Aqua IA : Mission Réussie !';
+      document.title = 'Protocole Hydra : Mission Réussie !';
     } else {
-      document.title = `Mission Aqua IA · Niveau ${level}/${TOTAL_PLAYABLE_LEVELS} : ${LEVEL_NAMES[level] || `Mission ${level}`}`;
+      document.title = `Protocole Hydra · Niveau ${level}/${TOTAL_PLAYABLE_LEVELS} : ${LEVEL_NAMES[level] || `Mission ${level}`}`;
     }
   }, [level]);
 
@@ -385,7 +257,7 @@ export default function App() {
     const handleClick = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
       const btn = target.closest('button');
-      if (btn && !btn.disabled) {
+      if (btn && !btn.disabled && !btn.hasAttribute('data-custom-sound')) {
         soundManager.playClick();
       }
     };
@@ -413,49 +285,11 @@ export default function App() {
   useEffect(() => {
     const saved = safeGetItem('hydrosave_progress');
     if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        const parsedLevel =
-          typeof parsed?.pendingLevel === 'number' &&
-          parsed.pendingLevel > 0 &&
-          parsed.pendingLevel <= 14
-            ? parsed.pendingLevel
-            : parsed?.level;
-        const parsedLives = typeof parsed?.lives === 'number' ? parsed.lives : 3;
-        const parsedElapsedSeconds = resolveLegacyElapsedSeconds(parsed ?? {});
-        const parsedSecondChanceUsed = Boolean(parsed?.secondChanceUsed);
-        const parsedCheckpoint = parseActCheckpoint(parsed?.actCheckpoint);
-        const isPermanentFail = parsedLives <= 0 && parsedSecondChanceUsed;
-        const hasRecoverableActCheckpoint =
-          typeof parsedLevel === 'number' &&
-          parsedLevel >= 4 &&
-          parsedLevel < 14 &&
-          isPermanentFail;
-        const isValidInProgress =
-          typeof parsedLevel === 'number' &&
-          parsedLevel > 0 &&
-          parsedLevel < 14 &&
-          (!isPermanentFail || hasRecoverableActCheckpoint);
-        const isValidFinalDossier = parsedLevel === 14;
-
-        if (isValidInProgress || isValidFinalDossier) {
-          setHasSavedGame(true);
-          setSavedGameInfo(
-            buildSavedGameInfo({
-              level: parsedLevel,
-              score: parsed.score ?? 0,
-              elapsedSeconds: parsedElapsedSeconds,
-              lives: parsedLives,
-              secondChanceUsed: parsedSecondChanceUsed,
-              nickname: parsed.nickname || '',
-              actCheckpoint: parsedCheckpoint,
-            })
-          );
-        } else {
-          safeRemoveItem('hydrosave_progress');
-          safeRemoveItem(FINAL_IMAGE_STORAGE_KEY);
-        }
-      } catch {
+      const summary = parseSavedMissionSummary(saved);
+      if (summary) {
+        setHasSavedGame(true);
+        setSavedGameInfo(summary);
+      } else {
         safeRemoveItem('hydrosave_progress');
         safeRemoveItem(FINAL_IMAGE_STORAGE_KEY);
       }
@@ -492,11 +326,14 @@ export default function App() {
     discoveredTerms,
     collectedItems,
     usedItemIds,
+    scannedItemIds,
     roomScanCounts,
     roomReadyToExit,
     finalEvaluation,
     finalLabWaterMl,
     completedBonus,
+    unlockedSecrets,
+    bonusShields,
     leaderboardRecorded,
   });
 
@@ -519,11 +356,14 @@ export default function App() {
       discoveredTerms,
       collectedItems,
       usedItemIds,
+      scannedItemIds,
       roomScanCounts,
       roomReadyToExit,
       finalEvaluation,
       finalLabWaterMl,
       completedBonus,
+      unlockedSecrets,
+      bonusShields,
       leaderboardRecorded,
     };
   }, [
@@ -541,11 +381,14 @@ export default function App() {
     discoveredTerms,
     collectedItems,
     usedItemIds,
+    scannedItemIds,
     roomScanCounts,
     roomReadyToExit,
     finalEvaluation,
     finalLabWaterMl,
     completedBonus,
+    unlockedSecrets,
+    bonusShields,
     leaderboardRecorded,
   ]);
 
@@ -602,11 +445,14 @@ export default function App() {
     discoveredTerms,
     collectedItems,
     usedItemIds,
+    scannedItemIds,
     roomScanCounts,
     roomReadyToExit,
     finalEvaluation,
     finalLabWaterMl,
     completedBonus,
+    unlockedSecrets,
+    bonusShields,
     leaderboardRecorded,
     persistProgress,
   ]);
@@ -679,6 +525,13 @@ export default function App() {
     setDiscoveredTerms([]);
     setCollectedItems([]);
     setUsedItemIds([]);
+    setScannedItemIds([]);
+    setRoomScanCounts({});
+    setCompletedBonus([]);
+    setUnlockedSecrets([]);
+    setBonusShields(0);
+    bonusShieldsRef.current = 0;
+    completedBonusRef.current = [];
     setRoomReadyToExit(null);
     setActiveCinematic(null);
     setVisitingRoom(null);
@@ -689,119 +542,85 @@ export default function App() {
   const loadGame = () => {
     const saved = safeGetItem('hydrosave_progress');
     if (!saved) return;
-    try {
-      const state = JSON.parse(saved);
-      const loadedLevel =
-        typeof state?.pendingLevel === 'number' &&
-        state.pendingLevel > 0 &&
-        state.pendingLevel <= 14
-          ? state.pendingLevel
-          : state?.level;
-      if (typeof loadedLevel !== 'number' || loadedLevel <= 0 || loadedLevel > 14) {
-        clearSave();
-        return;
-      }
-      lastMistakeAtRef.current = 0;
-      setMistakeCount(state.mistakeCount ?? 0);
-      setLevelAttemptKey((k) => k + 1);
-      setDevWaterBonus(Boolean(state.devWaterBonus));
-      setNickname(state.nickname || '');
-      const loadedTerms = (Array.isArray(state.discoveredTerms) ? state.discoveredTerms : []).filter(
-        (t: unknown): t is string => typeof t === 'string' && t in TERMS_DICTIONARY
-      );
-      setDiscoveredTerms(loadedTerms);
-      discoveredTermsRef.current = loadedTerms;
-      const loadedItems = (Array.isArray(state.collectedItems) ? state.collectedItems : []).filter(
-        (item: unknown): item is string => typeof item === 'string'
-      );
-      setCollectedItems(loadedItems);
-      const loadedUsedItems = (Array.isArray(state.usedItemIds) ? state.usedItemIds : []).filter(
-        (item: unknown): item is string => typeof item === 'string'
-      );
-      setUsedItemIds(loadedUsedItems);
-      const loadedScanCounts: Partial<Record<RoomId, number>> = {};
-      if (state.roomScanCounts && typeof state.roomScanCounts === 'object') {
-        for (const [key, val] of Object.entries(state.roomScanCounts as Record<string, unknown>)) {
-          if (key in ROOM_CONFIGS && typeof val === 'number' && Number.isFinite(val) && val > 0) {
-            loadedScanCounts[key as RoomId] = Math.floor(val);
-          }
-        }
-      }
-      setRoomScanCounts(loadedScanCounts);
-      const savedReadyRoom: RoomId | null =
-        state.roomReadyToExit && state.roomReadyToExit in ROOM_CONFIGS
-          ? (state.roomReadyToExit as RoomId)
-          : state.act1ReadyToExit && loadedLevel === 3
-          ? 'salle1'
-          : null;
-      const expectedReadyCfg = savedReadyRoom ? ROOM_CONFIGS[savedReadyRoom] : null;
-      setRoomReadyToExit(
-        expectedReadyCfg && loadedLevel === expectedReadyCfg.endLevel
-          ? savedReadyRoom
-          : null
-      );
-      setActiveCinematic(null);
-      setVisitingRoom(null);
-      setFinalEvaluation(state.finalEvaluation ?? null);
-      setFinalLabWaterMl(typeof state.finalLabWaterMl === 'number' ? state.finalLabWaterMl : null);
-      setCompletedBonus(Array.isArray(state.completedBonus) ? state.completedBonus : []);
-      const wasRecorded = Boolean(state.leaderboardRecorded || loadedLevel === 14);
-      leaderboardRecordedRef.current = wasRecorded;
-      setLeaderboardRecorded(wasRecorded);
-      setFinalImageUrl(safeGetItem(FINAL_IMAGE_STORAGE_KEY));
-
-      const loadedLives = typeof state.lives === 'number' ? Math.max(0, Math.min(3, state.lives)) : 3;
-      const loadedElapsedSeconds = resolveLegacyElapsedSeconds(state);
-      const loadedSecondChanceUsed = Boolean(state.secondChanceUsed);
-      const loadedCheckpoint = parseActCheckpoint(state.actCheckpoint);
-      const loadedPermanentFail = loadedLevel < 14 && loadedLives <= 0 && loadedSecondChanceUsed;
-      const loadedAct = getActForLevel(loadedLevel);
-
-      // Si la sauvegarde provient d'un Game Over en Acte II, III ou IV, restaurer directement le point de contrôle d'acte
-      if (loadedPermanentFail && loadedAct && loadedAct.id > 1) {
-        const cp: ActCheckpoint =
-          loadedCheckpoint && loadedCheckpoint.actId === loadedAct.id
-            ? loadedCheckpoint
-            : {
-                actId: loadedAct.id,
-                level: loadedAct.startLevel,
-                score: state.score ?? 0,
-                baseNetworkWater: NETWORK_WATER_BY_LEVEL[loadedAct.startLevel - 1] ?? 0,
-                elapsedSeconds: loadedElapsedSeconds,
-              };
-
-        const resumed = resolveActCheckpointResume(cp, loadedSecondChanceUsed);
-        scoreRef.current = resumed.score;
-        baseNetworkWaterRef.current = resumed.baseNetworkWater;
-        setLevel(resumed.level);
-        setScore(resumed.score);
-        setBaseNetworkWater(resumed.baseNetworkWater);
-        setLives(resumed.lives);
-        setElapsedSeconds(resumed.elapsedSeconds);
-        setSecondChanceUsed(resumed.secondChanceUsed);
-        setActCheckpoint(cp);
-        setIsActive(true);
-      } else {
-        const loadedScore = state.score ?? 0;
-        const loadedBaseWater =
-          typeof state.baseNetworkWater === 'number'
-            ? Math.min(86, state.baseNetworkWater)
-            : Math.min(86, state.waterSaved ?? 0);
-        scoreRef.current = loadedScore;
-        baseNetworkWaterRef.current = loadedBaseWater;
-        setLevel(loadedLevel);
-        setScore(loadedScore);
-        setBaseNetworkWater(loadedBaseWater);
-        setSecondChanceUsed(loadedSecondChanceUsed);
-        setActCheckpoint(loadedCheckpoint);
-        setLives(loadedLives);
-        setElapsedSeconds(loadedElapsedSeconds);
-        setIsActive(loadedLevel < 14 && loadedLives > 0);
-      }
-      soundManager.playStart();
-    } catch {
+    const validRoomEndLevels: Record<string, number> = {
+      salle1: ROOM_CONFIGS.salle1.endLevel,
+      salle2: ROOM_CONFIGS.salle2.endLevel,
+      salle3: ROOM_CONFIGS.salle3.endLevel,
+      salle4: ROOM_CONFIGS.salle4.endLevel,
+    };
+    const parsed = parseSavedMissionPayload(saved, TERMS_DICTIONARY, validRoomEndLevels);
+    if (!parsed) {
       clearSave();
+      return;
     }
+
+    lastMistakeAtRef.current = 0;
+    setMistakeCount(parsed.mistakeCount);
+    setLevelAttemptKey((k) => k + 1);
+    setDevWaterBonus(parsed.devWaterBonus);
+    setNickname(parsed.nickname);
+    setDiscoveredTerms(parsed.discoveredTerms);
+    discoveredTermsRef.current = parsed.discoveredTerms;
+    setCollectedItems(parsed.collectedItems);
+    setUsedItemIds(parsed.usedItemIds);
+    setScannedItemIds(parsed.scannedItemIds);
+    setRoomScanCounts(parsed.roomScanCounts as Partial<Record<RoomId, number>>);
+    setRoomReadyToExit(parsed.roomReadyToExit as RoomId | null);
+    setActiveCinematic(null);
+    setVisitingRoom(null);
+    setFinalEvaluation(parsed.finalEvaluation as Evaluation | null);
+    setFinalLabWaterMl(parsed.finalLabWaterMl);
+
+    const loadedCompletedBonus = parsed.completedBonus as BonusMissionId[];
+    const loadedUnlockedSecrets = parsed.unlockedSecrets as BonusMissionId[];
+    completedBonusRef.current = loadedCompletedBonus;
+    bonusShieldsRef.current = parsed.bonusShields;
+    setCompletedBonus(loadedCompletedBonus);
+    setUnlockedSecrets(loadedUnlockedSecrets);
+    setBonusShields(parsed.bonusShields);
+
+    leaderboardRecordedRef.current = parsed.leaderboardRecorded;
+    setLeaderboardRecorded(parsed.leaderboardRecorded);
+    setFinalImageUrl(safeGetItem(FINAL_IMAGE_STORAGE_KEY));
+
+    const loadedAct = getActForLevel(parsed.level);
+    // Si la sauvegarde provient d'un Game Over en Acte II, III ou IV, restaurer directement le point de contrôle d'acte
+    if (parsed.isPermanentFail && loadedAct && loadedAct.id > 1) {
+      const cp: ActCheckpoint =
+        parsed.actCheckpoint && parsed.actCheckpoint.actId === loadedAct.id
+          ? parsed.actCheckpoint
+          : {
+              actId: loadedAct.id,
+              level: loadedAct.startLevel,
+              score: parsed.score,
+              baseNetworkWater: NETWORK_WATER_BY_LEVEL[loadedAct.startLevel - 1] ?? 0,
+              elapsedSeconds: parsed.elapsedSeconds,
+            };
+
+      const resumed = resolveActCheckpointResume(cp, parsed.secondChanceUsed);
+      scoreRef.current = resumed.score;
+      baseNetworkWaterRef.current = resumed.baseNetworkWater;
+      setLevel(resumed.level);
+      setScore(resumed.score);
+      setBaseNetworkWater(resumed.baseNetworkWater);
+      setLives(resumed.lives);
+      setElapsedSeconds(resumed.elapsedSeconds);
+      setSecondChanceUsed(resumed.secondChanceUsed);
+      setActCheckpoint(cp);
+      setIsActive(true);
+    } else {
+      scoreRef.current = parsed.score;
+      baseNetworkWaterRef.current = parsed.baseNetworkWater;
+      setLevel(parsed.level);
+      setScore(parsed.score);
+      setBaseNetworkWater(parsed.baseNetworkWater);
+      setSecondChanceUsed(parsed.secondChanceUsed);
+      setActCheckpoint(parsed.actCheckpoint);
+      setLives(parsed.lives);
+      setElapsedSeconds(parsed.elapsedSeconds);
+      setIsActive(parsed.level < 14 && parsed.lives > 0);
+    }
+    soundManager.playStart();
   };
 
   const discoveredTermsRef = useRef<string[]>([]);
@@ -965,8 +784,13 @@ export default function App() {
     setFinalImageUrl(null);
     setFinalLabWaterMl(null);
     setCompletedBonus([]);
+    setUnlockedSecrets([]);
+    setBonusShields(0);
+    bonusShieldsRef.current = 0;
+    completedBonusRef.current = [];
     setCollectedItems([]);
     setUsedItemIds([]);
+    setScannedItemIds([]);
     setRoomScanCounts({});
     setRoomReadyToExit(null);
     setActiveCinematic(null);
@@ -1029,7 +853,14 @@ export default function App() {
     setUsedItemIds((prev) => (prev.includes(itemId) ? prev : [...prev, itemId]));
   }, []);
 
+  const handleMarkItemScanned = useCallback((itemId: string) => {
+    setScannedItemIds((prev) => (prev.includes(itemId) ? prev : [...prev, itemId]));
+  }, []);
+
   const handleRoomScan = useCallback((roomId: RoomId, costPoints: number) => {
+    if (costPoints > 0 && scoreRef.current < costPoints) {
+      return;
+    }
     setRoomScanCounts((prev) => ({
       ...prev,
       [roomId]: (prev[roomId] ?? 0) + 1,
@@ -1157,47 +988,145 @@ export default function App() {
     [actCheckpoint, lives, persistProgress]
   );
 
-  const handleScoreUpdate = (points: number, water: number, celebrate = true) => {
-    const nextScore = Math.max(0, scoreRef.current + points);
-    scoreRef.current = nextScore;
-    setScore(nextScore);
-    if (water > 0) {
-      const targetWater = NETWORK_WATER_BY_LEVEL[level] ?? Math.min(86, Math.round((water / 94) * 86));
-      const nextBaseWater = Math.max(baseNetworkWaterRef.current, targetWater);
-      baseNetworkWaterRef.current = nextBaseWater;
-      setBaseNetworkWater(nextBaseWater);
-    }
-    if (celebrate && (points > 0 || water > 0)) {
-      triggerCelebration(100);
-    }
-  };
+  const handleScoreUpdate = useCallback(
+    (points: number, water: number, celebrate = true) => {
+      const nextScore = Math.max(0, scoreRef.current + points);
+      scoreRef.current = nextScore;
+      setScore(nextScore);
+      if (water > 0) {
+        const targetWater =
+          NETWORK_WATER_BY_LEVEL[levelRef.current] ?? Math.min(88, Math.round((water / 94) * 88));
+        const nextBaseWater = Math.max(baseNetworkWaterRef.current, targetWater);
+        baseNetworkWaterRef.current = nextBaseWater;
+        setBaseNetworkWater(nextBaseWater);
+      }
+      if (celebrate && (points > 0 || water > 0)) {
+        triggerCelebration(100);
+      }
+    },
+    [triggerCelebration]
+  );
 
-  const handleMistake = () => {
+  const handleUnlockSecret = useCallback((id: BonusMissionId) => {
+    setUnlockedSecrets((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  }, []);
+
+  const handleCompleteSecret = useCallback(
+    (id: BonusMissionId) => {
+      if (completedBonusRef.current.includes(id)) return;
+      const vault = getSecretVaultById(id);
+      const outcome = resolveSecretVaultReward({
+        lives: livesRef.current,
+        currentShields: bonusShieldsRef.current,
+        rewardPoints: vault?.rewardPoints,
+      });
+
+      const nextCompleted = [...completedBonusRef.current, id];
+      completedBonusRef.current = nextCompleted;
+      livesRef.current = outcome.nextLives;
+      bonusShieldsRef.current = outcome.nextShields;
+      const nextScore = Math.max(0, scoreRef.current + outcome.pointsDelta);
+      scoreRef.current = nextScore;
+
+      setCompletedBonus(nextCompleted);
+      setUnlockedSecrets((prev) => (prev.includes(id) ? prev : [...prev, id]));
+      setLives(outcome.nextLives);
+      setBonusShields(outcome.nextShields);
+      setScore(nextScore);
+      triggerCelebration(90);
+    },
+    [triggerCelebration]
+  );
+
+  const handleMistake = useCallback(() => {
     const now = Date.now();
     if (now - lastMistakeAtRef.current < 600) return;
     lastMistakeAtRef.current = now;
 
-    if (lives <= 1) {
+    const outcome = resolveMistakeWithShield({
+      lives: livesRef.current,
+      bonusShields: bonusShieldsRef.current,
+    });
+
+    if (outcome.absorbedByShield) {
+      bonusShieldsRef.current = outcome.nextShields;
+      setBonusShields(outcome.nextShields);
+      soundManager.playStep();
+      setShieldAbsorbedVisible(true);
+      if (shieldToastTimerRef.current) clearTimeout(shieldToastTimerRef.current);
+      shieldToastTimerRef.current = setTimeout(() => {
+        setShieldAbsorbedVisible(false);
+        shieldToastTimerRef.current = null;
+      }, 3200);
+      return;
+    }
+
+    const currentLives = livesRef.current;
+    const nextLives = outcome.nextLives;
+    livesRef.current = nextLives;
+
+    if (currentLives <= 1) {
       soundManager.playGameOver();
     } else {
       soundManager.playError();
     }
     setIsShaking(true);
-    setTimeout(() => setIsShaking(false), 500); // Shake for 500ms
+    if (shakeTimerRef.current) clearTimeout(shakeTimerRef.current);
+    shakeTimerRef.current = setTimeout(() => {
+      setIsShaking(false);
+      shakeTimerRef.current = null;
+    }, 500);
     setMistakeCount((c) => c + 1);
-    setScore((s) => {
-      const next = Math.max(0, s - MISTAKE_SCORE_PENALTY);
-      scoreRef.current = next;
-      return next;
-    });
-    setLives((l) => {
-      const newLives = Math.max(0, l - 1);
-      if (newLives === 0) {
-        setIsActive(false);
+    setLives(nextLives);
+    if (nextLives === 0) {
+      setIsActive(false);
+    }
+  }, []);
+
+  const handleFinalizeLab = useCallback(
+    (evalData: Evaluation | null, imgUrl: string | null, labWaterMl?: number | null) => {
+      setFinalEvaluation(evalData);
+      setFinalImageUrl(imgUrl);
+      setFinalLabWaterMl(typeof labWaterMl === 'number' ? labWaterMl : null);
+      if (!evalData) {
+        setDevWaterBonus(false);
       }
-      return newLives;
-    });
-  };
+      saveFinalImageSafely(imgUrl);
+    },
+    []
+  );
+
+  const handleExitVisitMode = useCallback(() => {
+    setVisitingRoom(null);
+  }, []);
+
+  const noopPuzzleComplete = useCallback(() => {}, []);
+
+  const handleGoHome = useCallback(() => {
+    if (persistProgress()) {
+      const snap = progressSnapshotRef.current;
+      setHasSavedGame(true);
+      setSavedGameInfo(
+        buildSavedGameInfo({
+          level: snap.level,
+          score: snap.score,
+          elapsedSeconds: elapsedSecondsRef.current,
+          lives: snap.lives,
+          secondChanceUsed: snap.secondChanceUsed,
+          nickname: snap.nickname,
+          actCheckpoint: snap.actCheckpoint,
+        })
+      );
+    }
+    setVisitingRoom(null);
+    setIsActive(false);
+    if (livesRef.current <= 0) {
+      livesRef.current = 3;
+      setLives(3);
+    }
+    setSkipTitleSplash(true);
+    setLevel(0);
+  }, [persistProgress]);
 
   const restoreIfGameOverDev = () => {
     if (lives <= 0) setLives(3);
@@ -1212,7 +1141,7 @@ export default function App() {
       setBaseNetworkWater(0);
       setDevWaterBonus(false);
     } else if (targetLevel >= TOTAL_PLAYABLE_LEVELS) {
-      setBaseNetworkWater(86);
+      setBaseNetworkWater(88);
       if (targetLevel === OUTRO_LEVEL && !finalEvaluation) {
         setDevWaterBonus(true);
       } else if (targetLevel === TOTAL_PLAYABLE_LEVELS) {
@@ -1244,8 +1173,31 @@ export default function App() {
     setLevel(targetLevel);
   };
 
+  const activeRoomForTeacher = getRoomForLevel(level);
+  const teacherStepCtx = {
+    level,
+    activeRoomId: activeRoomForTeacher?.id ?? null,
+    activeRoomEndLevel: activeRoomForTeacher?.endLevel ?? null,
+    roomReadyToExit,
+    visitingRoom,
+    activeCinematic,
+  };
+  const teacherNextStep = resolveTeacherNextStep(teacherStepCtx);
+
   const prevLevelDev = () => {
-    jumpToLevelDev(Math.max(0, level - 1));
+    const prevAction = resolveTeacherPrevStep(teacherStepCtx);
+    if (prevAction.kind === 'none') return;
+    if (prevAction.kind === 'un-stabilize-room') {
+      restoreIfGameOverDev();
+      setRoomReadyToExit(null);
+      progressSnapshotRef.current = {
+        ...progressSnapshotRef.current,
+        roomReadyToExit: null,
+      };
+      persistProgress();
+      return;
+    }
+    jumpToLevelDev(prevAction.targetLevel);
   };
 
   const previewInterludeDev = (cinematicId: CinematicPreviewId) => {
@@ -1261,27 +1213,50 @@ export default function App() {
   };
 
   const skipLevelDev = () => {
-    if (level >= OUTRO_LEVEL) return;
+    if (teacherNextStep.kind === 'none') return;
     restoreIfGameOverDev();
-    setRoomReadyToExit(null);
-    setActiveCinematic(null);
-    setVisitingRoom(null);
-    if (level === 0) {
+
+    if (teacherNextStep.kind === 'start-mission') {
+      setRoomReadyToExit(null);
+      setActiveCinematic(null);
+      setVisitingRoom(null);
       setIsActive(true);
       setLevel(1);
       return;
     }
-    if (level === TOTAL_PLAYABLE_LEVELS) {
-      setDevWaterBonus(true);
+
+    if (teacherNextStep.kind === 'stabilize-room') {
+      if (level === TOTAL_PLAYABLE_LEVELS) {
+        setDevWaterBonus(true);
+      }
+      handleScoreUpdate(200, NETWORK_WATER_BY_LEVEL[level] ?? 0, false);
+      setRoomReadyToExit(teacherNextStep.roomId);
+      soundManager.playDoorUnlock();
+      progressSnapshotRef.current = {
+        ...progressSnapshotRef.current,
+        level,
+        roomReadyToExit: teacherNextStep.roomId,
+      };
+      persistProgress();
+      return;
     }
-    handleScoreUpdate(200, NETWORK_WATER_BY_LEVEL[level] ?? 0, false);
-    if (level === TOTAL_PLAYABLE_LEVELS) {
+
+    setRoomReadyToExit(null);
+    setActiveCinematic(null);
+    setVisitingRoom(null);
+
+    if (teacherNextStep.kind === 'finish-outro') {
+      setDevWaterBonus(true);
       soundManager.playVictory();
       triggerCelebration(140);
       jumpToLevelDev(OUTRO_LEVEL);
       return;
     }
-    jumpToLevelDev(level + 1);
+
+    if (roomReadyToExit !== activeRoomForTeacher?.id) {
+      handleScoreUpdate(200, NETWORK_WATER_BY_LEVEL[level] ?? 0, false);
+    }
+    jumpToLevelDev(teacherNextStep.targetLevel);
   };
 
   const buyHeart = useCallback(() => {
@@ -1299,6 +1274,8 @@ export default function App() {
   const activeObjectiveText =
     objectiveEntry.level === level ? objectiveEntry.text : '';
 
+  const discoveredTermsSet = useMemo(() => new Set(discoveredTerms), [discoveredTerms]);
+
   const naiaHintContextValue = useMemo(
     () => ({
       level,
@@ -1307,11 +1284,32 @@ export default function App() {
       objectiveText: activeObjectiveText,
       setObjectiveText,
       isMuted,
+      discoveredTermsSet,
     }),
-    [level, showHint, activeObjectiveText, setObjectiveText, isMuted]
+    [level, showHint, activeObjectiveText, setObjectiveText, isMuted, discoveredTermsSet]
   );
 
   const activeRoom = useMemo(() => getRoomForLevel(level), [level]);
+  const activeRoomId = activeRoom?.id ?? null;
+
+  const handleActiveRoomScan = useCallback(
+    (costPoints: number) => {
+      if (activeRoomId) handleRoomScan(activeRoomId, costPoints);
+    },
+    [activeRoomId, handleRoomScan]
+  );
+
+  const handleActivePuzzleComplete = useCallback(
+    (solved: PlayableLevel) => {
+      if (activeRoomId) handleRoomPuzzleComplete(activeRoomId, solved);
+    },
+    [activeRoomId, handleRoomPuzzleComplete]
+  );
+
+  const handleActiveRoomExit = useCallback(() => {
+    if (activeRoomId) handleRoomExit(activeRoomId);
+  }, [activeRoomId, handleRoomExit]);
+
   const isActiveRoom25D = Boolean(
     activeRoom && lives > 0 && activeCinematic === null
   );
@@ -1378,31 +1376,25 @@ export default function App() {
     <div
       className={
         isViewingRoom25D
-          ? 'h-[100dvh] w-full bg-slate-950 text-slate-200 font-sans flex flex-col items-center p-0 overflow-hidden relative'
+          ? 'h-[100dvh] w-full bg-[#05070b] text-slate-200 font-sans flex flex-col items-center p-0 overflow-hidden relative'
           : 'min-h-screen bg-slate-950 text-slate-200 font-sans flex flex-col items-center p-4 pb-2 overflow-hidden relative'
       }
     >
       {/* Decorative background elements (skipped for Intro/2.5D Rooms/GameOver/Outro which have dedicated backdrops) */}
-      {level > 0 && level < OUTRO_LEVEL && lives > 0 && !isViewingRoom25D && activeCinematic === null && <Background level={level} />}
-      {/* Success Flash Overlay */}
-      <AnimatePresence>
-        {isSuccessFlash && !prefersReducedMotion && (
-          <motion.div 
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: [0, 0.4, 0], scale: [0.8, 1.2, 1.5] }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.8, ease: "easeOut" }}
-            className="fixed inset-0 z-[120] bg-emerald-400 pointer-events-none flex items-center justify-center"
-          >
-            <div className="w-full h-full bg-[radial-gradient(circle,white_0%,transparent_70%)] opacity-50"></div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {level > 0 && level < OUTRO_LEVEL && lives > 0 && !isViewingRoom25D && activeCinematic === null && <ActBokehBackground level={level} />}
+      <AppFeedbackOverlays
+        isSuccessFlash={isSuccessFlash}
+        shieldAbsorbedVisible={shieldAbsorbedVisible}
+        prefersReducedMotion={prefersReducedMotion}
+      />
 
       <HUD
         level={level}
         elapsedSeconds={elapsedSeconds}
         lives={lives}
+        bonusShields={bonusShields}
+        unlockedSecrets={unlockedSecrets}
+        completedBonus={completedBonus}
         score={score}
         isDevMode={isDevMode}
         devAnswers={devAnswers}
@@ -1417,30 +1409,10 @@ export default function App() {
         onPreviewInterlude={previewInterludeDev}
         prevLevelDev={prevLevelDev}
         skipLevelDev={skipLevelDev}
+        teacherNextLabel={teacherNextStep.label}
+        teacherNextAriaLabel={teacherNextStep.ariaLabel}
         buyHeart={buyHeart}
-        onGoHome={() => {
-          if (persistProgress()) {
-            setHasSavedGame(true);
-            setSavedGameInfo(
-              buildSavedGameInfo({
-                level,
-                score,
-                elapsedSeconds: elapsedSecondsRef.current,
-                lives,
-                secondChanceUsed,
-                nickname,
-                actCheckpoint,
-              })
-            );
-          }
-          setVisitingRoom(null);
-          setIsActive(false);
-          if (lives <= 0) {
-            setLives(3);
-          }
-          setSkipTitleSplash(true);
-          setLevel(0);
-        }}
+        onGoHome={handleGoHome}
         onToggleMute={() => setIsMuted(m => !m)}
         hideHeader={level === 0 && (isBriefingOpen || isTitleSplash)}
         immersiveRoom={isViewingRoom25D}
@@ -1490,47 +1462,12 @@ export default function App() {
       </Suspense>
 
       {/* V2 Transition Cinematics */}
-      <AnimatePresence>
-        {activeCinematic === 'act1-to-2' && (
-          <CinematicPlayer
-            key="act1-to-2-cinematic"
-            title="Transition · Vers le Cœur d'HYDRA"
-            subtitle="Acte I terminé · Entrée dans l'Acte II"
-            slides={ACT1_TO_ACT2_CINEMATIC}
-            nextRoomAssets={getRoomAssetUrls(ROOM_CONFIGS.salle2, 'alert')}
-            finalCtaLabel="ENTRER DANS L'ACTE II"
-            isMuted={isMuted}
-            onToggleMute={() => setIsMuted((m) => !m)}
-            onComplete={() => handleCompleteCinematic('act1-to-2')}
-          />
-        )}
-        {activeCinematic === 'act2a-to-2b' && (
-          <CinematicPlayer
-            key="act2a-to-2b-cinematic"
-            title="Transition · Vers la Gouvernance"
-            subtitle="Acte II terminé · Entrée dans l'Acte III"
-            slides={ACT2A_TO_2B_CINEMATIC}
-            nextRoomAssets={getRoomAssetUrls(ROOM_CONFIGS.salle3, 'alert')}
-            finalCtaLabel="ENTRER DANS L'ACTE III"
-            isMuted={isMuted}
-            onToggleMute={() => setIsMuted((m) => !m)}
-            onComplete={() => handleCompleteCinematic('act2a-to-2b')}
-          />
-        )}
-        {activeCinematic === 'act2-to-3' && (
-          <CinematicPlayer
-            key="act2-to-3-cinematic"
-            title="Transition · Vers le Mode Symbiose"
-            subtitle="Acte III terminé · Entrée dans l'Acte IV"
-            slides={ACT2_TO_3_CINEMATIC}
-            nextRoomAssets={getRoomAssetUrls(ROOM_CONFIGS.salle4, 'alert')}
-            finalCtaLabel="ENTRER DANS L'ACTE IV"
-            isMuted={isMuted}
-            onToggleMute={() => setIsMuted((m) => !m)}
-            onComplete={() => handleCompleteCinematic('act2-to-3')}
-          />
-        )}
-      </AnimatePresence>
+      <TransitionCinematics
+        activeCinematic={activeCinematic}
+        isMuted={isMuted}
+        onToggleMute={() => setIsMuted((m) => !m)}
+        onComplete={handleCompleteCinematic}
+      />
 
       {/* Main Content Area */}
       <motion.main 
@@ -1555,26 +1492,7 @@ export default function App() {
               onResumeLevel={!secondChanceUsed ? resumeFromLockout : undefined}
               onResumeAct={effectiveActCheckpoint ? resumeFromActCheckpoint : undefined}
               actCheckpoint={effectiveActCheckpoint}
-              onGoHome={() => {
-                if (persistProgress()) {
-                  setHasSavedGame(true);
-                  setSavedGameInfo(
-                    buildSavedGameInfo({
-                      level,
-                      score,
-                      elapsedSeconds: elapsedSecondsRef.current,
-                      lives,
-                      secondChanceUsed,
-                      nickname,
-                      actCheckpoint,
-                    })
-                  );
-                }
-                setIsActive(false);
-                setLives(3);
-                setSkipTitleSplash(true);
-                setLevel(0);
-              }}
+              onGoHome={handleGoHome}
               nickname={nickname}
               level={level}
               score={score}
@@ -1604,13 +1522,20 @@ export default function App() {
               levelAttemptKey={levelAttemptKey}
               collectedItems={collectedItems}
               usedItemIds={usedItemIds}
+              scannedItemIds={scannedItemIds}
+              lives={lives}
+              unlockedSecretIds={unlockedSecrets}
+              completedSecretIds={completedBonus}
+              onUnlockSecret={handleUnlockSecret}
+              onCompleteSecret={handleCompleteSecret}
               onCollectItem={handleCollectItem}
               onUseItem={handleUseItem}
+              onScanItem={handleMarkItemScanned}
               onPuzzleScore={handleScoreUpdate}
               onPuzzleMistake={handleMistake}
-              onPuzzleComplete={() => {}}
-              onExitRoom={() => setVisitingRoom(null)}
-              onReturnToActiveMission={() => setVisitingRoom(null)}
+              onPuzzleComplete={noopPuzzleComplete}
+              onExitRoom={handleExitVisitMode}
+              onReturnToActiveMission={handleExitVisitMode}
               isDevMode={isDevMode}
               isMuted={isMuted}
               isTabHidden={isTabHidden}
@@ -1618,15 +1543,7 @@ export default function App() {
               finalEvaluation={finalEvaluation}
               finalImageUrl={finalImageUrl}
               finalLabWaterMl={finalLabWaterMl}
-              onFinalizeLab={(evalData, imgUrl, labWaterMl) => {
-                setFinalEvaluation(evalData);
-                setFinalImageUrl(imgUrl);
-                setFinalLabWaterMl(typeof labWaterMl === 'number' ? labWaterMl : null);
-                if (!evalData) {
-                  setDevWaterBonus(false);
-                }
-                saveFinalImageSafely(imgUrl);
-              }}
+              onFinalizeLab={handleFinalizeLab}
             />
           ) : activeRoom && level >= 1 && level <= TOTAL_PLAYABLE_LEVELS ? (
             <MissionRoom25D
@@ -1637,14 +1554,22 @@ export default function App() {
               levelAttemptKey={levelAttemptKey}
               collectedItems={collectedItems}
               usedItemIds={usedItemIds}
+              scannedItemIds={scannedItemIds}
+              score={score}
+              lives={lives}
               roomScanCount={roomScanCounts[activeRoom.id] ?? 0}
+              unlockedSecretIds={unlockedSecrets}
+              completedSecretIds={completedBonus}
+              onUnlockSecret={handleUnlockSecret}
+              onCompleteSecret={handleCompleteSecret}
               onCollectItem={handleCollectItem}
               onUseItem={handleUseItem}
-              onRoomScan={(costPoints) => handleRoomScan(activeRoom.id, costPoints)}
+              onScanItem={handleMarkItemScanned}
+              onRoomScan={handleActiveRoomScan}
               onPuzzleScore={handleScoreUpdate}
               onPuzzleMistake={handleMistake}
-              onPuzzleComplete={(solved) => handleRoomPuzzleComplete(activeRoom.id, solved)}
-              onExitRoom={() => handleRoomExit(activeRoom.id)}
+              onPuzzleComplete={handleActivePuzzleComplete}
+              onExitRoom={handleActiveRoomExit}
               isDevMode={isDevMode}
               isMuted={isMuted}
               isTabHidden={isTabHidden}
@@ -1652,15 +1577,7 @@ export default function App() {
               finalEvaluation={finalEvaluation}
               finalImageUrl={finalImageUrl}
               finalLabWaterMl={finalLabWaterMl}
-              onFinalizeLab={(evalData, imgUrl, labWaterMl) => {
-                setFinalEvaluation(evalData);
-                setFinalImageUrl(imgUrl);
-                setFinalLabWaterMl(typeof labWaterMl === 'number' ? labWaterMl : null);
-                if (!evalData) {
-                  setDevWaterBonus(false);
-                }
-                saveFinalImageSafely(imgUrl);
-              }}
+              onFinalizeLab={handleFinalizeLab}
             />
           ) : level === OUTRO_LEVEL ? (
             <Outro 
@@ -1676,7 +1593,7 @@ export default function App() {
               labWaterMl={finalLabWaterMl}
               leaderboard={leaderboard}
               completedBonus={completedBonus}
-              onCompleteBonus={(id) => setCompletedBonus((prev) => (prev.includes(id) ? prev : [...prev, id]))}
+              isMuted={isMuted}
             />
           ) : null}
         </AnimatePresence>
@@ -1720,68 +1637,4 @@ export default function App() {
     </MotionConfig>
   );
 }
-
-const BACKGROUND_PARTICLES = Array.from({ length: 15 }, (_, i) => {
-  const seed = (i * 37 + 13) % 100;
-  const size = 2 + ((i * 7) % 4);
-  const driftPx = Math.round(Math.sin(i) * 42);
-  return {
-    id: i,
-    size,
-    startX: `${seed}%`,
-    driftPx,
-    opacity: 0.12 + ((i * 3) % 3) * 0.08,
-    duration: 14 + (i % 10),
-    delay: (i * 1.9) % 20,
-  };
-});
-
-// Optimized Act-Colored Static Bokeh Background Component (GPU-cached static bokeh, 0 backdrop-blur, pure CSS particles)
-const Background = React.memo(({ level }: { level: number }) => {
-  const prefersReducedMotion = useReducedMotion();
-  const actBackdrop =
-    level <= 3
-      ? '/chapters/acte-1.webp'
-      : level <= 8
-      ? '/chapters/acte-2.webp'
-      : level <= 10
-      ? '/chapters/acte-3.webp'
-      : '/chapters/acte-4.webp';
-
-  return (
-    <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden bg-slate-950 select-none">
-      {/* Static Act bokeh backdrop (never animates -> blurred texture cached once on GPU) */}
-      <img
-        src={actBackdrop}
-        alt=""
-        aria-hidden="true"
-        className="absolute inset-0 w-full h-full object-cover object-center scale-105 blur-md opacity-[0.40] select-none"
-      />
-
-      {/* Balanced radial vignette: deep readable puzzle center + luminous Act color ambience in margins */}
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_58%_68%_at_50%_52%,rgba(2,6,23,0.82)_0%,rgba(2,6,23,0.58)_58%,rgba(2,6,23,0.34)_100%)]" />
-      <div className="absolute inset-0 bg-gradient-to-b from-slate-950/65 via-transparent to-slate-950/75" />
-
-      {/* Subtle floating ambient particles (pure CSS compositor, skipped if reducedMotion) */}
-      {!prefersReducedMotion &&
-        BACKGROUND_PARTICLES.map((p) => (
-          <div
-            key={p.id}
-            className="absolute top-0 rounded-full bg-cyan-400/20 bg-ambient-particle"
-            style={
-              {
-                width: `${p.size}px`,
-                height: `${p.size}px`,
-                left: p.startX,
-                '--bg-drift-x': `${p.driftPx}px`,
-                '--bg-particle-opacity': p.opacity,
-                animationDuration: `${p.duration}s`,
-                animationDelay: `-${p.delay.toFixed(1)}s`,
-              } as React.CSSProperties
-            }
-          />
-        ))}
-    </div>
-  );
-});
 

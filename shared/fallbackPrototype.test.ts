@@ -11,9 +11,9 @@ function decodeSvgDataUri(uri: string): string {
   return decodeURIComponent(uri.slice(prefix.length));
 }
 
-test('FALLBACK_PROTOTYPE_DATA_URI uses Mission Aqua IA branding', () => {
+test('FALLBACK_PROTOTYPE_DATA_URI uses Protocole Hydra branding', () => {
   const svg = decodeSvgDataUri(FALLBACK_PROTOTYPE_DATA_URI);
-  assert.match(svg, /BREVET MISSION AQUA IA/);
+  assert.match(svg, /BREVET PROTOCOLE HYDRA/);
   assert.doesNotMatch(svg, /DERNIÈRE SOURCE/i);
 });
 
@@ -30,7 +30,7 @@ test('buildSoberBlueprintDataUri includes proper French accents, branding, and %
     })
   );
 
-  assert.match(svgSober, /Brevet Mission Aqua IA/);
+  assert.match(svgSober, /Brevet Protocole Hydra/);
   assert.doesNotMatch(svgSober, /Dernière Source/i);
   assert.match(svgSober, /SCHÉMA SOBRE · 0 mL IA/);
   assert.match(svgSober, /ÉCONOMIE PROJETÉE/);

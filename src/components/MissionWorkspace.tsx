@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
-import { CheckCircle2, Target } from 'lucide-react';
+import { Target } from 'lucide-react';
 import HydraLog, { type HydraLogData } from './HydraLog';
 import { useNaiaHints } from './NaiaContext';
 
@@ -84,32 +84,17 @@ export default function MissionWorkspace({
         aria-label="Poste de travail de la mission"
         className={`w-full ${className}`.trim()}
       >
-        {objective && (
+        {objective && !solved && (
           <div className="pb-2 mb-2.5 border-b border-white/[0.08] flex flex-wrap items-center gap-x-3 gap-y-2">
-            <div
-              className={`flex items-start gap-2 min-w-0 flex-1 text-xs sm:text-[13.5px] font-medium leading-snug transition-colors duration-200 ${
-                solved ? 'text-emerald-200/80' : 'text-slate-100'
-              }`}
-            >
-              {solved ? (
-                <CheckCircle2
-                  className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"
-                  aria-hidden="true"
-                />
-              ) : (
-                <Target
-                  className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5"
-                  aria-hidden="true"
-                />
-              )}
+            <div className="flex items-start gap-2 min-w-0 flex-1 text-xs sm:text-[13.5px] font-medium leading-snug text-slate-100">
+              <Target
+                className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
               <span>{objective}</span>
             </div>
             {objectiveChips && (
-              <div
-                className={`flex flex-wrap items-center gap-1.5 shrink-0 transition-opacity duration-200 ${
-                  solved ? 'opacity-65' : ''
-                }`}
-              >
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                 {objectiveChips}
               </div>
             )}
@@ -123,10 +108,10 @@ export default function MissionWorkspace({
   return (
     <section
       aria-label="Poste de travail de la mission"
-      className={`w-full bg-slate-900/90 border border-white/[0.1] rounded-2xl sm:rounded-3xl backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_28px_64px_rgba(0,0,0,0.58)] overflow-hidden ${className}`.trim()}
+      className={`w-full bg-[#10141c]/88 bd-chassis border border-white/[0.09] rounded-xl sm:rounded-2xl overflow-hidden ${className}`.trim()}
     >
       {hasMissionHeader && (
-        <div className="bg-slate-950/55 border-b border-white/[0.07]">
+        <div className="bg-black/30 border-b border-white/[0.07]">
           {hydra && (
             <HydraLog
               integrated

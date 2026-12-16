@@ -1,4 +1,7 @@
-export type NaiaSpeechEmotion = 'neutral' | 'alert' | 'happy' | 'thinking' | 'sad';
+import { soundManager } from './soundManager';
+import type { NaiaEmotion } from './naiaTheme';
+
+export type NaiaSpeechEmotion = NaiaEmotion;
 
 export interface RankedFrenchVoice {
   voice: SpeechSynthesisVoice;
@@ -489,6 +492,7 @@ class NaiaSpeechEngine {
   stop(notifyCallback = true) {
     this.sessionId += 1;
     this.clearTimers();
+    soundManager.setSpeechDucking(false);
 
     const prevEnd = this.activeOnEnd;
     this.activeOnEnd = null;
@@ -531,6 +535,7 @@ class NaiaSpeechEngine {
     const finish = () => {
       if (currentSession !== this.sessionId) return;
       this.clearTimers();
+      soundManager.setSpeechDucking(false);
       const cb = this.activeOnEnd;
       this.activeOnEnd = null;
       cb?.();
@@ -607,6 +612,7 @@ class NaiaSpeechEngine {
       }
     };
 
+    soundManager.setSpeechDucking(true);
     onStart?.();
 
     // Small delay after cancel() avoids a Chrome/Safari bug where immediate speak() is silently dropped

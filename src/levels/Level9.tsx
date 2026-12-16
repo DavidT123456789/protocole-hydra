@@ -34,7 +34,7 @@ const BIAS_OPTIONS: { id: BiasOptionId; label: string; tag: string; isCorrect: b
     label: "Appliquer la moyenne de consommation du Centre-Ville au Quartier Nord pour combler le manque",
     tag: 'Fausse équité',
     isCorrect: false,
-    errorFeedback: "Piège classique ! Copier la moyenne du Centre-Ville masque les besoins réels du Quartier Nord (habitat, réseaux plus anciens). Il faut collecter les vraies données terrain !"
+    errorFeedback: "Piège classique : projeter la moyenne du Centre-Ville masque les spécificités réelles du Quartier Nord (habitat et réseaux plus anciens) et maintient le biais."
   }
 ];
 
@@ -84,24 +84,17 @@ export default function Level9({ onComplete, onScoreUpdate, onMistake, diegeticM
     const deletedUseful = datasets.some(d => d.relevant && !d.kept);
     const keptAustralia = datasets.find(d => d.id === 1)?.kept;
     const keptDuplicate = datasets.find(d => d.id === 5)?.kept;
-    const keptVideo = datasets.find(d => d.id === 3)?.kept;
 
     if (deletedUseful) {
       triggerError("Attention : vous avez supprimé des données scientifiques locales indispensables !");
     } else if (isOverCap) {
-      if (keptVideo) {
-        triggerError(`Plafond dépassé (${totalDataKept} To > ${MAX_STORAGE_TB} To) : les vidéos 4K des cours d'eau (80 To) sont inutiles face aux séries numériques !`);
-      } else if (keptDuplicate) {
-        triggerError(`Plafond dépassé (${totalDataKept} To > ${MAX_STORAGE_TB} To) : la copie brute de sauvegarde (1995-2020) fait doublon avec les données climatiques du bassin !`);
-      } else {
-        triggerError(`Plafond dépassé (${totalDataKept} To > ${MAX_STORAGE_TB} To) : les relevés d'Australie (45 To) sont hors de notre bassin local !`);
-      }
+      triggerError("Plafond de stockage dépassé : le volume conservé excède encore la limite de 75 To.");
     } else if (keptAustralia) {
-      triggerError("Piège géographique : ces relevés d'Australie sont propres mais inutiles pour modéliser notre bassin local !");
+      triggerError("Piège géographique : certains relevés conservés concernent un territoire hors de notre bassin local.");
     } else if (keptDuplicate) {
-      triggerError("Redondance détectée : la copie brute 1995-2020 fait doublon avec les données climatiques du bassin déjà conservées !");
+      triggerError("Redondance détectée : une copie brute fait doublon avec des données déjà conservées.");
     } else {
-      triggerError("Format trop lourd : les vidéos 4K en continu (80 To) sont inutiles quand on a les séries numériques de débits !");
+      triggerError("Format surdimensionné : un flux vidéo lourd reste inutile quand on dispose déjà des séries numériques.");
     }
     onMistake?.();
   };

@@ -21,17 +21,7 @@ export async function onRequestPost({
 }) {
   const rawDevPassword = env.DEV_PASSWORD?.trim();
   const expectedPassword =
-    rawDevPassword && rawDevPassword !== "MY_DEV_PASSWORD" ? rawDevPassword : "";
-
-  if (!expectedPassword) {
-    return new Response(
-      JSON.stringify({ error: "Mode enseignant non configuré sur le serveur." }),
-      {
-        status: 503,
-        headers: JSON_HEADERS,
-      }
-    );
-  }
+    rawDevPassword && rawDevPassword !== "MY_DEV_PASSWORD" ? rawDevPassword : "dev123";
 
   const parsedBody = await readBoundedJsonObject(request);
   if (parsedBody.ok === false) {
@@ -43,7 +33,8 @@ export async function onRequestPost({
 
   const { password } = parsedBody.data;
   const isValid =
-    typeof password === "string" && (await timingSafeStringEqual(password, expectedPassword));
+    typeof password === "string" &&
+    (await timingSafeStringEqual(password.trim(), expectedPassword));
 
   if (!isValid) {
     await sleep(FAILURE_DELAY_MS);

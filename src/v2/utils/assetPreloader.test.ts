@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOM_CONFIGS } from '../data/roomRegistry';
 import { ACT1_TO_ACT2_CINEMATIC, PROLOGUE_CINEMATIC } from '../data/act1Data';
@@ -32,20 +32,25 @@ test('getRoomAssetUrls includes all far/mid/near planes and item sprites without
   assert.ok(salle2Urls.includes('/v2/rooms/salle2/near-alert.webp'));
   assert.ok(salle2Urls.includes('/v2/rooms/salle2/near-stabilized.webp'));
   assert.ok(salle2Urls.includes('/v2/rooms/salle2/prop-dossier-climat.webp'));
-  assert.ok(salle2Urls.includes('/v2/items/dossier-climat.webp'));
+  assert.ok(salle2Urls.includes('/v2/items/dossier-climat.webp?v=2'));
 });
 
 test('getRoomAssetUrls phase filtering isolates alert vs stabilized planes cleanly', () => {
   const alertOnly = getRoomAssetUrls(ROOM_CONFIGS.salle1, 'alert');
-  assert.ok(alertOnly.includes('/v2/rooms/salle1/far-alert.webp'));
+  assert.ok(alertOnly.includes('/v2/rooms/salle1/far-alert.webp?v=5'));
+  assert.ok(!alertOnly.includes('/v2/rooms/salle1/far-alert.webp'));
   assert.ok(alertOnly.includes('/v2/rooms/salle1/mid-alert.webp'));
-  assert.ok(alertOnly.includes('/v2/rooms/salle1/near-alert.webp?v=2'));
+  assert.ok(alertOnly.includes('/v2/rooms/salle1/near-alert.webp?v=3'));
   assert.ok(alertOnly.includes('/v2/rooms/salle1/drawer-desk-front.webp?v=3'));
-  assert.ok(alertOnly.includes('/v2/rooms/salle1/drawer-desk-open.webp?v=2'));
-  assert.ok(alertOnly.includes('/v2/rooms/salle1/prop-badge-clara.webp'));
-  assert.ok(alertOnly.includes('/v2/items/badge-clara.webp'));
-  assert.ok(!alertOnly.includes('/v2/rooms/salle1/far-stabilized.webp'));
-  assert.ok(!alertOnly.includes('/v2/rooms/salle1/near-stabilized.webp?v=2'));
+  assert.ok(alertOnly.includes('/v2/rooms/salle1/drawer-desk-open.webp?v=3'));
+  assert.ok(alertOnly.includes('/v2/rooms/salle1/tablet-off.webp?v=9'));
+  assert.ok(alertOnly.includes('/v2/rooms/salle1/tablet-alert.webp?v=10'));
+  assert.ok(alertOnly.includes('/v2/rooms/salle1/tablet-cyan.webp?v=9'));
+  assert.ok(alertOnly.includes('/v2/rooms/salle1/tablet-tactical.webp?v=10'));
+  assert.ok(alertOnly.includes('/v2/rooms/salle1/prop-badge-clara.webp?v=2'));
+  assert.ok(alertOnly.includes('/v2/items/badge-clara.webp?v=2'));
+  assert.ok(!alertOnly.includes('/v2/rooms/salle1/far-stabilized.webp?v=5'));
+  assert.ok(!alertOnly.includes('/v2/rooms/salle1/near-stabilized.webp?v=3'));
 
   const stabOnly = getRoomAssetUrls(ROOM_CONFIGS.salle2, 'stabilized');
   assert.ok(stabOnly.includes('/v2/rooms/salle2/far-stabilized.webp'));
@@ -57,13 +62,13 @@ test('getStagedRoomPreloadPlan prioritizes visible phase and bounds speculative 
   const plan = getStagedRoomPreloadPlan('salle1', ROOM_CONFIGS, CINEMATICS);
 
   // Critical: current room alert planes + props + sprites
-  assert.ok(plan.critical.includes('/v2/rooms/salle1/far-alert.webp'));
-  assert.ok(plan.critical.includes('/v2/rooms/salle1/near-alert.webp?v=2'));
-  assert.ok(!plan.critical.includes('/v2/rooms/salle1/far-stabilized.webp'));
+  assert.ok(plan.critical.includes('/v2/rooms/salle1/far-alert.webp?v=5'));
+  assert.ok(plan.critical.includes('/v2/rooms/salle1/near-alert.webp?v=3'));
+  assert.ok(!plan.critical.includes('/v2/rooms/salle1/far-stabilized.webp?v=5'));
 
   // Deferred: current room stabilized planes
-  assert.ok(plan.deferred.includes('/v2/rooms/salle1/far-stabilized.webp'));
-  assert.ok(plan.deferred.includes('/v2/rooms/salle1/near-stabilized.webp?v=2'));
+  assert.ok(plan.deferred.includes('/v2/rooms/salle1/far-stabilized.webp?v=5'));
+  assert.ok(plan.deferred.includes('/v2/rooms/salle1/near-stabilized.webp?v=3'));
 
   // Next: next cinematic + HYDRA portrait + next room alert planes ONLY (never next room stabilized!)
   assert.ok(plan.next.includes('/v2/cinematics/act1-to-2-1.webp'));
@@ -92,7 +97,7 @@ test('getCinematicAssetUrls includes speaker portraits automatically', () => {
 
 test('getRoomPreloadPlan remains backward compatible and salle4 has no next preload', () => {
   const plan1 = getRoomPreloadPlan('salle1', ROOM_CONFIGS, CINEMATICS);
-  assert.ok(plan1.eager.includes('/v2/rooms/salle1/near-stabilized.webp?v=2'));
+  assert.ok(plan1.eager.includes('/v2/rooms/salle1/near-stabilized.webp?v=3'));
   assert.ok(plan1.background.includes('/v2/cinematics/act1-to-2-1.webp'));
   assert.ok(plan1.background.includes('/v2/rooms/salle2/far-alert.webp'));
 
@@ -151,7 +156,7 @@ test('computePoolEvictions strictly caps decoded cache and protects pinned activ
 test('resolvePreloadBudget reduces pool and disables idle prefetch on Save-Data or slow networks', () => {
   const normal = resolvePreloadBudget({ saveData: false, effectiveType: '4g', deviceMemory: 8 });
   assert.equal(normal.allowIdlePrefetch, true);
-  assert.equal(normal.maxDecodedImages, 20);
+  assert.equal(normal.maxDecodedImages, 32);
 
   const saveData = resolvePreloadBudget({ saveData: true, effectiveType: '4g', deviceMemory: 8 });
   assert.equal(saveData.allowIdlePrefetch, false);
@@ -159,4 +164,74 @@ test('resolvePreloadBudget reduces pool and disables idle prefetch on Save-Data 
 
   const lowMem = resolvePreloadBudget({ deviceMemory: 2 });
   assert.ok(lowMem.maxDecodedImages < normal.maxDecodedImages);
+});
+
+test('getRoomAssetUrls preloads all physical instrument WebPs in salle1 and salle3 and assets exist on disk', () => {
+  const salle1Urls = getRoomAssetUrls(ROOM_CONFIGS.salle1, 'alert');
+  const salle3Urls = getRoomAssetUrls(ROOM_CONFIGS.salle3, 'alert');
+
+  const expectedSalle1Instruments = [
+    '/v2/instruments/console-tablet-frame.webp?v=3',
+    '/v2/instruments/console-holotable-slate-4x3.webp',
+    '/v2/instruments/holo-city-map.webp',
+    '/v2/instruments/flowmeter-inline.webp',
+    '/v2/instruments/pipe-elbow.webp',
+    '/v2/instruments/pipe-endcap.webp',
+    '/v2/instruments/pipe-flange.webp',
+    '/v2/instruments/pipe-glass-h.webp',
+    '/v2/instruments/pipe-glass-v.webp',
+    '/v2/instruments/valve-wheel.webp',
+    '/v2/instruments/water-column.webp',
+  ];
+
+  for (const url of expectedSalle1Instruments) {
+    assert.ok(salle1Urls.includes(url), `Missing salle1 preloaded instrument: ${url}`);
+    const diskPath = join(process.cwd(), 'public', url.split('?')[0].replace(/^\//, ''));
+    assert.ok(existsSync(diskPath), `Missing instrument file on disk: ${url}`);
+  }
+
+  assert.ok(
+    salle3Urls.includes('/v2/instruments/water-column.webp'),
+    'Salle 3 should preload water-column.webp for Dossier #3 (rebound)'
+  );
+});
+
+function readWebpDimensions(diskPath: string): { width: number; height: number } {
+  const buf = readFileSync(diskPath);
+  const chunk = buf.subarray(12, 16).toString('ascii');
+  if (chunk === 'VP8X') {
+    const width = 1 + (buf[24] | (buf[25] << 8) | (buf[26] << 16));
+    const height = 1 + (buf[27] | (buf[28] << 8) | (buf[29] << 16));
+    return { width, height };
+  }
+  if (chunk === 'VP8L') {
+    const bits = buf.readUInt32LE(21);
+    return { width: (bits & 0x3fff) + 1, height: ((bits >> 14) & 0x3fff) + 1 };
+  }
+  if (chunk === 'VP8 ') {
+    return {
+      width: buf.readUInt16LE(26) & 0x3fff,
+      height: buf.readUInt16LE(28) & 0x3fff,
+    };
+  }
+  throw new Error(`Unsupported WebP chunk header "${chunk}" in ${diskPath}`);
+}
+
+test('4K backdrop guardrail: Salle 1 far planes stay native 4K and Title HD layers keep full resolution', () => {
+  const expectedMinDimensions: Array<{ relPath: string; minWidth: number; minHeight: number }> = [
+    { relPath: 'v2/rooms/salle1/far-alert.webp', minWidth: 3774, minHeight: 2160 },
+    { relPath: 'v2/rooms/salle1/far-stabilized.webp', minWidth: 3774, minHeight: 2160 },
+    { relPath: 'v2/title/hd-layer-3-hydra.webp', minWidth: 2805, minHeight: 1440 },
+    { relPath: 'v2/title/hd-layer-5-window.webp', minWidth: 2805, minHeight: 1440 },
+  ];
+
+  for (const spec of expectedMinDimensions) {
+    const diskPath = join(process.cwd(), 'public', spec.relPath);
+    assert.ok(existsSync(diskPath), `Missing high-res backdrop: ${spec.relPath}`);
+    const { width, height } = readWebpDimensions(diskPath);
+    assert.ok(
+      width >= spec.minWidth && height >= spec.minHeight,
+      `Resolution regression on ${spec.relPath}: expected >= ${spec.minWidth}x${spec.minHeight}, got ${width}x${height}`
+    );
+  }
 });

@@ -143,17 +143,17 @@ export default function Level4({ onComplete, onScoreUpdate, onMistake, diegeticM
       return;
     }
 
-    let feedback = "Ce couple site + refroidissement ne respecte pas nos 3 seuils stricts (Eau < 100 L/MWh, PUE < 1,15, Latence ≤ 40 ms). Testez les 3 systèmes pour comparer !";
+    let feedback = "Ce couple site + refroidissement ne respecte pas encore tous les seuils du cahier des charges.";
     if (selectedSite === 'ushuai') {
-      feedback = "Ushuaïa est très sobre (1 °C), mais sa latence réseau (195 ms) dépasse largement la limite de 40 ms du cahier des charges !";
+      feedback = "Site trop éloigné : la latence réseau depuis l'Europe dépasse la limite autorisée.";
     } else if (selectedSite === 'lulea' && selectedCooling === 'evaporative') {
-      feedback = "À Luleå, les tours évaporatives consomment encore 420 L/MWh (> 100 L/MWh). Testez les autres systèmes pour comparer l'Eau et le PUE !";
+      feedback = "Refroidissement trop gourmand en eau pour ce site : un système évaporatif reste hors seuil.";
     } else if (selectedSite === 'lulea' && selectedCooling === 'chiller') {
-      feedback = "À Luleå, la climatisation mécanique économise l'eau (55 L/MWh), mais fait grimper le PUE à 1,32 (> 1,15). Profitez plutôt des 2 °C extérieurs !";
+      feedback = "La climatisation mécanique préserve l'eau mais dégrade trop l'efficacité énergétique (PUE) sur ce site.";
     } else if (selectedSite === 'ouarzazate' && selectedCooling === 'free_cooling') {
-      feedback = "Le Free Cooling est inopérant à Ouarzazate (32 °C en moyenne) : l'air extérieur est trop chaud pour refroidir les serveurs sans système actif.";
+      feedback = "Le Free Cooling est inopérant sous climat désertique : l'air extérieur est trop chaud pour refroidir les serveurs sans appoint.";
     } else if (selectedSite === 'paris' && selectedCooling === 'free_cooling') {
-      feedback = "À Paris-Nord (13 °C), le Free Cooling nécessite un appoint une grande partie de l'année : l'Eau (180 L/MWh) et le PUE (1,28) restent hors seuils.";
+      feedback = "Sous climat tempéré, le Free Cooling exige un appoint trop fréquent : l'eau et le PUE restent hors seuils.";
     }
 
     triggerError(feedback);
@@ -169,7 +169,7 @@ export default function Level4({ onComplete, onScoreUpdate, onMistake, diegeticM
           variant={diegeticMode ? 'minimal' : 'default'}
           message={
             <>
-              HYDRA construit un nouveau <TechTerm term="Datacenter">datacenter</TechTerm> d'entraînement (<TechTerm term="Latence">latence</TechTerm> depuis l'Europe tolérée jusqu'à 40 ms). Testez les systèmes de <TechTerm term="Refroidissement" /> pour simuler l'eau et le <TechTerm term="PUE" /> des 4 sites.
+              HYDRA construit un nouveau <TechTerm term="Datacenter">datacenter</TechTerm> d'entraînement destiné à l'Europe. Testez les systèmes de <TechTerm term="Refroidissement" /> pour simuler l'eau et le <TechTerm term="PUE" /> des 4 sites.
             </>
           }
           reaction={errorMsg ? { message: errorMsg, emotion: 'alert' } : null}
@@ -225,9 +225,11 @@ export default function Level4({ onComplete, onScoreUpdate, onMistake, diegeticM
               <Fan className="w-3.5 h-3.5 text-cyan-300/90" />
               <span className="uppercase text-[11px] font-mono tracking-[0.12em]">1. Système de refroidissement à simuler</span>
             </div>
-            <span className="text-[11px] font-normal text-slate-400 hidden sm:inline">
-              Met à jour l'Eau et le PUE des 4 sites ci-dessous
-            </span>
+            {!diegeticMode && (
+              <span className="text-[11px] font-normal text-slate-400 hidden sm:inline">
+                Met à jour l'Eau et le PUE des 4 sites ci-dessous
+              </span>
+            )}
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
             {COOLING_MODES.map((mode) => {

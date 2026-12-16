@@ -1,6 +1,8 @@
 {
-  "name": "Mission Aqua IA",
+  "name": "Protocole Hydra",
   "description": "Un escape game éducatif sur l'intelligence artificielle et la consommation d'eau pour les collégiens.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

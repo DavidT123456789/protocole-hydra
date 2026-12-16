@@ -1,6 +1,6 @@
-# Kit enseignant : Mission Aqua IA
+# Kit enseignant : Protocole Hydra
 
-Fiche synthétique **sans corrigés** pour préparer, animer et débriefer **Mission Aqua IA** en **Technologie (Cycle 4)** et **Pix** (avec passerelles EPI / Seconde SNT).
+Fiche synthétique **sans corrigés** pour préparer, animer et débriefer **Protocole Hydra** en **Technologie 4e–3e** *(projet de programme Cycle 4 · juin 2025)* et **Pix / CRCN** (avec passerelles EPI / Seconde SNT).
 
 > **Accès intégré dans l'application :** ouvrez la fenêtre enseignant (`Alt+Shift+P` ou double-clic sur le crédit en pied de page) puis cliquez sur **« Kit Enseignant »** (accessible sans mot de passe, avec export **Imprimer / PDF A4**). Les réponses aux énigmes restent protégées par mot de passe dans le **Menu Enseignant**.
 
@@ -22,7 +22,7 @@ Fiche synthétique **sans corrigés** pour préparer, animer et débriefer **Mis
 ### Repères pratiques en classe
 - **Binômes conseillés** (2 élèves par poste) pour stimuler l'argumentation et la lecture active.
 - **Chrono de mission indicatif (N1 à N12)** : mesure le temps actif sans limite bloquante ni Game Over de temps ; il se met automatiquement en pause hors onglet, pendant les écrans de transition et tout le Niveau 13.
-- **Vies & filet anti-blocage** : 3 vies au départ, indices méthodologiques gratuits débloqués dans NAÏA en cas d'erreur, achat d'un cœur possible (150 pts), 1 **Seconde chance** par partie (reprise au même niveau avec 2/3 vies) et **points de contrôle d'acte** à l'entrée de l'Acte II (N4), de l'Acte III (N9) et de l'Acte IV (N11) avec restauration 3/3 vies.
+- **Vies, sonde & filet anti-blocage** : 3 vies au départ, indices méthodologiques gratuits débloqués dans NAÏA en cas d'erreur, **Sonde de localisation** ciblée (-25 pts par élément caché avec halo persistant et rappel gratuit, état « Fouille terminée » une fois tout trouvé), achat d'un cœur possible (150 pts), 1 **Seconde chance** par partie (reprise au même niveau avec 2/3 vies) et **points de contrôle d'acte** à l'entrée de l'Acte II (N4), de l'Acte III (N9) et de l'Acte IV (N11) avec restauration 3/3 vies.
 - **Son facultatif** : casques ou mode muet, tout ce que dit **NAÏA** reste lisible à l'écran.
 - **Sauvegarde locale & export A4** : reprise exacte sur le même poste entre deux séances ; l'attestation / dossier A4 final propose un export PNG en mode clair **« éco-encre »** pour l'impression.
 
@@ -35,14 +35,14 @@ Fiche synthétique **sans corrigés** pour préparer, animer et débriefer **Mis
 
 ---
 
-## 2. Ancrage Technologie (Cycle 4) & Pix
+## 2. Ancrage Technologie 4e–3e (programme Cycle 4 · juin 2025) & Pix
 
-| Thème / Cadre | Cycle | Notions & compétences mobilisées | Niveaux |
+| Thème / Cadre | Niveau / Repère | Notions & compétences mobilisées | Niveaux |
 | :--- | :--- | :--- | :--- |
-| **Usages, cycle de vie & impacts environnementaux** | Technologie · Cycle 4 | Empreinte hydrique, eau ultra-pure des puces (GPU), réparabilité & recyclage (`DEEE`), biais de représentativité, greenwashing, usage raisonné de l'IA & effet rebond | N1, N7, N9, N10, N13, Bonus 1, Bonus 2 |
-| **Fonctionnement des systèmes, énergie & capteurs** | Technologie · Cycle 4 | Capteurs de débit/pression & diagnostic réseau, chaîne d'énergie (`PUE`, latence, Free Cooling, intensité carbone), circuit thermique en boucle fermée & chaleur fatale | N2, N3, N4, N5, N8 |
-| **Algorithmique, sobriété logicielle & innovation** | Technologie · Cycle 4 | Choix d'architecture logicielle sobre (règles vs SLM vs LLM), algorithme conditionnel `si / sinon` (`OU`), arbitrages eau/puissance & conception d'un prototype éco-innovant | N6, N11, N12, N13 |
-| **Pix · Numérique responsable** | Compétences numériques | *4.3* Protéger la santé, le bien-être et l'environnement (cycle de vie, sobriété eau/CO₂, effet rebond), *1.1–1.2* Choix d'outil & données, *3.4* Programmer | N1–N13 |
+| **Choix d'un OST, cycle de vie & usages de l'IA** | Technologie · 4e–3e *(Thème 1)* | Comparaison multicritère selon un cahier des charges et l'indicateur **eau** (fabrication des puces silicium/GPU, utilisation cloud, réemploi), réparabilité (`DEEE`), biais de données, greenwashing, effet rebond & argumentation d'un choix durable | N1, N7, N9, N10, N13, Bonus 1, Bonus 2 |
+| **Chaîne d'information, énergie & systèmes** | Technologie · 4e–3e *(Thème 2)* | Chaîne d'information (*acquérir* par capteurs de débit/pression → *traiter* → diagnostiquer une anomalie), chaîne d'énergie (`PUE`, latence, Free Cooling, intensité carbone), circuit thermique en boucle fermée & chaleur fatale | N2, N3, N4, N5, N8, Bonus 1 |
+| **Algorithmique, gestion des ressources & projet** | Technologie · 4e–3e *(Thème 3)* | Choix d'architecture sobre (règles vs modèle léger vs LLM), allocation de ressources matérielles sous contraintes de délais, algorithme conditionnel `si / sinon` (`OU`), arbitrages eau/puissance & conception éco-innovante | N6, N11, N12, N13, Bonus 1 |
+| **CRCN / Pix · Numérique responsable** | Compétences numériques · 4e–3e | *4.3* Protéger la santé, le bien-être et l'environnement (cycle de vie, sobriété eau/CO₂, effet rebond), *1.1–1.2* Choix d'outil & données, *3.4* Programmer | N1–N13 |
 
 ### Passerelles interdisciplinaires & EPI *(pistes facultatives)*
 - **Mathématiques (Cycle 4)** : conversions (`L`/`mL`), combinaisons de débits, lecture de courbes & moyennes, arbitrages multi-contraintes *(N1, N2, N5, N12)*.
@@ -70,6 +70,7 @@ Choisir **2 amorces « Dès 1 h »** en format 1 séance, ou les **4** en fin de
    > *« Si une requête IA ne coûte que quelques millilitres, pourquoi est-ce un sujet ? Quand vaut-il mieux ne PAS utiliser l'IA ? »*
    - L'impact vient de l'**effet volume** (milliards de requêtes par jour) et de l'**eau ultra-pure** mobilisée pour graver les puces *(Bonus 1)*.
    - Réflexe sobre : moteur de recherche classique ou règle simple quand l'IA n'apporte rien ; sinon, **1 prompt clair et structuré** en un seul envoi.
+   - *Piste d'argumentation (4e–3e)* : faire justifier à l'oral ou en 3 lignes pourquoi le **réemploi** d'un CPU existant l'emporte sur le GPU neuf (**fabrication**) et le LLM cloud (**utilisation**).
 
 4. **Effet rebond & arbitrages · Format 2 h *(N12, Bonus 2)***
    > *« Si une IA consomme 5 fois moins d'eau par requête, consommera-t-on forcément moins d'eau au total ? »*

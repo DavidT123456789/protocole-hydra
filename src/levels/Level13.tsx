@@ -603,9 +603,8 @@ export default function Level13({
                   <ActionButton
                     onClick={handleNextCalib}
                     size="md"
-                    className="text-xs sm:text-sm font-mono"
                   >
-                    {calibStep + 1 < PROMPT_CALIBRATION_STEPS.length ? 'RÉFLEXE SUIVANT' : 'OUVRIR LA CONSOLE DE CONCEPTION'}
+                    {calibStep + 1 < PROMPT_CALIBRATION_STEPS.length ? 'Réflexe suivant' : 'Ouvrir la console de conception'}
                     <ChevronRight className="w-4 h-4" />
                   </ActionButton>
                 </Collapsible>

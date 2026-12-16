@@ -3,12 +3,14 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Trophy, Droplets, RotateCcw, Star, Award, Clock, Download, ShieldCheck, Shield, FlaskConical, BadgeCheck, Sparkles, Printer, BookOpen } from 'lucide-react';
 import TechTerm from '../components/TechTerm';
 import NaiaDialogue from '../components/NaiaDialogue';
-import BonusMissions, { BonusMissionId } from '../components/BonusMissions';
+import type { BonusMissionId } from '../components/BonusMissions';
 import { type Evaluation } from '../constants';
 import { FALLBACK_PROTOTYPE_DATA_URI } from '../../shared/fallbackPrototype';
 import { EASE_OUT_EXPO, SPRING_SNAPPY, TAB_PANEL_MOTION } from '../utils/motion';
+import { UI_BUTTONS } from '../utils/uiTheme';
+import { soundManager } from '../utils/soundManager';
 
-export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount = 0, onRestart, nickname, evaluation, imageUrl, labWaterMl = null, leaderboard, completedBonus = [], onCompleteBonus }: { 
+export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount = 0, onRestart, nickname, evaluation, imageUrl, labWaterMl = null, leaderboard, completedBonus = [], isMuted = false }: { 
   elapsedSeconds: number; 
   score: number; 
   waterSaved: number;
@@ -20,7 +22,7 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
   labWaterMl?: number | null;
   leaderboard?: {name: string, score: number}[];
   completedBonus?: BonusMissionId[];
-  onCompleteBonus?: (id: BonusMissionId) => void;
+  isMuted?: boolean;
   key?: string 
 }) {
   const certificateRef = useRef<HTMLDivElement>(null);
@@ -28,8 +30,35 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
   const [certPrintMode, setCertPrintMode] = useState<'dark' | 'light'>('dark');
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [safeImageUrl, setSafeImageUrl] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'dossier' | 'bonus' | 'synthese'>('dossier');
+  const [activeTab, setActiveTab] = useState<'dossier' | 'synthese'>('dossier');
+  const [isTabHidden, setIsTabHidden] = useState(
+    () => typeof document !== 'undefined' && document.hidden
+  );
   const isDownloading = downloadingMode !== null;
+
+  useEffect(() => {
+    const onVisibilityChange = () => setIsTabHidden(document.hidden);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+  }, []);
+
+  useEffect(() => {
+    if (isMuted || isTabHidden) {
+      soundManager.stopAmbience(320, 'calm');
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      soundManager.setAmbienceDucked(false);
+      soundManager.startAmbience('calm');
+    }, 1700);
+    return () => window.clearTimeout(timer);
+  }, [isMuted, isTabHidden]);
+
+  useEffect(() => {
+    return () => {
+      soundManager.stopAmbience(650, 'calm');
+    };
+  }, []);
 
   const rawName = nickname.trim();
   const isAnonymous = !rawName || rawName.toLowerCase() === 'agent anonyme';
@@ -39,10 +68,6 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
     ? rawName
     : `Agent ${rawName}`;
   const certificateAgentName = isAnonymous ? 'AGENT' : rawName;
-
-  const handleCompleteBonus = (id: BonusMissionId) => {
-    onCompleteBonus?.(id);
-  };
 
   useEffect(() => {
     if (!imageUrl) {
@@ -136,7 +161,7 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
 
       const link = document.createElement('a');
       const suffix = mode === 'light' ? '_ECO' : '';
-      link.download = `DOSSIER_AQUA_IA_${(nickname || 'AGENT').toUpperCase()}${suffix}.png`;
+      link.download = `DOSSIER_PROTOCOLE_HYDRA_${(nickname || 'AGENT').toUpperCase()}${suffix}.png`;
       link.href = dataUrl;
       link.click();
     } catch (err) {
@@ -204,7 +229,7 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
           Mission Accomplie
         </h1>
         <p className="text-emerald-300 font-mono text-[11px] sm:text-xs font-bold tracking-[0.22em] mt-1 drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
-          OPÉRATION « AQUA IA » · {greetingAgent.toUpperCase()}
+          PROTOCOLE HYDRA · {greetingAgent.toUpperCase()}
         </p>
 
         {completedBonus.length > 0 && (
@@ -213,6 +238,12 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
               <span className="inline-flex items-center gap-1 text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-slate-950/80 backdrop-blur-md border border-emerald-400/45 text-emerald-300 shadow-lg">
                 <Star className="w-3 h-3 fill-current shrink-0" />
                 Architecte Matériel &amp; GPU
+              </span>
+            )}
+            {completedBonus.includes('mutualization') && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-slate-950/80 backdrop-blur-md border border-sky-400/45 text-sky-300 shadow-lg">
+                <Star className="w-3 h-3 fill-current shrink-0" />
+                Maître de Mutualisation
               </span>
             )}
             {completedBonus.includes('rebound') && (
@@ -274,51 +305,51 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
       </div>
 
       {/* Priority Export & Replay Actions (immediately accessible above the fold) */}
-      <motion.div variants={itemVariants} className="flex flex-wrap gap-2.5 justify-center mb-6">
+      <motion.div variants={itemVariants} className="flex flex-wrap gap-2 justify-center mb-6">
         <button
           type="button"
           onClick={() => downloadFullCertificate('dark')}
           disabled={isDownloading}
-          className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs sm:text-sm font-bold transition-all border cursor-pointer ${
+          className={`${UI_BUTTONS.base} h-9.5 sm:h-9 px-4 text-[13px] ${
             isDownloading
-              ? 'bg-emerald-600/50 text-white/50 cursor-wait border-emerald-500/30'
-              : 'bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-400/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] hover:shadow-[0_0_18px_rgba(16,185,129,0.35)]'
+              ? `${UI_BUTTONS.disabled} cursor-wait`
+              : UI_BUTTONS.primary
           }`}
         >
           {downloadingMode === 'dark' ? (
-            <div className="w-4 h-4 border-[3px] border-white/30 border-t-white rounded-full animate-spin" />
+            <div className="w-3.5 h-3.5 border-2 border-current/30 border-t-current rounded-full animate-spin" />
           ) : (
-            <Download className="w-4 h-4" />
+            <Download className="w-3.5 h-3.5 text-emerald-300" />
           )}
-          <span>{downloadingMode === 'dark' ? 'GÉNÉRATION…' : 'DOSSIER A4 (ÉCRAN / ENT)'}</span>
+          <span>{downloadingMode === 'dark' ? 'Génération…' : 'Dossier A4 (écran / ENT)'}</span>
         </button>
 
         <button
           type="button"
           onClick={() => downloadFullCertificate('light')}
           disabled={isDownloading}
-          className={`flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-xs sm:text-sm font-bold transition-all border cursor-pointer shadow-lg backdrop-blur-md ${
+          className={`${UI_BUTTONS.base} h-9.5 sm:h-9 px-3.5 text-[13px] backdrop-blur-md ${
             isDownloading
-              ? 'bg-slate-800/70 text-slate-400 cursor-wait border-slate-700'
-              : 'bg-slate-950/80 hover:bg-cyan-950/90 text-cyan-200 border-cyan-500/40 hover:border-cyan-400/70'
+              ? `${UI_BUTTONS.disabled} cursor-wait`
+              : UI_BUTTONS.glassPrimary
           }`}
           title="Version fond clair économe en encre pour impression laser N&B au collège"
         >
           {downloadingMode === 'light' ? (
-            <div className="w-4 h-4 border-[3px] border-cyan-300/30 border-t-cyan-200 rounded-full animate-spin" />
+            <div className="w-3.5 h-3.5 border-2 border-cyan-300/30 border-t-cyan-200 rounded-full animate-spin" />
           ) : (
-            <Printer className="w-4 h-4 text-cyan-300" />
+            <Printer className="w-3.5 h-3.5 text-slate-300" />
           )}
-          <span>{downloadingMode === 'light' ? 'GÉNÉRATION…' : 'ÉCO-IMPRESSION (CLAIR)'}</span>
+          <span>{downloadingMode === 'light' ? 'Génération…' : 'Éco-impression (clair)'}</span>
         </button>
 
         <button
           type="button"
           onClick={() => onRestart(nickname)}
-          className="flex items-center justify-center gap-2 bg-slate-950/80 hover:bg-slate-800 backdrop-blur-md text-slate-200 hover:text-white px-4 py-3 rounded-xl text-xs sm:text-sm font-bold transition-all border border-white/15 cursor-pointer shadow-lg"
+          className={`${UI_BUTTONS.base} ${UI_BUTTONS.secondary} h-9.5 sm:h-9 px-3.5 text-[13px] backdrop-blur-md`}
         >
-          <RotateCcw className="w-4 h-4" />
-          <span>REJOUER</span>
+          <RotateCcw className="w-3.5 h-3.5 text-slate-400" />
+          <span>Rejouer</span>
         </button>
       </motion.div>
 
@@ -328,16 +359,15 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
         </p>
       )}
 
-      {/* Clean 3-Tab Post-Game Explorer */}
+      {/* Clean 2-Tab Post-Game Explorer */}
       <div className="max-w-3xl mx-auto text-left">
         <div
           role="tablist"
           aria-label="Sections du dossier final"
-          className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-950/82 backdrop-blur-xl border border-white/12 mb-4 shadow-lg"
+          className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-950/82 backdrop-blur-xl border border-white/12 mb-4 shadow-lg"
         >
           {[
             { id: 'dossier' as const, label: 'Mon Brevet', icon: FlaskConical },
-            { id: 'bonus' as const, label: `Défis Bonus (${completedBonus.length}/2)`, icon: Sparkles },
             { id: 'synthese' as const, label: "L'Essentiel", icon: BookOpen },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -441,18 +471,9 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
             )}
             {!evaluation && (!leaderboard || leaderboard.length < 2) && (
               <div className="bg-slate-950/82 backdrop-blur-xl border border-white/12 rounded-2xl p-5 text-center text-xs text-slate-300 shadow-xl">
-                Aucun brevet enregistré sur cette session. Explorez les <strong className="text-emerald-300">Défis Bonus</strong> ou la synthèse <strong className="text-cyan-300">L'Essentiel</strong> ci-dessus.
+                Aucun brevet enregistré sur cette session. Consultez la synthèse <strong className="text-cyan-300">L'Essentiel</strong> ci-dessus ou téléchargez votre attestation A4.
               </div>
             )}
-          </motion.div>
-        )}
-
-        {activeTab === 'bonus' && (
-          <motion.div key="outro-bonus" {...TAB_PANEL_MOTION}>
-            <BonusMissions
-              completedMissions={completedBonus}
-              onCompleteMission={handleCompleteBonus}
-            />
           </motion.div>
         )}
 
@@ -519,7 +540,7 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
                    <ShieldCheck className="w-12 h-12 text-emerald-400 drop-shadow-[0_0_15px_rgba(52,211,153,0.5)]" />
                    <h1 className="cert-title-gradient text-4xl font-black tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-400">RAPPORT DE MISSION</h1>
                 </div>
-                <p className="text-emerald-500/70 font-mono text-sm tracking-[0.2em] font-bold uppercase ml-[3.75rem]">MISSION AQUA IA // SYMBIOSE_{currentYear}</p>
+                <p className="text-emerald-500/70 font-mono text-sm tracking-[0.2em] font-bold uppercase ml-[3.75rem]">PROTOCOLE HYDRA // SYMBIOSE_{currentYear}</p>
               </div>
             </div>
 
@@ -538,6 +559,12 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
                       <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-950/70 border border-emerald-500/40 text-emerald-300">
                         <Star className="w-2.5 h-2.5 fill-current shrink-0" />
                         ARCHITECTE GPU
+                      </span>
+                    )}
+                    {completedBonus.includes('mutualization') && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-sky-950/70 border border-sky-500/40 text-sky-300">
+                        <Star className="w-2.5 h-2.5 fill-current shrink-0" />
+                        MUTUALISATION
                       </span>
                     )}
                     {completedBonus.includes('rebound') && (
@@ -675,7 +702,7 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
             <div className="mt-6 pt-6 border-t border-slate-800 flex justify-between items-end relative">
               <div className="text-[10px] text-slate-500 font-mono">
                 GÉNÉRÉ PAR SYSTÈME // NAÏA v2.5<br />
-                © {currentYear} Mission Aqua IA · Constellation Echo
+                © {currentYear} Protocole Hydra · Constellation Echo
               </div>
               
               <div className="cert-watermark w-32 h-32 absolute left-1/2 -translate-x-1/2 -bottom-4 opacity-10 pointer-events-none">

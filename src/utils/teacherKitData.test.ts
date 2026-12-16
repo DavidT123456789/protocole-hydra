@@ -15,7 +15,7 @@ import {
   type LevelRefCode,
 } from './teacherKitData';
 
-test('resolveLevelRef resolves every N1..N13, B1, B2, and ALL accurately', () => {
+test('resolveLevelRef resolves every N1..N13, B1, B2, B3, and ALL accurately', () => {
   for (let i = 1; i <= 13; i++) {
     const code = `N${i}` as LevelRefCode;
     const resolved = resolveLevelRef(code);
@@ -32,13 +32,17 @@ test('resolveLevelRef resolves every N1..N13, B1, B2, and ALL accurately', () =>
 
   const b2 = resolveLevelRef('B2');
   assert.equal(b2.shortLabel, 'Bonus 2');
-  assert.ok(b2.title.includes('rebond'));
+  assert.ok(b2.title.includes('Mutualisation'));
+
+  const b3 = resolveLevelRef('B3');
+  assert.equal(b3.shortLabel, 'Bonus 3');
+  assert.ok(b3.title.includes('rebond'));
 
   const all = resolveLevelRef('ALL');
   assert.equal(all.shortLabel, 'N1–N13');
 });
 
-test('all 13 levels and both bonus missions are covered across Technologie Cycle 4 + Pix rows', () => {
+test('all 13 levels and all 3 bonus missions are covered across Technologie Cycle 4 + Pix rows', () => {
   assert.equal(TECHNO_CURRICULUM_ROWS.length, 4);
   const covered = new Set<LevelRefCode>();
   for (const row of TECHNO_CURRICULUM_ROWS) {
@@ -55,6 +59,7 @@ test('all 13 levels and both bonus missions are covered across Technologie Cycle
   }
   assert.ok(covered.has('B1'), 'Bonus 1 should be mapped');
   assert.ok(covered.has('B2'), 'Bonus 2 should be mapped');
+  assert.ok(covered.has('B3'), 'Bonus 3 should be mapped');
 
   assert.equal(INTERDISCIPLINARY_BRIDGES.length, 4);
   for (const bridge of INTERDISCIPLINARY_BRIDGES) {
@@ -106,7 +111,7 @@ test('escapeHtml escapes HTML special characters', () => {
 
 test('buildPrintableHtml renders complete sheet without leaking puzzle answers', () => {
   const html = buildPrintableHtml();
-  assert.ok(html.includes('Mission Aqua IA · Kit enseignant'));
+  assert.ok(html.includes('Protocole Hydra · Kit enseignant'));
   assert.ok(html.includes('2 séances (2 × 55 min · Recommandé)'));
   assert.ok(html.includes('1 séance (55 min · Express)'));
   assert.ok(html.includes('NAÏA'));

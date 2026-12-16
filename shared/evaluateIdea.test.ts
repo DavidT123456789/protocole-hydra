@@ -14,6 +14,7 @@ import { DEV_ANSWERS } from './devAnswers';
 import { getActForLevel, getLevelHint, LEVEL_NAMES } from '../src/constants';
 import { onRequest as cfMiddleware } from '../functions/_middleware';
 import { onRequestPost as cfDevAuth } from '../functions/api/dev-auth';
+import { onRequestGet as cfDevAuthStatus } from '../functions/api/dev-auth/status';
 import { onRequestPost as cfEvaluate } from '../functions/api/evaluate';
 import { onRequestPost as cfGenerate } from '../functions/api/generate';
 
@@ -221,16 +222,49 @@ test('Cloudflare middleware and handlers enforce security, ENT iframe compatibil
   });
   assert.equal(res413.status, 413);
 
-  // /api/dev-auth returns 503 when DEV_PASSWORD is unset, and rejects wrong passwords with 401 when configured
-  const devUnconfigured503 = await cfDevAuth({
+  // GET /api/dev-auth/status is allowed through middleware with security headers, while POST returns 405 Allow: GET
+  const statusMiddlewareOk = await cfMiddleware({
+    request: new Request('https://aqua.example/api/dev-auth/status', { method: 'GET' }),
+    next: () => cfDevAuthStatus({ env: { DEV_PASSWORD: 'secret-prof-password' } }),
+  });
+  assert.equal(statusMiddlewareOk.status, 200);
+  assert.equal(statusMiddlewareOk.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await statusMiddlewareOk.json(), { configured: true, mode: 'env' });
+
+  const statusUnconfigured = await cfDevAuthStatus({ env: {} });
+  assert.equal(statusUnconfigured.status, 200);
+  assert.deepEqual(await statusUnconfigured.json(), { configured: true, mode: 'env' });
+
+  const statusPost405 = await cfMiddleware({
+    request: new Request('https://aqua.example/api/dev-auth/status', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+    }),
+    next: async () => new Response('ok'),
+  });
+  assert.equal(statusPost405.status, 405);
+  assert.equal(statusPost405.headers.get('allow'), 'GET');
+
+  // /api/dev-auth defaults to 'dev123' when DEV_PASSWORD is unset, and rejects wrong passwords with 401
+  const devDefault200 = await cfDevAuth({
     request: new Request('https://aqua.example/api/dev-auth', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password: 'any-password' }),
+      body: JSON.stringify({ password: 'dev123' }),
     }),
     env: {},
   });
-  assert.equal(devUnconfigured503.status, 503);
+  assert.equal(devDefault200.status, 200);
+
+  const devDefault401 = await cfDevAuth({
+    request: new Request('https://aqua.example/api/dev-auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: 'wrong' }),
+    }),
+    env: {},
+  });
+  assert.equal(devDefault401.status, 401);
 
   const devWrong401 = await cfDevAuth({
     request: new Request('https://aqua.example/api/dev-auth', {

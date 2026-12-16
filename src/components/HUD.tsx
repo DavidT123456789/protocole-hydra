@@ -8,7 +8,7 @@ import {
   OUTRO_LEVEL,
   formatMissionClock,
   HEART_COST_POINTS,
-  MISTAKE_SCORE_PENALTY,
+  SCANNER_COST_POINTS,
   TERM_DISCOVERY_POINTS,
   getActForLevel,
 } from '../constants';
@@ -19,10 +19,11 @@ import StepProgressSegments from './StepProgressSegments';
 import { MissionMapContent, MissionMapDropdown } from './MissionMapPanel';
 import { getLevelIcon } from './levelIcons';
 import { EASE_OUT_EXPO } from '../utils/motion';
-import { UI_SURFACES } from '../utils/uiTheme';
+import { UI_SURFACES, getActMaterialTheme } from '../utils/uiTheme';
 import { computeViewportClampedTooltip } from '../v2/utils/tooltipPosition';
 import { ROOM_CONFIGS, getRoomForLevel } from '../v2/data/roomRegistry';
 import type { RoomId } from '../v2/types';
+import type { BonusMissionId } from './BonusMissions';
 
 interface HudTooltipProps {
   content: React.ReactNode;
@@ -149,29 +150,29 @@ function HudTooltip({
               zIndex: 110,
               opacity: pos.ready ? 1 : 0,
             }}
-            className={`pointer-events-none w-max max-w-[min(24rem,calc(100vw-1.5rem))] bg-slate-900 text-xs text-slate-200 px-2.5 py-1.5 rounded border border-slate-700 shadow-xl font-sans not-italic font-normal tracking-normal transition-opacity duration-150 ${contentClassName ?? ''}`}
+            className={`pointer-events-none w-max max-w-[min(24rem,calc(100vw-1.5rem))] ${UI_SURFACES.tooltip} text-xs text-slate-200 px-2.5 py-1.5 rounded-lg font-sans not-italic font-normal tracking-normal transition-opacity duration-150 ${contentClassName ?? ''}`}
           >
             {content}
             {pos.placement === 'bottom' ? (
               <>
                 <div
                   style={{ left: `${pos.arrowLeft}px` }}
-                  className="hidden md:block absolute bottom-full -translate-x-1/2 border-4 border-transparent border-b-slate-700"
+                  className="hidden md:block absolute bottom-full -translate-x-1/2 border-4 border-transparent border-b-white/[0.14]"
                 />
                 <div
                   style={{ left: `${pos.arrowLeft}px` }}
-                  className="hidden md:block absolute bottom-[calc(100%-1px)] -translate-x-1/2 border-4 border-transparent border-b-slate-900"
+                  className="hidden md:block absolute bottom-[calc(100%-1px)] -translate-x-1/2 border-4 border-transparent border-b-[#0e121a]"
                 />
               </>
             ) : (
               <>
                 <div
                   style={{ left: `${pos.arrowLeft}px` }}
-                  className="hidden md:block absolute top-full -translate-x-1/2 border-4 border-transparent border-t-slate-700"
+                  className="hidden md:block absolute top-full -translate-x-1/2 border-4 border-transparent border-t-white/[0.14]"
                 />
                 <div
                   style={{ left: `${pos.arrowLeft}px` }}
-                  className="hidden md:block absolute top-[calc(100%-1px)] -translate-x-1/2 border-4 border-transparent border-t-slate-900"
+                  className="hidden md:block absolute top-[calc(100%-1px)] -translate-x-1/2 border-4 border-transparent border-t-[#0e121a]"
                 />
               </>
             )}
@@ -186,6 +187,9 @@ interface HUDProps {
   level: number;
   elapsedSeconds: number;
   lives: number;
+  bonusShields?: number;
+  unlockedSecrets?: BonusMissionId[];
+  completedBonus?: BonusMissionId[];
   score: number;
   isDevMode: boolean;
   devAnswers?: Record<number, string> | null;
@@ -198,6 +202,8 @@ interface HUDProps {
   onPreviewInterlude?: (cinematicId: CinematicPreviewId) => void;
   prevLevelDev: () => void;
   skipLevelDev: () => void;
+  teacherNextLabel?: string;
+  teacherNextAriaLabel?: string;
   buyHeart: () => void;
   onGoHome: () => void;
   onToggleMute: () => void;
@@ -214,9 +220,9 @@ interface HUDProps {
 }
 
 export default function HUD({
-  level, elapsedSeconds, lives, score, isDevMode, devAnswers, isMuted,
+  level, elapsedSeconds, lives, bonusShields = 0, unlockedSecrets = [], completedBonus = [], score, isDevMode, devAnswers, isMuted,
   discoveredCount, totalTerms,
-  setShowGlossary, setLevel, onPreloadLevel, onPreviewInterlude, prevLevelDev, skipLevelDev, buyHeart, onGoHome, onToggleMute, setIsDevMode, onOpenTeacherKit, hideHeader = false, immersiveRoom = false, roomLabel, completedCountOverride, visitingRoom = null, onVisitRoom, onExitVisitMode
+  setShowGlossary, setLevel, onPreloadLevel, onPreviewInterlude, prevLevelDev, skipLevelDev, teacherNextLabel, teacherNextAriaLabel, buyHeart, onGoHome, onToggleMute, setIsDevMode, onOpenTeacherKit, hideHeader = false, immersiveRoom = false, roomLabel, completedCountOverride, visitingRoom = null, onVisitRoom, onExitVisitMode
 }: HUDProps) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isMissionMapOpen, setIsMissionMapOpen] = useState(false);
@@ -226,7 +232,39 @@ export default function HUD({
   const missionMapRef = useRef<HTMLDivElement>(null);
   
   const [scoreDiffs, setScoreDiffs] = useState<{id: number, diff: number}[]>([]);
+  const [bonusHeartPulse, setBonusHeartPulse] = useState<{
+    id: number;
+    kind: 'gain' | 'absorb';
+  } | null>(null);
   const prevScoreRef = useRef(score);
+  const prevBonusShieldsRef = useRef(bonusShields);
+  const badgeIdRef = useRef(0);
+  const badgeTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+
+  useEffect(() => {
+    const timers = badgeTimersRef.current;
+    return () => {
+      for (const timer of timers) {
+        clearTimeout(timer);
+      }
+      timers.clear();
+    };
+  }, []);
+
+  useEffect(() => {
+    const prev = prevBonusShieldsRef.current;
+    if (bonusShields !== prev) {
+      const kind: 'gain' | 'absorb' = bonusShields > prev ? 'gain' : 'absorb';
+      prevBonusShieldsRef.current = bonusShields;
+      const pulseId = ++badgeIdRef.current;
+      setBonusHeartPulse({ id: pulseId, kind });
+      const timer = setTimeout(() => {
+        badgeTimersRef.current.delete(timer);
+        setBonusHeartPulse((current) => (current?.id === pulseId ? null : current));
+      }, 780);
+      badgeTimersRef.current.add(timer);
+    }
+  }, [bonusShields]);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -279,11 +317,13 @@ export default function HUD({
     if (score !== prevScoreRef.current) {
       const diff = score - prevScoreRef.current;
       if (diff !== 0) {
-        const id = Date.now();
+        const id = ++badgeIdRef.current;
         setScoreDiffs(prev => [...prev, { id, diff }]);
-        setTimeout(() => {
+        const timer = setTimeout(() => {
+          badgeTimersRef.current.delete(timer);
           setScoreDiffs(prev => prev.filter(item => item.id !== id));
         }, 1500);
+        badgeTimersRef.current.add(timer);
       }
       prevScoreRef.current = score;
     }
@@ -291,11 +331,13 @@ export default function HUD({
 
   useEffect(() => {
     const handleGlossaryPlusOne = () => {
-      const id = Date.now();
+      const id = ++badgeIdRef.current;
       setGlossaryPlusOnes(prev => [...prev, id]);
-      setTimeout(() => {
+      const timer = setTimeout(() => {
+        badgeTimersRef.current.delete(timer);
         setGlossaryPlusOnes(prev => prev.filter(p => p !== id));
       }, 2000);
+      badgeTimersRef.current.add(timer);
     };
     window.addEventListener('glossaryPlusOne', handleGlossaryPlusOne);
     return () => window.removeEventListener('glossaryPlusOne', handleGlossaryPlusOne);
@@ -313,11 +355,14 @@ export default function HUD({
   const LevelIcon = getLevelIcon(level);
 
   const isActiveMissionHud = level > 0 && level <= TOTAL_PLAYABLE_LEVELS && lives > 0;
-  const floatingClusterClass = UI_SURFACES.hudCluster;
+  const actMaterialTheme = getActMaterialTheme(displayedRoom?.actId ?? currentAct?.id);
+  const floatingClusterClass = `bd-hud-plate border ${actMaterialTheme.hudBorderClass}`;
 
   const sharedMissionMapProps = {
     level,
     completedCount,
+    unlockedSecrets,
+    completedBonus,
     currentRoom,
     visitingRoom,
     isDevMode,
@@ -327,21 +372,13 @@ export default function HUD({
 
   return (
     <>
-    {/* Subtle edge-feather scrim on full-screen rooms so floating HUD always reads crisply without a hard header bar */}
-    {!hideHeader && immersiveRoom && (
-      <div
-        aria-hidden="true"
-        className="fixed top-0 inset-x-0 h-24 bg-gradient-to-b from-slate-950/65 via-slate-950/20 to-transparent pointer-events-none z-40"
-      />
-    )}
-
     {!hideHeader && (
     <header className={`fixed top-0 left-0 right-0 z-50 ${
       level === 0
         ? 'px-3 py-2.5 md:px-5 md:py-3 bg-transparent pointer-events-none'
         : immersiveRoom
         ? 'px-3 pt-3 sm:px-5 sm:pt-3.5 bg-transparent pointer-events-none'
-        : 'px-3 py-2.5 md:px-5 md:py-3 bg-slate-950/70 backdrop-blur-xl border-b border-white/[0.06]'
+        : 'px-3 py-2.5 md:px-5 md:py-3 bg-[#0c1017]/90 backdrop-blur-md border-b border-white/[0.08] shadow-[0_8px_24px_rgba(0,0,0,0.4)]'
     }`}>
 
       <div className={`w-full relative z-[70] ${
@@ -385,7 +422,7 @@ export default function HUD({
                   }
                   className="hidden md:flex items-center gap-2.5 h-full px-3 rounded-r-xl hover:bg-white/[0.06] transition-colors cursor-pointer min-w-0"
                 >
-                  <span className="font-sans font-semibold text-[13px] text-slate-100 tracking-tight truncate max-w-[230px] lg:max-w-[280px]">
+                  <span className="font-display font-bold text-[15px] text-[#f4ede0] tracking-[0.025em] truncate max-w-[230px] lg:max-w-[280px]">
                     {visitingRoom ? displayedRoom.hudLabel : roomLabel ?? displayedRoom.hudLabel}
                   </span>
 
@@ -457,7 +494,7 @@ export default function HUD({
                       aria-label="Retour à l'accueil"
                     >
                       <span className="font-bold tracking-[0.16em] uppercase text-xs lg:text-[13px] text-slate-100/90 group-hover/logo:text-white transition-colors whitespace-nowrap inline">
-                        <span className="text-cyan-400/90">MISSION </span>AQUA IA
+                        <span className="text-cyan-400/90">PROTOCOLE </span>HYDRA
                       </span>
                     </button>
                   </HudTooltip>
@@ -557,6 +594,76 @@ export default function HUD({
                     </motion.div>
                   </div>
                 ))}
+                <AnimatePresence initial={false}>
+                  {bonusShields > 0 && (
+                    <HudTooltip
+                      content={
+                        <div className="text-center">
+                          <span className="font-semibold text-amber-300">
+                            Cœur bonus {bonusShields > 1 ? `(×${bonusShields})` : ''}
+                          </span>
+                          <br />
+                          <span>Encaisse la prochaine erreur avant vos 3 cœurs</span>
+                        </div>
+                      }
+                      className="relative flex items-center gap-1"
+                      contentClassName="px-2.5 py-1.5"
+                    >
+                      <div
+                        data-testid="hud-bonus-hearts"
+                        aria-label={`${bonusShields} cœur${bonusShields > 1 ? 's' : ''} bonus actif${bonusShields > 1 ? 's' : ''}`}
+                        className="flex items-center gap-1 cursor-help"
+                      >
+                        {Array.from({ length: bonusShields }).map((_, idx) => {
+                          const isNewestGain =
+                            bonusHeartPulse?.kind === 'gain' && idx === bonusShields - 1;
+                          return (
+                            <motion.div
+                              key={`bonus-heart-${idx}`}
+                              initial={{ scale: 0.35, opacity: 0 }}
+                              animate={
+                                isNewestGain
+                                  ? { scale: [0.55, 1.38, 1], opacity: 1 }
+                                  : { scale: 1, opacity: 1 }
+                              }
+                              exit={{ scale: 0.3, opacity: 0 }}
+                              transition={{
+                                duration: isNewestGain ? 0.52 : 0.25,
+                                ease: EASE_OUT_EXPO,
+                              }}
+                              className="relative w-3.5 h-3.5 md:w-4 md:h-4 flex items-center justify-center"
+                            >
+                              {isNewestGain && (
+                                <motion.span
+                                  key={`gain-ring-${bonusHeartPulse.id}`}
+                                  aria-hidden="true"
+                                  initial={{ scale: 0.65, opacity: 0.9 }}
+                                  animate={{ scale: 2.35, opacity: 0 }}
+                                  transition={{ duration: 0.68, ease: EASE_OUT_EXPO }}
+                                  className="pointer-events-none absolute inset-0 rounded-full border border-amber-300/90"
+                                />
+                              )}
+                              <Heart className="w-full h-full text-amber-300 fill-amber-300 drop-shadow-[0_0_8px_rgba(251,191,36,0.55)]" />
+                            </motion.div>
+                          );
+                        })}
+                      </div>
+                    </HudTooltip>
+                  )}
+                </AnimatePresence>
+                <AnimatePresence>
+                  {bonusHeartPulse?.kind === 'absorb' && (
+                    <motion.span
+                      key={`absorb-burst-${bonusHeartPulse.id}`}
+                      aria-hidden="true"
+                      initial={{ scale: 0.6, opacity: 0.95 }}
+                      animate={{ scale: 2.5, opacity: 0 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.62, ease: EASE_OUT_EXPO }}
+                      className="pointer-events-none relative w-3.5 h-3.5 md:w-4 md:h-4 -ml-1 rounded-full border-2 border-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.75)]"
+                    />
+                  )}
+                </AnimatePresence>
                 {lives < 3 && !isInnovationLab && (
                   <HudTooltip
                     content={
@@ -596,7 +703,7 @@ export default function HUD({
                     </>
                   ) : (
                     <>
-                      Chrono indicatif (N1 à N12, sans pénalité) :<br />Pause auto hors onglet, aux bilans et au Niveau 13
+                      Chrono indicatif (N1 à N12, sans pénalité) :<br />Pause auto hors onglet et au Niveau 13
                     </>
                   )
                 }
@@ -636,8 +743,9 @@ export default function HUD({
                 content={
                   <div className="flex flex-col gap-1 text-center md:text-left">
                     <span className="font-bold text-amber-300">Score de Mission</span>
-                    <span>Missions, glossaire (+{TERM_DISCOVERY_POINTS} pts/terme) et erreurs (-{MISTAKE_SCORE_PENALTY} pts).</span>
-                    <span className="text-[10px] text-slate-400 border-t border-slate-800 mt-1 pt-1 italic whitespace-normal md:whitespace-nowrap">Chaque niveau validé sans erreur maximise votre rang final.</span>
+                    <span>Gains : énigmes et glossaire (+{TERM_DISCOVERY_POINTS} pts/terme).</span>
+                    <span>Dépenses : Sonde (-{SCANNER_COST_POINTS} pts) et vie (+1 cœur : -{HEART_COST_POINTS} pts).</span>
+                    <span className="text-[10px] text-slate-400 border-t border-slate-800 mt-1 pt-1 italic whitespace-normal md:whitespace-nowrap">Économiser vos points maximise votre rang final.</span>
                   </div>
                 }
                 className="relative flex items-center"
@@ -850,16 +958,16 @@ export default function HUD({
                   <button
                     type="button"
                     onClick={onToggleMute}
-                    className={`flex items-center justify-center gap-1.5 h-8 ${level === 0 ? 'px-3 rounded-xl' : 'w-8 rounded-xl'} backdrop-blur-md border transition-colors shadow-lg cursor-pointer ${
+                    className={`flex items-center justify-center gap-1.5 h-8 ${level === 0 ? 'px-2.5 rounded-lg' : 'w-8 rounded-lg'} border transition-colors cursor-pointer ${
                       isMuted
-                        ? 'bg-rose-950/60 border-rose-400/35 text-rose-300 hover:bg-rose-900/60'
-                        : 'bg-slate-950/65 border-white/10 text-slate-300 hover:text-white hover:border-white/25 hover:bg-white/[0.08]'
+                        ? 'bg-rose-950/85 border-rose-400/35 text-rose-200 hover:bg-rose-900/85'
+                        : 'bd-hud-plate border-white/[0.08] text-slate-200 hover:text-white hover:bg-white/[0.10] hover:border-white/[0.16]'
                     }`}
                     aria-label={isMuted ? "Activer le son" : "Couper le son"}
                   >
-                    {isMuted ? <VolumeX className="w-4 h-4 shrink-0" /> : <Volume2 className="w-4 h-4 shrink-0" />}
+                    {isMuted ? <VolumeX className="w-3.5 h-3.5 shrink-0" /> : <Volume2 className="w-3.5 h-3.5 shrink-0" />}
                     {level === 0 && (
-                      <span className="text-xs font-mono font-semibold uppercase tracking-wider">
+                      <span className="text-xs font-medium">
                         {isMuted ? 'Muet' : 'Son'}
                       </span>
                     )}
@@ -924,6 +1032,8 @@ export default function HUD({
             onPreviewInterlude={onPreviewInterlude}
             onPrevLevel={prevLevelDev}
             onNextLevel={skipLevelDev}
+            nextStepLabel={teacherNextLabel}
+            nextStepAriaLabel={teacherNextAriaLabel}
             onOpenTeacherKit={onOpenTeacherKit}
           />
         )}

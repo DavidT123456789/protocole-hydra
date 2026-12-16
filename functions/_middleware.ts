@@ -1,6 +1,7 @@
 import { MAX_API_BODY_BYTES } from "../shared/apiHelpers";
 
-const KNOWN_API_PATHS = new Set(["/api/dev-auth", "/api/evaluate", "/api/generate"]);
+const KNOWN_API_POST_PATHS = new Set(["/api/dev-auth", "/api/evaluate", "/api/generate"]);
+const KNOWN_API_GET_PATHS = new Set(["/api/dev-auth/status"]);
 
 const BASE_SECURITY_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
@@ -65,8 +66,11 @@ export async function onRequest(context: {
     return secured;
   }
 
-  if (request.method !== "POST") {
-    return apiJsonResponse({ error: "Méthode non autorisée." }, 405, { Allow: "POST" });
+  const isKnownGet = KNOWN_API_GET_PATHS.has(url.pathname);
+  const isKnownPost = KNOWN_API_POST_PATHS.has(url.pathname);
+
+  if (!isKnownGet && !isKnownPost) {
+    return apiJsonResponse({ error: "Route API introuvable." }, 404);
   }
 
   const origin = request.headers.get("origin");
@@ -82,6 +86,19 @@ export async function onRequest(context: {
     }
   }
 
+  if (isKnownGet && request.method === "GET") {
+    const response = await next();
+    return withSecurityHeaders(response, true);
+  }
+
+  if (!isKnownPost || request.method !== "POST") {
+    return apiJsonResponse(
+      { error: "Méthode non autorisée." },
+      405,
+      { Allow: isKnownGet ? "GET" : "POST" }
+    );
+  }
+
   const contentType = (request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
   if (contentType !== "application/json") {
     return apiJsonResponse({ error: "Content-Type application/json requis." }, 415);
@@ -93,10 +110,6 @@ export async function onRequest(context: {
     if (Number.isFinite(declaredLength) && declaredLength > MAX_API_BODY_BYTES) {
       return apiJsonResponse({ error: "Requête trop volumineuse (max 64 Ko)." }, 413);
     }
-  }
-
-  if (!KNOWN_API_PATHS.has(url.pathname)) {
-    return apiJsonResponse({ error: "Route API introuvable." }, 404);
   }
 
   const response = await next();

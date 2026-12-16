@@ -1,0 +1,319 @@
+import type { DepthLayerId } from '../types';
+import { deterministicHash, fract } from './smokePlumeMath';
+
+export type RoomVfxKind =
+  | 'steam-jet'
+  | 'steam-puff'
+  | 'water-spray'
+  | 'water-splash'
+  | 'water-puddle'
+  | 'water-ripple'
+  | 'water-drip-ripple'
+  | 'water-drop';
+
+export interface RoomVfxEmitterConfig {
+  id: string;
+  kind: RoomVfxKind;
+  layer: DepthLayerId;
+  spriteUrl: string;
+  /** Horizontal anchor position in % of the 16:9 depth plane */
+  x: number;
+  /** Vertical anchor position in % of the 16:9 depth plane */
+  y: number;
+  /** Sprite base width in % of the 16:9 depth plane */
+  widthPct: number;
+  /** Number of staggered looping sprite instances for continuous motion */
+  count: number;
+  /** Full lifecycle duration of each pulse in seconds */
+  periodSec: number;
+  /** Base orientation angle in degrees */
+  angleDeg: number;
+  /** Optional random per-instance angle jitter in degrees */
+  angleJitterDeg?: number;
+  /** Drift along X axis as percentage of the sprite's own width */
+  driftXSelfPct: number;
+  /** Drift along Y axis as percentage of the sprite's own height */
+  driftYSelfPct: number;
+  /** Starting scale multiplier */
+  startScale: number;
+  /** Ending scale multiplier */
+  endScale: number;
+  /** Optional horizontal mirror (-1 or 1) */
+  flipX?: 1 | -1;
+  /** Peak opacity [0..1] */
+  maxOpacity: number;
+  /** Emitter fades out smoothly once room stage >= fadeOutAtStage */
+  fadeOutAtStage?: number;
+  /** Emitter fades in smoothly once room stage >= fadeInAtStage */
+  fadeInAtStage?: number;
+  /** Deterministic seed so adjacent emitters stay organically desynchronized */
+  seed: number;
+  /** Optional CSS clip-path polygon in 16:9 plane percentages to occlude VFX behind foreground architecture */
+  clipPath?: string;
+  /** When true, disables random phase/size jitter so paired emitters (e.g., drop + impact ripple) stay locked in sync */
+  syncPhase?: boolean;
+  /** Optional deterministic phase offset [0..1) applied when syncPhase is true */
+  phaseOffset?: number;
+}
+
+export interface RoomVfxAnchor {
+  /** Transform-origin X in % of sprite box */
+  originX: number;
+  /** Transform-origin Y in % of sprite box */
+  originY: number;
+}
+
+export interface RoomVfxSpriteDescriptor {
+  key: string;
+  emitterId: string;
+  kind: RoomVfxKind;
+  spriteUrl: string;
+  xPct: number;
+  yPct: number;
+  widthPct: number;
+  anchorX: number;
+  anchorY: number;
+  angleDeg: number;
+  deltaRotDeg: number;
+  driftXSelfPct: number;
+  driftYSelfPct: number;
+  startScale: number;
+  midScale: number;
+  endScale: number;
+  flipX: 1 | -1;
+  opacity: number;
+  durationSec: number;
+  delaySec: number;
+}
+
+export const ROOM_VFX_ANCHORS: Record<RoomVfxKind, RoomVfxAnchor> = {
+  'steam-jet': { originX: 6, originY: 94 },
+  'steam-puff': { originX: 14, originY: 86 },
+  'water-spray': { originX: 4, originY: 52 },
+  'water-splash': { originX: 50, originY: 78 },
+  'water-puddle': { originX: 50, originY: 50 },
+  'water-ripple': { originX: 50, originY: 50 },
+  'water-drip-ripple': { originX: 50, originY: 50 },
+  'water-drop': { originX: 50, originY: 15 },
+};
+
+/**
+ * Computes the target opacity [0..1] for an emitter based on room stabilization stage.
+ */
+export type HoloAnimationMode = 'none' | 'calm' | 'alert';
+
+/**
+ * Resolves the holographic motion mode for a depth plane:
+ * - 'none' when reduced motion is enabled or the layer is not holographic
+ * - 'calm' once the room is fully stabilized (smooth breathing only, no glitches)
+ * - 'alert' while the room is unstable (neon flicker, chromatic micro-glitches, scanline)
+ */
+export type ScreenHoverTone = 'locked' | 'active' | 'completed';
+export type InteractiveScreenState = 'off' | 'alert' | 'active' | 'completed';
+
+/**
+ * Maps hotspot lifecycle status to the visual feedback tone of a perspective-mapped screen glass.
+ */
+export function resolveScreenHoverTone(
+  status: 'active-objective' | 'available' | 'locked' | 'completed' | 'collected'
+): ScreenHoverTone {
+  if (status === 'locked') return 'locked';
+  if (status === 'completed' || status === 'collected') return 'completed';
+  return 'active';
+}
+
+/**
+ * Resolves which physical screen illustration should be illuminated on a multi-state hardware prop:
+ * - 'completed': tactical/stabilized display stays live permanently once solved
+ * - 'alert': warm diagnostic alert wakes up when a locked device is hovered/scanned
+ * - 'off': matte standby screen while locked and untouched
+ * - 'active': illuminated data interface as soon as the device is unlocked and ready
+ */
+export function resolveInteractiveScreenState(
+  status: 'active-objective' | 'available' | 'locked' | 'completed' | 'collected',
+  isEngaged: boolean
+): InteractiveScreenState {
+  if (status === 'completed' || status === 'collected') return 'completed';
+  if (status === 'locked') return isEngaged ? 'alert' : 'off';
+  return 'active';
+}
+
+export interface CoverAlignedSvgQuad {
+  viewBox: string;
+  preserveAspectRatio: 'none' | 'xMidYMid slice';
+  points: string;
+  scaleY: number;
+}
+
+/**
+ * Projects a 0..100 percentage polygon into an SVG viewBox that matches
+ * CSS `object-fit: cover; object-position: center` for a given source sprite
+ * aspect ratio (`width / height`), preventing vertical/horizontal drift across
+ * desktop and ultrawide viewports.
+ */
+export function buildCoverAlignedSvgQuad(
+  points: string,
+  sourceAspectRatio?: number
+): CoverAlignedSvgQuad {
+  if (
+    !sourceAspectRatio ||
+    !Number.isFinite(sourceAspectRatio) ||
+    sourceAspectRatio <= 0
+  ) {
+    return {
+      viewBox: '0 0 100 100',
+      preserveAspectRatio: 'none',
+      points,
+      scaleY: 1,
+    };
+  }
+
+  const scaleY = 1 / sourceAspectRatio;
+  const viewBoxHeight = Number((100 * scaleY).toFixed(4));
+  const projectedPoints = points
+    .trim()
+    .split(/\s+/)
+    .map((pair) => {
+      const [rawX, rawY] = pair.split(',');
+      const x = Number(rawX);
+      const y = Number(rawY);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return pair;
+      return `${Number(x.toFixed(3))},${Number((y * scaleY).toFixed(3))}`;
+    })
+    .join(' ');
+
+  return {
+    viewBox: `0 0 100 ${viewBoxHeight}`,
+    preserveAspectRatio: 'xMidYMid slice',
+    points: projectedPoints,
+    scaleY,
+  };
+}
+
+export function resolveHoloAnimationMode(
+  animatedLayer: 'holo-float' | undefined,
+  isFullyStabilized: boolean,
+  prefersReducedMotion: boolean
+): HoloAnimationMode {
+  if (prefersReducedMotion || animatedLayer !== 'holo-float') {
+    return 'none';
+  }
+  return isFullyStabilized ? 'calm' : 'alert';
+}
+
+export function computeVfxVisibilityOpacity(
+  stage: number,
+  fadeOutAtStage?: number,
+  fadeInAtStage?: number
+): number {
+  if (fadeOutAtStage !== undefined && stage >= fadeOutAtStage) {
+    return 0;
+  }
+  if (fadeInAtStage !== undefined && stage < fadeInAtStage) {
+    return 0;
+  }
+  return 1;
+}
+
+/**
+ * Generates deterministic CSS-composited VFX sprite descriptors for a room depth plane.
+ * Uniform period per emitter with evenly staggered negative animation-delay ensures
+ * seamless, gap-free looping jets, plumes, sprays, and splashes with zero JS RAF cost.
+ */
+export function buildRoomVfxSprites(
+  emitters: readonly RoomVfxEmitterConfig[]
+): RoomVfxSpriteDescriptor[] {
+  const descriptors: RoomVfxSpriteDescriptor[] = [];
+
+  for (const emitter of emitters) {
+    const safeCount = Math.max(1, Math.floor(emitter.count));
+    const anchor = ROOM_VFX_ANCHORS[emitter.kind];
+    const baseFlipX: 1 | -1 = emitter.flipX === -1 ? -1 : 1;
+    const jitter = emitter.angleJitterDeg ?? 5;
+
+    for (let i = 0; i < safeCount; i++) {
+      const flipX: 1 | -1 =
+        emitter.kind === 'water-splash' ? (i % 2 === 0 ? baseFlipX : (baseFlipX * -1) as 1 | -1) : baseFlipX;
+      const h1 = deterministicHash(emitter.seed * 31 + i * 19 + 3);
+      const h2 = deterministicHash(emitter.seed * 43 + i * 23 + 7);
+      const h3 = deterministicHash(emitter.seed * 59 + i * 29 + 11);
+      const h4 = deterministicHash(emitter.seed * 73 + i * 37 + 13);
+
+      const durationSec = Number(emitter.periodSec.toFixed(2));
+      const isSynced = Boolean(emitter.syncPhase);
+      const slotPhase = isSynced
+        ? fract(i / safeCount + (emitter.phaseOffset ?? 0))
+        : fract(i / safeCount + (h1 - 0.5) * (0.14 / safeCount));
+      const delaySec =
+        slotPhase === 0 ? 0 : Number((-slotPhase * durationSec).toFixed(2));
+
+      const isFlatSurface =
+        emitter.kind === 'water-puddle' ||
+        emitter.kind === 'water-ripple' ||
+        emitter.kind === 'water-drip-ripple';
+      const noJitter = isFlatSurface || isSynced;
+      const angleDeg = noJitter
+        ? Number(emitter.angleDeg.toFixed(1))
+        : Number((emitter.angleDeg + (h2 - 0.5) * 2 * jitter).toFixed(1));
+      const deltaRotDeg = isFlatSurface || emitter.kind === 'water-drop'
+        ? 0
+        : emitter.kind === 'water-splash'
+        ? Number(((h3 - 0.5) * 6).toFixed(1))
+        : emitter.kind === 'steam-puff'
+        ? Number(((h3 - 0.5) * 18).toFixed(1))
+        : Number(((h3 - 0.5) * 8).toFixed(1));
+
+      const sizeJitter = noJitter ? 1 : 0.93 + h4 * 0.14;
+      const startScale = Number(
+        (emitter.startScale * (noJitter ? 1 : 0.95 + h1 * 0.1)).toFixed(3)
+      );
+      const endScale = Number((emitter.endScale * sizeJitter).toFixed(3));
+      const midScale = Number(
+        (
+          startScale +
+          (endScale - startScale) *
+            (emitter.kind === 'water-splash'
+              ? 0.82
+              : emitter.kind === 'water-ripple' || emitter.kind === 'water-drip-ripple'
+              ? 0.45
+              : emitter.kind === 'water-drop'
+              ? 0.92
+              : 0.58)
+        ).toFixed(3)
+      );
+
+      const driftScale = noJitter ? 1 : 0.9 + h2 * 0.2;
+      const opacity = Number(
+        Math.max(
+          0,
+          Math.min(1, emitter.maxOpacity * (noJitter ? 1 : 0.88 + h3 * 0.14))
+        ).toFixed(3)
+      );
+
+      descriptors.push({
+        key: `${emitter.id}-${i}`,
+        emitterId: emitter.id,
+        kind: emitter.kind,
+        spriteUrl: emitter.spriteUrl,
+        xPct: emitter.x,
+        yPct: emitter.y,
+        widthPct: Number((emitter.widthPct * sizeJitter).toFixed(3)),
+        anchorX: anchor.originX,
+        anchorY: anchor.originY,
+        angleDeg,
+        deltaRotDeg,
+        driftXSelfPct: Number((emitter.driftXSelfPct * driftScale).toFixed(1)),
+        driftYSelfPct: Number((emitter.driftYSelfPct * driftScale).toFixed(1)),
+        startScale,
+        midScale,
+        endScale,
+        flipX,
+        opacity,
+        durationSec,
+        delaySec,
+      });
+    }
+  }
+
+  return descriptors;
+}

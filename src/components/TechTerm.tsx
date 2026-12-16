@@ -85,6 +85,10 @@ export const TERMS_DICTIONARY: Record<string, { title: string; definition: strin
     title: 'Eau virtuelle (Empreinte eau)',
     definition: 'Toute l\'eau cachée consommée durant la fabrication d\'un objet (ex. : gravure ultra-pure des puces électroniques) et la production de son énergie.'
   },
+  'Eau ultra-pure': {
+    title: 'Eau ultra-pure (UPW)',
+    definition: 'Eau filtrée à l’extrême (sans minéraux ni poussières microscopiques) utilisée en usine pour rincer les plaquettes de silicium lors de la gravure des puces électroniques.'
+  },
   'Latence': {
     title: 'Latence (Temps de réponse)',
     definition: 'Délai entre l\'envoi d\'une demande et la réception du résultat (mesuré en millisecondes, ms). Plus la latence est faible, plus le système réagit vite.'
@@ -104,11 +108,13 @@ interface TechTermProps {
 export default function TechTerm({ term, children, className = '' }: TechTermProps) {
   const hintCtx = useNaiaHints();
   const awardsPoints = (hintCtx?.level ?? 0) < 14;
+  const ctxDiscoveredSet = hintCtx?.discoveredTermsSet;
 
   const [isHovered, setIsHovered] = useState(false);
   const [isPinned, setIsPinned] = useState(false);
-  const [isDiscovered, setIsDiscovered] = useState(false);
+  const [localDiscovered, setLocalDiscovered] = useState(false);
   const [justDiscovered, setJustDiscovered] = useState(false);
+  const isDiscovered = ctxDiscoveredSet ? ctxDiscoveredSet.has(term) : localDiscovered;
   const isOpen = isHovered || isPinned;
 
   // Tracking the precise on-screen coordinates for the portal
@@ -118,28 +124,37 @@ export default function TechTerm({ term, children, className = '' }: TechTermPro
 
   const info = TERMS_DICTIONARY[term] || { title: term, definition: 'Terme technique lié à l\'IA ou à l\'écologie.' };
 
+  // Reset justDiscovered visual badge if discovery state is cleared externally
   useEffect(() => {
+    if (!isDiscovered) {
+      setJustDiscovered(false);
+    }
+  }, [isDiscovered]);
+
+  // Fallback for standalone usage outside NaiaHintContext
+  useEffect(() => {
+    if (ctxDiscoveredSet) return;
     const saved = safeGetItem('hydrosave_progress');
     if (saved) {
       try {
         const state = JSON.parse(saved);
         const discovered = state.discoveredTerms || [];
-        setIsDiscovered(discovered.includes(term));
+        setLocalDiscovered(discovered.includes(term));
       } catch {
         // ignore corrupted save
       }
     }
-  }, [term]);
+  }, [term, ctxDiscoveredSet]);
 
-  // Listen for global discovery and reset events to keep all instances in sync
   useEffect(() => {
+    if (ctxDiscoveredSet) return;
     const handleDiscovery = (e: Event) => {
       if ((e as CustomEvent<string>).detail === term) {
-        setIsDiscovered(true);
+        setLocalDiscovered(true);
       }
     };
     const handleReset = () => {
-      setIsDiscovered(false);
+      setLocalDiscovered(false);
       setJustDiscovered(false);
     };
     window.addEventListener('discoverTerm', handleDiscovery);
@@ -148,7 +163,7 @@ export default function TechTerm({ term, children, className = '' }: TechTermPro
       window.removeEventListener('discoverTerm', handleDiscovery);
       window.removeEventListener('resetDiscoveredTerms', handleReset);
     };
-  }, [term]);
+  }, [term, ctxDiscoveredSet]);
 
   // Silent reading timer while tooltip stays open (no distracting bar during reading)
   useEffect(() => {
@@ -156,14 +171,16 @@ export default function TechTerm({ term, children, className = '' }: TechTermPro
 
     const timeoutId = setTimeout(() => {
       setJustDiscovered(true);
-      setIsDiscovered(true);
+      if (!ctxDiscoveredSet) {
+        setLocalDiscovered(true);
+      }
       window.dispatchEvent(new CustomEvent('discoverTerm', { detail: term }));
     }, TERM_DISCOVERY_DELAY_MS);
 
     return () => {
       clearTimeout(timeoutId);
     };
-  }, [isOpen, isDiscovered, term]);
+  }, [isOpen, isDiscovered, term, ctxDiscoveredSet]);
 
   const updatePosition = () => {
     if (isOpen && spanRef.current) {
@@ -190,7 +207,7 @@ export default function TechTerm({ term, children, className = '' }: TechTermPro
       const placeBelow = rect.top < 170;
 
       setTooltipPos({
-        top: (placeBelow ? rect.bottom : rect.top) + window.scrollY,
+        top: placeBelow ? rect.bottom : rect.top,
         left: targetLeft,
         arrowLeft,
         placeBelow
@@ -201,11 +218,11 @@ export default function TechTerm({ term, children, className = '' }: TechTermPro
   useEffect(() => {
     updatePosition();
     if (isOpen) {
-      window.addEventListener('scroll', updatePosition, { passive: true });
+      window.addEventListener('scroll', updatePosition, { passive: true, capture: true });
       window.addEventListener('resize', updatePosition);
     }
     return () => {
-      window.removeEventListener('scroll', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
       window.removeEventListener('resize', updatePosition);
     };
   }, [isOpen]);
@@ -225,16 +242,18 @@ export default function TechTerm({ term, children, className = '' }: TechTermPro
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
         setIsPinned(false);
         setIsHovered(false);
       }
     };
 
     document.addEventListener('pointerdown', handleOutside);
-    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('keydown', handleKeyDown, true);
     return () => {
       document.removeEventListener('pointerdown', handleOutside);
-      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('keydown', handleKeyDown, true);
     };
   }, [isPinned]);
 
@@ -288,10 +307,12 @@ export default function TechTerm({ term, children, className = '' }: TechTermPro
             });
           }
         }}
-        className={`cursor-help underline decoration-dotted underline-offset-[4px] decoration-[1.5px] rounded-[3px] px-0.5 -mx-0.5 ${
+        className={`cursor-help rounded-[3px] px-0.5 -mx-0.5 ${
           isDiscovered
-            ? 'text-emerald-300/95 decoration-emerald-400/65 hover:text-emerald-200 hover:decoration-emerald-300 hover:bg-emerald-400/10 focus-visible:ring-emerald-400/60'
-            : 'text-amber-300/95 decoration-amber-400/75 hover:text-amber-200 hover:decoration-amber-300 hover:bg-amber-400/10 focus-visible:ring-amber-400/60'
+            ? `no-underline text-emerald-300/95 hover:text-emerald-200 hover:bg-emerald-400/10 focus-visible:ring-emerald-400/60${
+                isOpen ? ' bg-emerald-400/10 text-emerald-200' : ''
+              }`
+            : 'underline decoration-dotted underline-offset-[4px] decoration-[1.5px] text-amber-300/95 decoration-amber-400/75 hover:text-amber-200 hover:decoration-amber-300 hover:bg-amber-400/10 focus-visible:ring-amber-400/60'
         } focus:outline-none focus-visible:ring-2 transition-colors inline`}
       >
         {children || term}
@@ -306,7 +327,7 @@ export default function TechTerm({ term, children, className = '' }: TechTermPro
               onClick={(e) => e.stopPropagation()}
               onPointerDown={(e) => e.stopPropagation()}
               style={{
-                position: 'absolute',
+                position: 'fixed',
                 top: tooltipPos.placeBelow ? tooltipPos.top + 8 : tooltipPos.top - 8,
                 left: tooltipPos.left,
                 zIndex: 999999, // Super high z-index + Portal guarantees it is strictly above everything including HUD (z-50)
@@ -332,44 +353,44 @@ export default function TechTerm({ term, children, className = '' }: TechTermPro
                 scale: 0.97,
                 transition: { duration: 0.12, ease: EASE_IN_OUT }
               }}
-              className={`w-72 p-4 bg-slate-900 border ${
-                justDiscovered ? 'border-emerald-500/60' : 'border-slate-700'
-              } rounded-lg shadow-2xl block text-left font-normal tracking-normal absolute transition-colors duration-300`}
+              className={`w-72 p-3.5 bg-[#0e121a]/88 bd-chassis border ${
+                justDiscovered ? 'border-emerald-400/50' : 'border-white/[0.12]'
+              } rounded-xl block text-left font-normal tracking-normal transition-colors duration-300`}
             >
-              <AnimatePresence>
-                {justDiscovered && (
-                  <motion.span
-                    initial={{ opacity: 0, scale: 0.75, y: tooltipPos.placeBelow ? -4 : 4 }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.85 }}
-                    transition={SPRING_SNAPPY}
-                    className={`absolute ${
-                      tooltipPos.placeBelow ? '-bottom-3' : '-top-3'
-                    } right-3 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-950 border border-emerald-400/60 text-emerald-300 text-[11px] font-mono font-bold shadow-lg normal-case not-italic tracking-normal`}
-                  >
-                    <Check className="w-3 h-3 shrink-0" />
-                    <span>{awardsPoints ? `+${TERM_DISCOVERY_POINTS} pts` : 'Glossaire'}</span>
-                  </motion.span>
-                )}
-              </AnimatePresence>
-              <span className="text-emerald-400 font-bold text-sm mb-1.5 flex items-center justify-between gap-2 normal-case font-sans not-italic tracking-normal">
-                <span>{info.title}</span>
-                {isPinned && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setIsPinned(false);
-                      setIsHovered(false);
-                    }}
-                    className="inline-flex items-center justify-center text-slate-400 hover:text-white p-1 rounded bg-slate-800 border border-slate-700 sm:hidden"
-                    aria-label="Fermer la définition"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
+              <span className="text-emerald-300 font-semibold text-sm mb-1.5 flex items-center justify-between gap-2 normal-case font-sans not-italic tracking-normal">
+                <span className="min-w-0 truncate">{info.title}</span>
+                <span className="inline-flex items-center gap-1.5 shrink-0">
+                  <AnimatePresence>
+                    {justDiscovered && (
+                      <motion.span
+                        initial={{ opacity: 0, scale: 0.85 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.85 }}
+                        transition={SPRING_SNAPPY}
+                        className="inline-flex items-center gap-1 text-emerald-300 text-[11px] font-mono font-semibold normal-case not-italic tracking-normal"
+                      >
+                        <Check className="w-3 h-3 shrink-0" />
+                        <span>{awardsPoints ? `+${TERM_DISCOVERY_POINTS} pts` : 'Glossaire'}</span>
+                      </motion.span>
+                    )}
+                  </AnimatePresence>
+                  {isPinned && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setIsPinned(false);
+                        setIsHovered(false);
+                      }}
+                      className="inline-flex items-center justify-center text-slate-400 hover:text-white p-1 rounded-md bg-white/[0.06] border border-white/[0.10] sm:hidden"
+                      aria-label="Fermer la définition"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </span>
               </span>
-              <span className="text-slate-200 text-sm leading-relaxed font-sans font-normal block normal-case not-italic tracking-normal">
+              <span className="text-slate-200/95 text-[13px] leading-relaxed font-sans font-normal block normal-case not-italic tracking-normal">
                 {info.definition}
               </span>
 
@@ -377,26 +398,26 @@ export default function TechTerm({ term, children, className = '' }: TechTermPro
               {tooltipPos.placeBelow ? (
                 <>
                   <span
-                    className={`absolute bottom-full border-8 border-transparent -translate-x-1/2 transition-colors duration-300 ${
-                      justDiscovered ? 'border-b-emerald-500/60' : 'border-b-slate-700'
+                    className={`absolute bottom-full border-[7px] border-transparent -translate-x-1/2 transition-colors duration-300 ${
+                      justDiscovered ? 'border-b-emerald-400/50' : 'border-b-white/[0.14]'
                     }`}
                     style={{ left: `${tooltipPos.arrowLeft}px` }}
                   ></span>
                   <span
-                    className="absolute bottom-[calc(100%-1px)] border-8 border-transparent border-b-slate-900 -translate-x-1/2"
+                    className="absolute bottom-[calc(100%-1px)] border-[7px] border-transparent border-b-[#0e121a] -translate-x-1/2"
                     style={{ left: `${tooltipPos.arrowLeft}px` }}
                   ></span>
                 </>
               ) : (
                 <>
                   <span
-                    className={`absolute top-full border-8 border-transparent -translate-x-1/2 transition-colors duration-300 ${
-                      justDiscovered ? 'border-t-emerald-500/60' : 'border-t-slate-700'
+                    className={`absolute top-full border-[7px] border-transparent -translate-x-1/2 transition-colors duration-300 ${
+                      justDiscovered ? 'border-t-emerald-400/50' : 'border-t-white/[0.14]'
                     }`}
                     style={{ left: `${tooltipPos.arrowLeft}px` }}
                   ></span>
                   <span
-                    className="absolute top-[calc(100%-1px)] border-8 border-transparent border-t-slate-900 -translate-x-1/2"
+                    className="absolute top-[calc(100%-1px)] border-[7px] border-transparent border-t-[#0e121a] -translate-x-1/2"
                     style={{ left: `${tooltipPos.arrowLeft}px` }}
                   ></span>
                 </>

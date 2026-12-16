@@ -60,6 +60,7 @@ export type LevelRefCode =
   | 'N13'
   | 'B1'
   | 'B2'
+  | 'B3'
   | 'ALL';
 
 export interface ResolvedLevelRef {
@@ -95,16 +96,21 @@ export interface DebatePrompt {
   keyPoints: string[];
 }
 
-const BONUS_REF_INFO: Record<'B1' | 'B2', { shortLabel: string; title: string; context: string }> = {
+const BONUS_REF_INFO: Record<'B1' | 'B2' | 'B3', { shortLabel: string; title: string; context: string }> = {
   B1: {
     shortLabel: 'Bonus 1',
     title: 'Coût des puces (GPU) & eau ultra-pure',
-    context: 'Défi bonus (écran final) · Fabrication matérielle et mutualisation',
+    context: 'Archive secrète facultative (Salle I · couloir rouge, caisse GPU à digicode) · Fabrication matérielle et eau ultra-pure',
   },
   B2: {
     shortLabel: 'Bonus 2',
+    title: 'Mutualisation & planning nocturne',
+    context: 'Archive secrète facultative (Salle II · baie auxiliaire gauche à digicode) · Partage d’infrastructure et taux d’utilisation',
+  },
+  B3: {
+    shortLabel: 'Bonus 3',
     title: 'Effet rebond (Paradoxe de Jevons)',
-    context: 'Défi bonus (écran final) · Explosion des volumes et plafonds',
+    context: 'Archive secrète facultative (Salle III · tiroirs du bureau, coffre à digicode) · Explosion des volumes et plafonds',
   },
 };
 
@@ -114,10 +120,10 @@ export function resolveLevelRef(code: LevelRefCode): ResolvedLevelRef {
       code,
       shortLabel: 'N1–N13',
       title: 'Parcours complet',
-      context: 'Les 13 niveaux principaux + les 2 défis bonus finaux',
+      context: 'Les 13 niveaux principaux + les 3 archives secrètes facultatives (Salles I, II et III)',
     };
   }
-  if (code === 'B1' || code === 'B2') {
+  if (code === 'B1' || code === 'B2' || code === 'B3') {
     return {
       code,
       ...BONUS_REF_INFO[code],
@@ -151,9 +157,9 @@ export const SESSION_PLANS: Record<SessionFormatId, SessionPlan> = {
       },
       {
         duration: 'Séance 2 · 55 min',
-        label: 'Acte IV, Défis bonus & Débat',
+        label: 'Acte IV, Brevet & Débat',
         detail:
-          '5 min de reprise sur le même poste · 35 min pour N11 à N13, défis bonus et export du dossier A4 · 15 min de débat oral collectif.',
+          '5 min de reprise sur le même poste · 35 min pour N11 à N13, exploration libre (archives secrètes) et export du dossier A4 · 15 min de débat oral collectif.',
       },
     ],
     footnote:
@@ -238,7 +244,7 @@ export const CLASSROOM_GUIDES: ClassroomGuide[] = [
         }
         return `${act.label} — ${act.title} (N${act.startLevel}–N${act.endLevel}) : ${names.join(' · ')}.`;
       }),
-      'Écran final (chrono arrêté) : 2 défis bonus (Coût des puces GPU & Effet rebond) + attestation / dossier A4.',
+      'Archives secrètes facultatives : 2 cachettes dissimulées en Salle I (couloir rouge · GPU) et Salle III (tiroirs du bureau · Effet rebond), repérables par curiosité ou via la Sonde une fois la fouille officielle terminée, restaurant tous les cœurs + 1 cœur bonus doré consommable et un badge Élite sur le dossier A4.',
     ],
   },
   {
@@ -257,44 +263,44 @@ export const CLASSROOM_GUIDES: ClassroomGuide[] = [
 export const TECHNO_CURRICULUM_ROWS: CurriculumRow[] = [
   {
     id: 'techno-usages',
-    title: 'Usages, cycle de vie & impacts environnementaux',
-    subtitle: 'Technologie · Cycle 4',
-    summary: 'Empreinte hydrique, réparabilité (DEEE), biais de données & cadre éthique.',
+    title: 'Choix d’un OST, cycle de vie & usages de l’IA',
+    subtitle: 'Technologie · 4e–3e (Thème 1)',
+    summary: 'Comparaison multicritère (indicateur eau), cycle de vie, IA & esprit critique.',
     details: [
-      'Mesurer l’impact environnemental d’un service numérique : eau de refroidissement, gravure des puces (GPU) et effet rebond (N1, Bonus 1, Bonus 2).',
-      'Prolonger la durée de vie d’un équipement : diagnostic de panne, réparabilité et recyclage DEEE (N7).',
-      'Analyser les enjeux sociétaux : biais de représentativité, greenwashing et usage raisonné de l’IA (N9, N10, N13).',
+      'Comparer quantitativement plusieurs solutions selon un cahier des charges et l’indicateur eau : fabrication des puces (silicium, GPU), utilisation cloud et réemploi (N1, Bonus 1, Bonus 3).',
+      'Prolonger la durée de vie d’un équipement et limiter son impact : diagnostic de panne, réparabilité et filière DEEE (N7).',
+      'Analyser de façon critique les usages de l’IA (biais de données, greenwashing, effet rebond) et argumenter un choix durable (N9, N10, N13).',
     ],
-    levelRefs: ['N1', 'N7', 'N9', 'N10', 'N13', 'B1', 'B2'],
+    levelRefs: ['N1', 'N7', 'N9', 'N10', 'N13', 'B1', 'B3'],
   },
   {
     id: 'techno-systemes',
-    title: 'Fonctionnement des systèmes, énergie & capteurs',
-    subtitle: 'Technologie · Cycle 4',
-    summary: 'Chaîne d’énergie, refroidissement (PUE), capteurs & boucle thermique fermée.',
+    title: 'Chaîne d’information, énergie & systèmes',
+    subtitle: 'Technologie · 4e–3e (Thème 2)',
+    summary: 'Capteurs (acquérir → traiter), chaîne d’énergie (PUE) & boucle thermique.',
     details: [
-      'Analyser un système technique et repérer une anomalie grâce aux capteurs de débit et de pression (N2, N3).',
-      'Optimiser la chaîne d’énergie d’un datacenter : latence, PUE, Free Cooling et intensité carbone horaire (N4, N5).',
+      'Identifier la chaîne d’information (acquérir par capteurs de débit/pression → traiter → diagnostiquer une anomalie) sur un réseau municipal (N2, N3, Bonus 1).',
+      'Optimiser la chaîne d’énergie et les performances d’un datacenter : latence, PUE, Free Cooling et intensité carbone horaire (N4, N5).',
       'Modéliser un circuit thermique en boucle fermée valorisant la chaleur fatale (N8).',
     ],
-    levelRefs: ['N2', 'N3', 'N4', 'N5', 'N8'],
+    levelRefs: ['N2', 'N3', 'N4', 'N5', 'N8', 'B1'],
   },
   {
     id: 'techno-conception',
-    title: 'Algorithmique, sobriété logicielle & innovation',
-    subtitle: 'Technologie · Cycle 4',
-    summary: 'Architecture logicielle sobre, algorithme si / sinon, arbitrages & prototype.',
+    title: 'Algorithmique, gestion des ressources & projet',
+    subtitle: 'Technologie · 4e–3e (Thème 3)',
+    summary: 'Architecture sobre, algorithme si/sinon, allocation sous délais & innovation.',
     details: [
-      'Choisir une architecture logicielle proportionnée au besoin : règles simples, modèle spécialisé ou LLM (N6).',
-      'Compléter et tester un algorithme conditionnel (si / sinon, opérateur OU) piloté par capteurs (N11).',
-      'Arbitrer sous contraintes multiples (eau/puissance) et concevoir une solution éco-innovante (N12, N13).',
+      'Choisir une architecture proportionnée au besoin (règles simples, modèle léger ou LLM) et planifier l’allocation de ressources mutualisées sous contraintes de délais (N6, Bonus 2).',
+      'Compléter et valider un algorithme conditionnel (si / sinon, opérateur OU) piloté par capteurs (N11).',
+      'Arbitrer sous contraintes multiples (eau/puissance) et concevoir une solution éco-innovante argumentée (N12, N13).',
     ],
-    levelRefs: ['N6', 'N11', 'N12', 'N13'],
+    levelRefs: ['N6', 'N11', 'N12', 'N13', 'B2'],
   },
   {
     id: 'pix',
-    title: 'Pix · Numérique responsable',
-    subtitle: 'Compétences numériques',
+    title: 'CRCN / Pix · Numérique responsable',
+    subtitle: 'Compétences numériques · 4e–3e',
     summary: '4.3 Environnement, 1.1–1.2 Recherche & données, 3.4 Programmer.',
     details: [
       '4.3 Protéger la santé, le bien-être et l’environnement : cycle de vie, sobriété eau/CO₂ et effet rebond.',
@@ -325,14 +331,14 @@ export const INTERDISCIPLINARY_BRIDGES: InterdisciplinaryBridge[] = [
     discipline: 'EMI / EMC',
     cycle: 'Cycle 4 & Lycée',
     summary: 'Esprit critique face à l’IA : biais de représentativité, repérage du greenwashing et choix collectifs.',
-    levelRefs: ['N9', 'N10', 'N13', 'B2'],
+    levelRefs: ['N9', 'N10', 'N13', 'B3'],
   },
   {
     id: 'snt',
     discipline: 'SNT',
     cycle: 'Seconde',
     summary: 'Données structurées, impact du cloud et des datacenters, sobriété algorithmique et passage Scratch → Python.',
-    levelRefs: ['N4', 'N6', 'N9', 'N11', 'B2'],
+    levelRefs: ['N4', 'N6', 'N9', 'N11', 'B2', 'B3'],
   },
 ];
 
@@ -371,13 +377,14 @@ export const DEBATE_PROMPTS: DebatePrompt[] = [
     keyPoints: [
       'L’impact vient de l’effet volume (milliards de requêtes par jour) et de l’eau ultra-pure mobilisée pour graver les puces (Bonus 1).',
       'Réflexe sobre : moteur de recherche ou règle simple quand l’IA n’apporte rien ; sinon, 1 prompt clair et structuré en un seul envoi.',
+      'Piste d’argumentation (4e–3e) : faire justifier à l’oral ou en 3 lignes pourquoi le réemploi d’un CPU existant bat le GPU neuf (fabrication) et le LLM cloud (utilisation).',
     ],
   },
   {
     id: 'rebond',
     timing: 'Format 2 h',
     tag: 'Effet rebond & arbitrages',
-    levelRefs: ['N12', 'B2'],
+    levelRefs: ['N12', 'B3'],
     question:
       '« Si une IA consomme 5 fois moins d’eau par requête, consommera-t-on forcément moins d’eau au total ? »',
     keyPoints: [
@@ -449,7 +456,7 @@ export function buildPrintableHtml(): string {
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <title>Mission Aqua IA · Kit enseignant</title>
+  <title>Protocole Hydra · Kit enseignant</title>
   <style>
     @page { size: A4; margin: 11mm 13mm; }
     * { box-sizing: border-box; }
@@ -572,8 +579,8 @@ export function buildPrintableHtml(): string {
 </head>
 <body>
   <header>
-    <h1>Mission Aqua IA · Kit enseignant</h1>
-    <span>Technologie (Cycle 4) &amp; Pix · Fiche sans corrigés</span>
+    <h1>Protocole Hydra · Kit enseignant</h1>
+    <span>Technologie 4e–3e (Cycle 4 · juin 2025) &amp; Pix · Fiche sans corrigés</span>
   </header>
 
   <h2>1. Déroulé de séance (1 h ou 2 h)</h2>
@@ -600,7 +607,7 @@ export function buildPrintableHtml(): string {
     </div>
   </div>
 
-  <h2>2. Ancrage Technologie (Cycle 4) &amp; Pix</h2>
+  <h2>2. Ancrage Technologie 4e–3e (programme Cycle 4 · juin 2025) &amp; Pix</h2>
   <table>
     <thead>
       <tr>
@@ -620,7 +627,7 @@ export function buildPrintableHtml(): string {
   <div class="debate-grid">${debateHtml}</div>
 
   <footer>
-    <span>Mission Aqua IA · Escape game éducatif IA &amp; Eau</span>
+    <span>Protocole Hydra · Escape game éducatif IA &amp; Eau</span>
     <span>Fiche sans corrigés : réponses protégées dans le Mode Enseignant (Alt+Shift+P ou double-clic en pied de page).</span>
   </footer>
 </body>

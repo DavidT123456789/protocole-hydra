@@ -20,7 +20,7 @@ export default function LevelSuccessCard({
   title,
   description,
   onContinue,
-  buttonLabel = 'PASSER AU NIVEAU SUIVANT',
+  buttonLabel = 'Passer au niveau suivant',
   icon: Icon = CheckCircle2,
   extra,
   compact = false,
@@ -42,12 +42,12 @@ export default function LevelSuccessCard({
         scale: 0.985,
         transition: { duration: 0.16, ease: EASE_IN_OUT },
       }}
-      className={`relative overflow-hidden flex flex-col items-center bg-slate-950/60 backdrop-blur-md border border-emerald-400/25 rounded-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] ${
+      className={`relative overflow-hidden flex flex-col items-center bg-[#10141c]/88 bd-chassis border border-emerald-400/25 rounded-2xl ${
         compact ? 'mt-4 p-5' : 'mt-5 p-5 sm:p-6'
       } ${className}`.trim()}
     >
-      <div className="absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-emerald-400/40 to-transparent" aria-hidden="true" />
-      <div className="flex items-center justify-center gap-2 text-emerald-300 font-bold text-base sm:text-lg mb-2 text-center text-balance tracking-tight">
+      <div className="absolute top-0 inset-x-10 h-px bg-gradient-to-r from-transparent via-emerald-400/50 to-transparent" aria-hidden="true" />
+      <div className="flex items-center justify-center gap-2 font-display text-emerald-300 font-bold text-lg sm:text-xl mb-2 text-center text-balance tracking-[0.01em]">
         <motion.span
           initial={{ scale: 0.6, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}

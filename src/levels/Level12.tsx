@@ -63,38 +63,37 @@ export default function Level12({ onComplete, onScoreUpdate, onMistake, diegetic
 
   const checkAnswer = () => {
     if (isOverWater) {
-      triggerError(`Budget eau dépassé (${totalWaterUsed} / ${WATER_BUDGET_MAX} U) : les réserves locales s'épuisent !`);
+      triggerError("Budget eau dépassé : le volume total alloué excède 100 U.");
       return;
     }
 
     if (isOverPower) {
-      const formattedPower = totalPowerMw.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
-      triggerError(`Surcharge électrique (${formattedPower} / ${POWER_BUDGET_MAX_MW} MW) : les usages gourmands en MW font disjoncter le réseau !`);
+      triggerError("Surcharge électrique : la puissance appelée dépasse la capacité de 115 MW.");
       return;
     }
 
     if (allocations.citizen < 10) {
-      triggerError("Rupture de service public : les écoles, mairies et plateformes citoyennes ont besoin d'au moins 10 U.");
+      triggerError("Rupture de service public : les écoles, mairies et plateformes citoyennes manquent de ressources.");
       return;
     }
 
     if (allocations.citizen > 15) {
-      triggerError("Surconsommation numérique : limitez les services citoyens & culture à 15 U max (pas de streaming 4K superflu).");
+      triggerError("Surconsommation numérique : les services citoyens dépassent le cadre sobre (évitez le streaming superflu).");
       return;
     }
 
     if (allocations.ads > 0) {
-      triggerError("Gaspillage publicitaire : le ciblage publicitaire (2,5 MW/U) doit être coupé à 0 U.");
+      triggerError("Gaspillage publicitaire : le ciblage publicitaire consomme encore de la puissance et de l'eau.");
       return;
     }
 
     if (allocations.climate < 35 || allocations.water < 40) {
-      triggerError("Seuils vitaux non atteints : garantissez au moins 35 U pour le Climat et 40 U pour les Réseaux d'eau.");
+      triggerError("Seuils vitaux non atteints : le Climat ou les Réseaux d'eau restent sous leur minimum requis.");
       return;
     }
 
     if (allocations.climate + allocations.water < 85) {
-      triggerError("Impact planétaire insuffisant : Climat + Réseaux d'eau doivent cumuler au moins 85 U pour stabiliser le territoire.");
+      triggerError("Impact planétaire insuffisant : le cumul Climat + Réseaux d'eau reste sous les 85 U requis.");
       return;
     }
 

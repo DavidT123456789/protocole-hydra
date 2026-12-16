@@ -156,7 +156,7 @@ export default function Level6({ onComplete, onScoreUpdate, onMistake, diegeticM
 
     // Feedback ciblé selon le type d'erreur
     if (dailyKwh > 50) {
-      triggerError("Surcharge énergétique : vous utilisez une architecture surdimensionnée sur un flux massif (une même architecture sobre peut servir plusieurs fois).");
+      triggerError("Surcharge énergétique : la consommation quotidienne dépasse 50 kWh/jour avec une architecture trop lourde sur un flux massif.");
     } else {
       triggerError("Qualité insuffisante : un outil trop simple échoue à comprendre ou synthétiser ces données.");
     }

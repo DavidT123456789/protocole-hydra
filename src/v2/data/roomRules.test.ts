@@ -93,8 +93,20 @@ describe('roomRules & 4-room V2 registry', () => {
       };
       assert.equal(
         getRoomHotspotStatus(exitHotspot, devState, { keyItemForLevel: cfg.keyItemForLevel }),
-        'available'
+        'locked'
       );
+      if (cfg.startLevel < cfg.endLevel) {
+        assert.equal(
+          getRoomHotspotStatus(endPuzzle, devState, { keyItemForLevel: cfg.keyItemForLevel }),
+          'locked'
+        );
+      }
+      if (cfg.keyItemForLevel?.[cfg.startLevel]) {
+        assert.equal(
+          getRoomHotspotStatus(startPuzzle, devState, { keyItemForLevel: cfg.keyItemForLevel }),
+          'locked'
+        );
+      }
     }
   });
 
@@ -223,7 +235,7 @@ describe('roomRules & 4-room V2 registry', () => {
 
       for (const item of cfg.items) {
         assert.ok(item.spriteUrl, `Missing spriteUrl on ${item.id}`);
-        const spritePath = path.join(publicDir, item.spriteUrl.replace(/^\//, ''));
+        const spritePath = path.join(publicDir, item.spriteUrl.split('?')[0].replace(/^\//, ''));
         assert.ok(fs.existsSync(spritePath), `Missing sprite file ${spritePath}`);
 
         if (item.sceneProp) {
@@ -231,10 +243,10 @@ describe('roomRules & 4-room V2 registry', () => {
           const sp = item.sceneProp;
           assert.ok(sp.left >= 0 && sp.left < 100 && sp.top >= 0 && sp.top < 100);
           assert.ok(sp.width > 0 && sp.height > 0);
-          const propPath = path.join(publicDir, sp.src.replace(/^\//, ''));
+          const propPath = path.join(publicDir, sp.src.split('?')[0].replace(/^\//, ''));
           assert.ok(fs.existsSync(propPath), `Missing sceneProp file ${propPath}`);
           if (sp.stabilizedSrc) {
-            const stabPropPath = path.join(publicDir, sp.stabilizedSrc.replace(/^\//, ''));
+            const stabPropPath = path.join(publicDir, sp.stabilizedSrc.split('?')[0].replace(/^\//, ''));
             assert.ok(fs.existsSync(stabPropPath), `Missing stabilized sceneProp ${stabPropPath}`);
           }
           assert.ok(planeIds.has(sp.layer), `sceneProp ${item.id} references unknown layer ${sp.layer}`);
@@ -282,6 +294,37 @@ describe('roomRules & 4-room V2 registry', () => {
           );
         }
       }
+    }
+  });
+
+  it('uses neutral for active room guidance and happy once a room is stabilized across all 4 rooms', () => {
+    for (const roomId of ROOM_ORDER) {
+      const cfg = ROOM_CONFIGS[roomId];
+      for (let lvl = cfg.startLevel; lvl <= cfg.endLevel; lvl++) {
+        const activeGuide = cfg.getGuideMessage({
+          currentLevel: lvl as PlayableLevel,
+          roomCompleted: false,
+          collectedItems: [],
+          isDevMode: false,
+        });
+        assert.equal(
+          activeGuide.emotion,
+          'neutral',
+          `Expected neutral guidance in ${roomId} at level ${lvl}, got ${activeGuide.emotion}`
+        );
+      }
+
+      const completedGuide = cfg.getGuideMessage({
+        currentLevel: cfg.endLevel,
+        roomCompleted: true,
+        collectedItems: [],
+        isDevMode: false,
+      });
+      assert.equal(
+        completedGuide.emotion,
+        'happy',
+        `Expected happy guidance once ${roomId} is completed`
+      );
     }
   });
 });

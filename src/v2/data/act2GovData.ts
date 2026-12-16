@@ -84,18 +84,16 @@ export const SALLE3_ITEMS: InventoryItem[] = [
     searchClue: 'Une cartouche lumineuse enfichée à droite du mur de données…',
     summary: 'Audit des 230 To d’archives brutes collectées par HYDRA.',
     detail:
-      "Chaque jeu de données conservé doit passer trois filtres : concerner notre bassin hydrographique local, ne pas être redondant et utiliser un format numérique léger plutôt que des flux vidéo lourds.",
+      "Ces 230 To d'archives cloud du datacenter mêlent des relevés locaux d'hydrologie et de topographie à des copies redondantes, des zones hors bassin et des flux vidéo très lourds.",
     relatedLevel: 9,
-    hintTip:
-      'Pour passer sous le plafond de stockage, ne gardez que les séries scientifiques locales non dupliquées.',
     glossaryTerms: ['Datacenter', 'Cloud', 'Hydrologie', 'Topographie'],
   },
   {
     id: 'rapport-quartier-nord',
-    name: 'Enquête Terrain · Secteurs Urbains',
+    name: 'Enquête des secteurs urbains',
     shortLabel: 'Enquête',
     kind: 'clue',
-    spriteUrl: '/v2/items/rapport-quartier-nord.webp',
+    spriteUrl: '/v2/items/rapport-quartier-nord.webp?v=2',
     sceneProp: {
       layer: 'far',
       left: 8.4,
@@ -109,18 +107,16 @@ export const SALLE3_ITEMS: InventoryItem[] = [
     searchClue: 'Un dossier posé sur le banc vitré tout à gauche…',
     summary: 'Relevé comparatif de couverture des capteurs urbains.',
     detail:
-      "Un territoire historiquement moins équipé en capteurs connectés apparaît sous-estimé dans les moyennes historiques : ajouter de la puissance de calcul ou copier un autre secteur ne corrige pas ce déficit de mesures.",
+      "Un territoire historiquement moins équipé en capteurs connectés est sous-représenté dans les relevés d'un algorithme : ajouter de la puissance de calcul ou copier un autre secteur ne corrige pas ce biais.",
     relatedLevel: 9,
-    hintTip:
-      "Le défaut provient des données d'entraînement elles-mêmes : identifiez le manque de représentativité et complétez les relevés réels.",
     glossaryTerms: ['Biais', 'Algorithme'],
   },
   {
     id: 'avis-juridique',
-    name: 'Note Juridique · Anti-Greenwashing',
+    name: 'Avis juridique anti-greenwashing',
     shortLabel: 'Juridique',
     kind: 'clue',
-    spriteUrl: '/v2/items/avis-juridique.webp',
+    spriteUrl: '/v2/items/avis-juridique.webp?v=2',
     sceneProp: {
       layer: 'near',
       left: 43.5,
@@ -134,11 +130,9 @@ export const SALLE3_ITEMS: InventoryItem[] = [
     searchClue: 'Un classeur sombre avec onglet ambre sur le bureau central…',
     summary: 'Grille de contrôle réglementaire des clauses municipales.',
     detail:
-      "Un engagement environnemental opposable impose une obligation locale, mesurable et vérifiée avant tout déploiement, sans dérogation déclarative ni compensation symbolique à l'étranger.",
+      "En droit municipal, seules les clauses encadrant l'IA par des seuils locaux, mesurables et vérifiés avant déploiement sont opposables ; les promesses vagues ou compensées ailleurs relèvent du greenwashing. — Annexe interne classée dans le caisson du bureau (réf. ARC-230).",
     relatedLevel: 10,
-    hintTip:
-      'Écartez les promesses floues, auto-déclarées ou différées, et retenez les articles contraignants dès maintenant.',
-    glossaryTerms: ['IA', 'IA Générative'],
+    glossaryTerms: ['IA'],
   },
 ];
 
@@ -322,14 +316,14 @@ export function getSalle3GuideMessage(state: RoomState): {
 
   if (state.currentLevel === 9) {
     return {
-      emotion: 'alert',
+      emotion: 'neutral',
       message:
         "Avant de relancer l'entraînement, inspectez le grand mur holographique à gauche pour assainir les données et corriger l'inéquité entre quartiers.",
     };
   }
 
   return {
-    emotion: 'thinking',
+    emotion: 'neutral',
     message:
       "Les données sont propres et équitables ! Approchez-vous du pupitre de la Charte pour sceller la Charte municipale de l'IA Responsable.",
   };

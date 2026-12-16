@@ -136,6 +136,9 @@ export interface ParallaxBackdrop25DProps {
   ambientDrift?: boolean;
   ambientAmplitudeX?: number;
   ambientAmplitudeY?: number;
+  /** Index de calque avant lequel injecter beforeLayersSlot (ex: 2 = juste derrière HYDRA pour la fumée des cheminées) */
+  beforeLayerIndex?: number;
+  beforeLayersSlot?: React.ReactNode;
   /** Index de calque après lequel injecter betweenLayersSlot (ex: 2 = entre HYDRA et le fleuve) */
   betweenLayerIndex?: number;
   betweenLayersSlot?: React.ReactNode;
@@ -156,6 +159,8 @@ export default function ParallaxBackdrop25D({
   ambientDrift = false,
   ambientAmplitudeX = 0.14,
   ambientAmplitudeY = 0.09,
+  beforeLayerIndex,
+  beforeLayersSlot,
   betweenLayerIndex,
   betweenLayersSlot,
   mountLayers = true,
@@ -266,6 +271,19 @@ export default function ParallaxBackdrop25D({
       ) : mountLayers ? (
         layers.map((layer, index) => (
           <React.Fragment key={layer.id}>
+            {beforeLayersSlot && beforeLayerIndex === index && (
+              <DepthLockedSlot
+                depth={layer.depth}
+                explicitScale={layer.scale}
+                smoothX={smoothX}
+                smoothY={smoothY}
+                maxShiftX={maxShiftX}
+                maxShiftY={maxShiftY}
+                reducedMotion={prefersReducedMotion}
+              >
+                {beforeLayersSlot}
+              </DepthLockedSlot>
+            )}
             <ParallaxPlane
               layer={layer}
               smoothX={smoothX}

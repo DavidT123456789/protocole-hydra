@@ -1,7 +1,7 @@
 @echo off
 cd /d "%~dp0"
 echo ==================================================
-echo    Lancement de Mission Aqua IA en local...
+echo    Lancement de Protocole Hydra en local...
 echo ==================================================
 echo.
 
@@ -18,7 +18,7 @@ IF NOT EXIST ".env.local" (
     echo L'application va demarrer en mode degrade / hors-ligne :
     echo  - Les niveaux 1 a 12 fonctionnent normalement.
     echo  - Le niveau 13 utilisera le mode secours / schema sobre local sans IA.
-    echo  - Le mode enseignant necessite DEV_PASSWORD dans .env.local.
+    echo  - Le mode enseignant utilise le code par defaut (dev123) si DEV_PASSWORD est absent.
     echo.
     echo Pour activer l'evaluation IA Gemini, creez .env.local avec :
     echo    GEMINI_API_KEY=votre_cle_ici

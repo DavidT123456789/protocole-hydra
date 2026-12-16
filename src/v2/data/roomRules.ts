@@ -36,7 +36,9 @@ export function getRoomVisualStage(
 }
 
 /**
- * Calcule l'état interactif d'un hotspot de salle selon l'avancée, l'inventaire et le mode enseignant.
+ * Calcule l'état interactif d'un hotspot de salle selon l'avancée et l'inventaire.
+ * Le mode enseignant suit exactement les mêmes règles de salle que le mode élève
+ * (la navigation rapide passe par le Menu enseignant).
  */
 export function getRoomHotspotStatus(
   hotspot: RoomHotspot,
@@ -45,29 +47,21 @@ export function getRoomHotspotStatus(
     keyItemForLevel?: Partial<Record<PlayableLevel, string>>;
   }
 ): HotspotStatus {
-  const { currentLevel, roomCompleted, collectedItems, isDevMode } = state;
+  const { currentLevel, roomCompleted, collectedItems } = state;
 
   if (hotspot.kind === 'item') {
     if (hotspot.itemId && collectedItems.includes(hotspot.itemId)) {
       return 'collected';
     }
     const keyItem = options?.keyItemForLevel?.[currentLevel];
-    if (
-      keyItem &&
-      hotspot.itemId === keyItem &&
-      !roomCompleted &&
-      !isDevMode
-    ) {
+    if (keyItem && hotspot.itemId === keyItem && !roomCompleted) {
       return 'active-objective';
     }
     return 'available';
   }
 
   if (hotspot.kind === 'exit') {
-    if (roomCompleted || isDevMode) {
-      return roomCompleted ? 'active-objective' : 'available';
-    }
-    return 'locked';
+    return roomCompleted ? 'active-objective' : 'locked';
   }
 
   // hotspot.kind === 'puzzle'
@@ -81,16 +75,11 @@ export function getRoomHotspotStatus(
   if (targetLevel === currentLevel) {
     if (
       hotspot.requiresItemId &&
-      !collectedItems.includes(hotspot.requiresItemId) &&
-      !isDevMode
+      !collectedItems.includes(hotspot.requiresItemId)
     ) {
       return 'locked';
     }
     return 'active-objective';
-  }
-
-  if (isDevMode) {
-    return 'available';
   }
 
   return 'locked';

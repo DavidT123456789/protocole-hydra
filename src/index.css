@@ -22,9 +22,21 @@
     outline: 2px solid rgba(34, 211, 238, 0.55);
     outline-offset: 2px;
   }
+
+  /* Tighten wide monospace spaces on UI labels without affecting code blocks */
+  .font-mono:not(.font-sans):not(code):not(pre) {
+    word-spacing: -0.22em;
+  }
+
+  .font-mono.uppercase:not(.font-sans):not(code):not(pre),
+  .font-mono[class*="tracking-"]:not(.font-sans):not(code):not(pre),
+  .font-mono .uppercase[class*="tracking-"]:not(.font-sans):not(code):not(pre) {
+    word-spacing: -0.28em;
+  }
 }
 
 @theme {
+  --font-display: "Barlow Condensed", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --animate-shake: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
@@ -109,21 +121,150 @@
 }
 
 @layer utilities {
-  .glass {
-    @apply bg-slate-900/60 border border-white/10 backdrop-blur-md shadow-2xl;
-  }
-  
-  .glass-emerald {
-    @apply bg-emerald-900/40 border border-emerald-500/20 backdrop-blur-md shadow-2xl;
-  }
-
-  .glass-purple {
-    @apply bg-purple-900/40 border border-purple-500/20 backdrop-blur-md shadow-2xl;
+  /* Minimalist refined dark UI surfaces that let BD 2.5D rooms & illustrated bezels shine */
+  .bd-chassis {
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, rgba(0, 0, 0, 0.12) 100%);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
   }
 
-  .glass-red {
-    @apply bg-red-900/40 border border-red-500/20 backdrop-blur-md shadow-2xl;
+  .bd-hud-plate {
+    background-color: rgba(11, 15, 22, 0.8);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34);
   }
+
+  .bd-header-strip {
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, rgba(0, 0, 0, 0.08) 100%);
+  }
+
+  /* HD Illustrated BD 2.5D Console Bezel Frames (active on lg+ desktop, zero aspect distortion) */
+  @media (min-width: 1024px) {
+    .bd-bezel-shell {
+      background-color: transparent !important;
+      background-image: none !important;
+      border-width: 0 !important;
+      box-shadow: none !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      border-radius: 0 !important;
+    }
+
+    .bd-bezel-tablet {
+      width: min(calc(100vw - 292px), 1080px, calc((100dvh - 80px) * 1.5007));
+      aspect-ratio: 2032 / 1354;
+    }
+
+    .bd-bezel-bay-tablet {
+      position: absolute;
+      inset: 7.61% 5.46% 7.75% 5.46%;
+      border-radius: 13px !important;
+      overflow: hidden;
+    }
+
+    .bd-bezel-holotable {
+      width: min(calc(100vw - 292px), 1020px, calc((100dvh - 80px) * 1.4172));
+      aspect-ratio: 1600 / 1129;
+    }
+
+    .bd-bezel-bay-holotable {
+      position: absolute;
+      inset: 11.8% 8.1% 11.8% 8.1%;
+      border-radius: 0 !important;
+      clip-path: polygon(
+        8.0% 0%,
+        92.0% 0%,
+        100% 11.8%,
+        100% 88.2%,
+        92.0% 100%,
+        8.0% 100%,
+        0% 88.2%,
+        0% 11.8%
+      );
+    }
+
+    .bd-bezel-telemetry {
+      width: min(calc(100vw - 292px), 1120px, calc((100dvh - 80px) * 1.6012));
+      aspect-ratio: 2072 / 1294;
+    }
+
+    .bd-bezel-bay-telemetry {
+      position: absolute;
+      inset: 11.1% 6.75% 11.1% 6.75%;
+      border-radius: 0 !important;
+      clip-path: polygon(
+        1% 0%,
+        99% 0%,
+        100% 1.6%,
+        100% 98.4%,
+        99% 100%,
+        1% 100%,
+        0% 98.4%,
+        0% 1.6%
+      );
+    }
+
+    .bd-bezel-audit {
+      width: min(calc(100vw - 292px), 1200px, calc((100dvh - 80px) * 1.7068));
+      aspect-ratio: 2422 / 1419;
+    }
+
+    .bd-bezel-bay-audit {
+      position: absolute;
+      inset: 20.16% 19.24% 20.86% 19.12%;
+      border-radius: 0 !important;
+    }
+
+    .bd-bezel-symbiose {
+      width: min(calc(100vw - 292px), 1200px, calc((100dvh - 80px) * 1.7567));
+      aspect-ratio: 2498 / 1422;
+    }
+
+    .bd-bezel-bay-symbiose {
+      position: absolute;
+      inset: 19% 12.05% 16.75% 12.18%;
+      border-radius: 0 !important;
+      clip-path: polygon(
+        2.55% 0%,
+        97.45% 0%,
+        100% 5.25%,
+        100% 94.75%,
+        97.45% 100%,
+        2.55% 100%,
+        0% 94.75%,
+        0% 5.25%
+      );
+    }
+
+    .bd-bezel-bay-symbiose > .bd-header-strip {
+      padding-inline: 1.5rem;
+    }
+  }
+
+  @media (min-width: 1280px) {
+    .bd-bezel-tablet {
+      width: min(calc(100vw - 324px), 1140px, calc((100dvh - 80px) * 1.5007));
+    }
+
+    .bd-bezel-holotable {
+      width: min(calc(100vw - 324px), 1040px, calc((100dvh - 80px) * 1.4172));
+    }
+
+    .bd-bezel-telemetry {
+      width: min(calc(100vw - 324px), 1240px, calc((100dvh - 80px) * 1.6012));
+    }
+
+    .bd-bezel-audit {
+      width: min(calc(100vw - 324px), 1300px, calc((100dvh - 80px) * 1.7068));
+    }
+
+    .bd-bezel-symbiose {
+      width: min(calc(100vw - 324px), 1320px, calc((100dvh - 80px) * 1.7567));
+    }
+  }
+
 
   .text-glow-emerald {
     text-shadow: 0 0 5px rgba(16,185,129,0.3);
@@ -151,6 +292,542 @@
 .v2-room-stage-fullscreen {
   width: min(100vw, calc(100dvh * 16 / 9));
   height: min(100dvh, calc(100vw * 9 / 16));
+}
+
+.hydra-smoke-puff {
+  position: absolute;
+  aspect-ratio: 1 / 1;
+  pointer-events: none;
+  user-select: none;
+  animation-name: hydra-smoke-plume;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes hydra-smoke-plume {
+  0% {
+    transform: translate(-50%, -50%) rotate(var(--r0)) scale(calc(var(--s0) * var(--fx)), var(--s0));
+    opacity: 0;
+  }
+  5% {
+    transform: translate(
+        calc(-50% + var(--dx) * 0.015 + var(--sway) * 0.18),
+        calc(-50% + var(--dy) * 0.055)
+      )
+      rotate(calc(var(--r0) + var(--dr) * 0.08))
+      scale(calc(var(--s1) * var(--fx)), var(--s1));
+    opacity: var(--op);
+  }
+  26% {
+    transform: translate(
+        calc(-50% + var(--dx) * 0.15 - var(--sway) * 0.42),
+        calc(-50% + var(--dy) * 0.26)
+      )
+      rotate(calc(var(--r0) + var(--dr) * 0.32))
+      scale(calc(var(--s2) * var(--fx)), var(--s2));
+    opacity: calc(var(--op) * 0.74);
+  }
+  55% {
+    transform: translate(
+        calc(-50% + var(--dx) * 0.46 + var(--sway) * 0.65),
+        calc(-50% + var(--dy) * 0.60)
+      )
+      rotate(calc(var(--r0) + var(--dr) * 0.64))
+      scale(calc(var(--s3) * var(--fx)), var(--s3));
+    opacity: calc(var(--op) * 0.38);
+  }
+  80% {
+    transform: translate(
+        calc(-50% + var(--dx) * 0.76 - var(--sway) * 0.4),
+        calc(-50% + var(--dy) * 0.83)
+      )
+      rotate(calc(var(--r0) + var(--dr) * 0.86))
+      scale(calc(var(--s4) * var(--fx)), var(--s4));
+    opacity: calc(var(--op) * 0.15);
+  }
+  100% {
+    transform: translate(
+        calc(-50% + var(--dx)),
+        calc(-50% + var(--dy))
+      )
+      rotate(calc(var(--r0) + var(--dr)))
+      scale(calc(var(--s5) * var(--fx)), var(--s5));
+    opacity: 0;
+  }
+}
+
+.room-vfx-sprite {
+  position: absolute;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+  will-change: transform, opacity;
+  animation-iteration-count: infinite;
+}
+
+.room-vfx-steam-jet {
+  animation-name: room-vfx-steam-jet;
+  animation-timing-function: cubic-bezier(0.18, 0.7, 0.36, 1);
+  filter: brightness(0.9) saturate(0.92);
+}
+
+.room-vfx-steam-puff {
+  animation-name: room-vfx-steam-puff;
+  animation-timing-function: ease-out;
+  filter: brightness(0.88) saturate(0.9);
+}
+
+.room-vfx-water-spray {
+  animation-name: room-vfx-water-spray;
+  animation-timing-function: cubic-bezier(0.2, 0.72, 0.35, 1);
+  filter: brightness(0.95) drop-shadow(0 0 3px rgba(103, 232, 249, 0.25));
+}
+
+.room-vfx-water-splash {
+  animation-name: room-vfx-water-splash;
+  animation-timing-function: ease-out;
+  filter: brightness(0.94) drop-shadow(0 0 3px rgba(103, 232, 249, 0.22));
+}
+
+.room-vfx-water-puddle {
+  animation-name: room-vfx-water-puddle;
+  animation-timing-function: ease-in-out;
+  filter: brightness(0.92) contrast(1.02) saturate(0.86);
+}
+
+.room-vfx-water-ripple {
+  animation-name: room-vfx-water-ripple;
+  animation-timing-function: cubic-bezier(0.18, 0.62, 0.34, 1);
+  filter: brightness(0.86) saturate(0.74) sepia(0.12);
+}
+
+.room-vfx-water-drip-ripple {
+  animation-name: room-vfx-water-drip-ripple;
+  animation-timing-function: linear;
+  filter: brightness(0.84) saturate(0.7) sepia(0.14);
+}
+
+.room-vfx-water-drop {
+  animation-name: room-vfx-water-drop;
+  animation-timing-function: linear;
+  filter: brightness(0.96);
+}
+
+@keyframes room-vfx-steam-jet {
+  0% {
+    transform: translate(var(--ax), var(--ay))
+      rotate(var(--r0))
+      scale(calc(var(--s0) * var(--fx)), var(--s0));
+    opacity: 0;
+  }
+  20% {
+    transform: translate(
+        calc(var(--ax) + var(--dx) * 0.2),
+        calc(var(--ay) + var(--dy) * 0.2)
+      )
+      rotate(calc(var(--r0) + var(--dr) * 0.2))
+      scale(calc((var(--s0) + (var(--s1) - var(--s0)) * 0.6) * var(--fx)), calc(var(--s0) + (var(--s1) - var(--s0)) * 0.6));
+    opacity: var(--op);
+  }
+  58% {
+    transform: translate(
+        calc(var(--ax) + var(--dx) * 0.62),
+        calc(var(--ay) + var(--dy) * 0.62)
+      )
+      rotate(calc(var(--r0) + var(--dr) * 0.6))
+      scale(calc(var(--s1) * var(--fx)), var(--s1));
+    opacity: calc(var(--op) * 0.72);
+  }
+  100% {
+    transform: translate(
+        calc(var(--ax) + var(--dx)),
+        calc(var(--ay) + var(--dy))
+      )
+      rotate(calc(var(--r0) + var(--dr)))
+      scale(calc(var(--s2) * var(--fx)), var(--s2));
+    opacity: 0;
+  }
+}
+
+@keyframes room-vfx-steam-puff {
+  0% {
+    transform: translate(var(--ax), var(--ay))
+      rotate(var(--r0))
+      scale(calc(var(--s0) * var(--fx)), var(--s0));
+    opacity: 0;
+  }
+  18% {
+    transform: translate(
+        calc(var(--ax) + var(--dx) * 0.16),
+        calc(var(--ay) + var(--dy) * 0.2)
+      )
+      rotate(calc(var(--r0) + var(--dr) * 0.18))
+      scale(calc((var(--s0) + (var(--s1) - var(--s0)) * 0.52) * var(--fx)), calc(var(--s0) + (var(--s1) - var(--s0)) * 0.52));
+    opacity: var(--op);
+  }
+  58% {
+    transform: translate(
+        calc(var(--ax) + var(--dx) * 0.56),
+        calc(var(--ay) + var(--dy) * 0.64)
+      )
+      rotate(calc(var(--r0) + var(--dr) * 0.6))
+      scale(calc(var(--s1) * var(--fx)), var(--s1));
+    opacity: calc(var(--op) * 0.68);
+  }
+  100% {
+    transform: translate(
+        calc(var(--ax) + var(--dx)),
+        calc(var(--ay) + var(--dy))
+      )
+      rotate(calc(var(--r0) + var(--dr)))
+      scale(calc(var(--s2) * var(--fx)), var(--s2));
+    opacity: 0;
+  }
+}
+
+@keyframes room-vfx-water-spray {
+  0% {
+    transform: translate(var(--ax), var(--ay))
+      rotate(var(--r0))
+      scale(calc(var(--s0) * var(--fx)), calc(var(--s0) * 0.85));
+    opacity: 0;
+  }
+  20% {
+    transform: translate(
+        calc(var(--ax) + var(--dx) * 0.22),
+        calc(var(--ay) + var(--dy) * 0.2)
+      )
+      rotate(calc(var(--r0) + var(--dr) * 0.22))
+      scale(calc(var(--s1) * var(--fx)), var(--s1));
+    opacity: var(--op);
+  }
+  64% {
+    transform: translate(
+        calc(var(--ax) + var(--dx) * 0.72),
+        calc(var(--ay) + var(--dy) * 0.68)
+      )
+      rotate(calc(var(--r0) + var(--dr) * 0.7))
+      scale(calc((var(--s1) + (var(--s2) - var(--s1)) * 0.72) * var(--fx)), calc(var(--s1) + (var(--s2) - var(--s1)) * 0.72));
+    opacity: calc(var(--op) * 0.68);
+  }
+  100% {
+    transform: translate(
+        calc(var(--ax) + var(--dx)),
+        calc(var(--ay) + var(--dy))
+      )
+      rotate(calc(var(--r0) + var(--dr)))
+      scale(calc(var(--s2) * var(--fx)), var(--s2));
+    opacity: 0;
+  }
+}
+
+@keyframes room-vfx-water-splash {
+  0% {
+    transform: translate(var(--ax), var(--ay))
+      rotate(var(--r0))
+      scale(calc(var(--s0) * var(--fx)), calc(var(--s0) * 0.68));
+    opacity: 0;
+  }
+  24% {
+    transform: translate(var(--ax), var(--ay))
+      rotate(calc(var(--r0) + var(--dr) * 0.25))
+      scale(calc(var(--s1) * var(--fx)), calc(var(--s1) * 1.06));
+    opacity: var(--op);
+  }
+  66% {
+    transform: translate(var(--ax), var(--ay))
+      rotate(calc(var(--r0) + var(--dr) * 0.65))
+      scale(calc(var(--s2) * var(--fx)), calc(var(--s2) * 0.94));
+    opacity: calc(var(--op) * 0.64);
+  }
+  100% {
+    transform: translate(var(--ax), var(--ay))
+      rotate(calc(var(--r0) + var(--dr)))
+      scale(calc(var(--s2) * 1.08 * var(--fx)), calc(var(--s2) * 0.74));
+    opacity: 0;
+  }
+}
+
+@keyframes room-vfx-water-puddle {
+  0%, 100% {
+    transform: translate(var(--ax), var(--ay))
+      rotate(var(--r0))
+      scale(calc(var(--s0) * var(--fx)), calc(var(--s0) * 0.68));
+    opacity: calc(var(--op) * 0.94);
+  }
+  50% {
+    transform: translate(var(--ax), var(--ay))
+      rotate(var(--r0))
+      scale(calc(var(--s2) * var(--fx)), calc(var(--s2) * 0.68));
+    opacity: var(--op);
+  }
+}
+
+@keyframes room-vfx-water-ripple {
+  0% {
+    transform: translate(var(--ax), var(--ay))
+      rotate(var(--r0))
+      scale(calc(var(--s0) * var(--fx)), var(--s0));
+    opacity: 0;
+  }
+  22% {
+    transform: translate(var(--ax), var(--ay))
+      rotate(var(--r0))
+      scale(calc(var(--s1) * var(--fx)), var(--s1));
+    opacity: var(--op);
+  }
+  75% {
+    transform: translate(var(--ax), var(--ay))
+      rotate(var(--r0))
+      scale(calc((var(--s1) + (var(--s2) - var(--s1)) * 0.8) * var(--fx)), calc(var(--s1) + (var(--s2) - var(--s1)) * 0.8));
+    opacity: calc(var(--op) * 0.48);
+  }
+  100% {
+    transform: translate(var(--ax), var(--ay))
+      rotate(var(--r0))
+      scale(calc(var(--s2) * var(--fx)), var(--s2));
+    opacity: 0;
+  }
+}
+
+@keyframes room-vfx-water-drop {
+  0% {
+    transform: translate(var(--ax), var(--ay))
+      scale(calc(var(--s0) * var(--fx)), var(--s0));
+    opacity: 0;
+  }
+  12% {
+    transform: translate(var(--ax), calc(var(--ay) + 12%))
+      scale(calc(var(--s1) * var(--fx)), var(--s1));
+    opacity: var(--op);
+    animation-timing-function: ease-in;
+  }
+  16% {
+    transform: translate(var(--ax), calc(var(--ay) + 28%))
+      scale(calc(var(--s1) * 0.9 * var(--fx)), calc(var(--s1) * 1.12));
+    opacity: var(--op);
+    animation-timing-function: cubic-bezier(0.55, 0.04, 0.85, 0.38);
+  }
+  24% {
+    transform: translate(
+        calc(var(--ax) + var(--dx)),
+        calc(var(--ay) + var(--dy))
+      )
+      scale(calc(var(--s2) * 0.86 * var(--fx)), calc(var(--s2) * 1.16));
+    opacity: var(--op);
+  }
+  26% {
+    transform: translate(
+        calc(var(--ax) + var(--dx)),
+        calc(var(--ay) + var(--dy) + 14%)
+      )
+      scale(calc(var(--s2) * 1.15 * var(--fx)), calc(var(--s2) * 0.32));
+    opacity: 0;
+  }
+  100% {
+    transform: translate(
+        calc(var(--ax) + var(--dx)),
+        calc(var(--ay) + var(--dy) + 14%)
+      )
+      scale(calc(var(--s2) * 0.5 * var(--fx)), calc(var(--s2) * 0.3));
+    opacity: 0;
+  }
+}
+
+@keyframes room-vfx-water-drip-ripple {
+  0%, 23.5% {
+    transform: translate(var(--ax), var(--ay))
+      rotate(var(--r0))
+      scale(calc(var(--s0) * var(--fx)), var(--s0));
+    opacity: 0;
+  }
+  25.5% {
+    transform: translate(var(--ax), var(--ay))
+      rotate(var(--r0))
+      scale(calc((var(--s0) + (var(--s1) - var(--s0)) * 0.35) * var(--fx)), calc(var(--s0) + (var(--s1) - var(--s0)) * 0.35));
+    opacity: var(--op);
+    animation-timing-function: cubic-bezier(0.18, 0.62, 0.34, 1);
+  }
+  44% {
+    transform: translate(var(--ax), var(--ay))
+      rotate(var(--r0))
+      scale(calc(var(--s1) * var(--fx)), var(--s1));
+    opacity: calc(var(--op) * 0.65);
+  }
+  66%, 100% {
+    transform: translate(var(--ax), var(--ay))
+      rotate(var(--r0))
+      scale(calc(var(--s2) * var(--fx)), var(--s2));
+    opacity: 0;
+  }
+}
+
+@keyframes room-holo-float {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0);
+    filter: brightness(1);
+  }
+  50% {
+    transform: translate3d(0, -4px, 0);
+    filter: brightness(1.09);
+  }
+}
+
+@keyframes room-holo-neon-flicker {
+  0%, 31%, 34.4%, 77%, 79.4%, 100% {
+    opacity: 1;
+    filter: brightness(1);
+  }
+  /* Rare irregular neon double-dip (~220ms) */
+  31.8% {
+    opacity: 0.6;
+    filter: brightness(0.78);
+  }
+  32.5% {
+    opacity: 0.96;
+    filter: brightness(1.14);
+  }
+  33.2% {
+    opacity: 0.46;
+    filter: brightness(0.7);
+  }
+  33.8% {
+    opacity: 1;
+    filter: brightness(1.18);
+  }
+  /* Rare subtle projector voltage sag (~160ms) */
+  77.7% {
+    opacity: 0.7;
+    filter: brightness(0.84);
+  }
+  78.5% {
+    opacity: 1;
+    filter: brightness(1.14);
+  }
+}
+
+@keyframes room-holo-glitch-cyan {
+  0%, 27.6%, 29.1%, 100% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0);
+    clip-path: inset(46% 0 46% 0);
+  }
+  28.0% {
+    opacity: 0.74;
+    transform: translate3d(5px, -1px, 0) skewX(-2deg);
+    clip-path: inset(44% 0 47% 0);
+  }
+  28.6% {
+    opacity: 0.58;
+    transform: translate3d(-4px, 0, 0) skewX(1.5deg);
+    clip-path: inset(54% 0 38% 0);
+  }
+}
+
+@keyframes room-holo-glitch-crimson {
+  0%, 63.6%, 64.9%, 100% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0);
+    clip-path: inset(52% 0 42% 0);
+  }
+  64.0% {
+    opacity: 0.62;
+    transform: translate3d(-5px, 0, 0) skewX(2deg);
+    clip-path: inset(48% 0 43% 0);
+  }
+  64.5% {
+    opacity: 0.48;
+    transform: translate3d(4px, -1px, 0);
+    clip-path: inset(58% 0 35% 0);
+  }
+}
+
+@keyframes room-holo-scanline {
+  0% {
+    opacity: 0;
+    clip-path: inset(39% 0 58% 0);
+  }
+  12% {
+    opacity: 0.3;
+    clip-path: inset(42% 0 55% 0);
+  }
+  82% {
+    opacity: 0.24;
+    clip-path: inset(65% 0 32% 0);
+  }
+  100% {
+    opacity: 0;
+    clip-path: inset(69% 0 28% 0);
+  }
+}
+
+.room-holo-float {
+  animation: room-holo-float 5.4s ease-in-out infinite;
+  will-change: transform, filter;
+}
+
+.room-holo-alert {
+  animation:
+    room-holo-float 5.4s ease-in-out infinite,
+    room-holo-neon-flicker 14.5s linear infinite;
+  will-change: transform, opacity, filter;
+}
+
+.room-holo-glitch-cyan {
+  animation: room-holo-glitch-cyan 16.3s steps(1, end) infinite;
+  filter: hue-rotate(-14deg) brightness(1.42) saturate(1.45);
+  mix-blend-mode: screen;
+  will-change: transform, opacity, clip-path;
+}
+
+.room-holo-glitch-crimson {
+  animation: room-holo-glitch-crimson 21.1s steps(1, end) infinite;
+  filter: hue-rotate(142deg) brightness(1.24) saturate(1.55);
+  mix-blend-mode: screen;
+  will-change: transform, opacity, clip-path;
+}
+
+.room-holo-scanline {
+  animation: room-holo-scanline 6.8s linear infinite;
+  filter: brightness(1.75) saturate(1.25);
+  mix-blend-mode: screen;
+  will-change: opacity, clip-path;
+}
+
+@keyframes room-screen-sheen {
+  0% {
+    transform: translate3d(-110%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.95;
+  }
+  74% {
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate3d(240%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+@keyframes room-screen-locked-pulse {
+  0%, 100% {
+    opacity: 0.58;
+  }
+  50% {
+    opacity: 0.96;
+  }
+}
+
+.room-screen-sheen {
+  animation: room-screen-sheen 1.65s cubic-bezier(0.22, 0.85, 0.32, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.room-screen-locked-pulse {
+  animation: room-screen-locked-pulse 1.35s ease-in-out infinite;
+  will-change: opacity;
 }
 
 /* Custom Scrollbar (subtle slate, blends across all themes & modals) */

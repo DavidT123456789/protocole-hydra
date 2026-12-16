@@ -1,6 +1,7 @@
 import React from 'react';
 import { AlertTriangle, RotateCcw, Trash2 } from 'lucide-react';
 import { safeRemoveItem } from '../utils/safeStorage';
+import { UI_BUTTONS } from '../utils/uiTheme';
 
 interface ErrorBoundaryProps {
   children: React.ReactNode;
@@ -24,7 +25,7 @@ export default class ErrorBoundary extends React.Component<
   }
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo): void {
-    console.error('[Mission Aqua IA] Erreur inattendue capturée par ErrorBoundary :', error, errorInfo);
+    console.error('[Protocole Hydra] Erreur inattendue capturée par ErrorBoundary :', error, errorInfo);
   }
 
   private handleReload = () => {
@@ -55,7 +56,7 @@ export default class ErrorBoundary extends React.Component<
 
           <div className="space-y-1.5">
             <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-cyan-400">
-              Mission Aqua IA
+              Protocole Hydra
             </p>
             <h1 className="text-xl sm:text-2xl font-extrabold text-white">
               Une erreur inattendue s'est produite
@@ -66,22 +67,22 @@ export default class ErrorBoundary extends React.Component<
             L'interface a rencontré un incident technique. Vous pouvez recharger la mission pour reprendre où vous en étiez, ou réinitialiser la sauvegarde si le problème persiste.
           </p>
 
-          <div className="w-full flex flex-col gap-2.5 pt-2">
+          <div className="w-full flex flex-col gap-2 pt-2">
             <button
               type="button"
               onClick={this.handleReload}
-              className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-sm bg-gradient-to-r from-emerald-400/90 via-teal-400/90 to-cyan-400/90 hover:from-emerald-400 hover:via-teal-400 hover:to-cyan-400 text-slate-950 transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+              className={`${UI_BUTTONS.base} ${UI_BUTTONS.primary} w-full h-9.5 sm:h-9 px-4 text-[13px] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400`}
             >
-              <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <RotateCcw className="w-3.5 h-3.5 text-emerald-300 shrink-0" aria-hidden="true" />
               <span>Recharger la mission</span>
             </button>
 
             <button
               type="button"
               onClick={this.handleResetSave}
-              className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-xs sm:text-sm bg-white/[0.06] hover:bg-rose-950/60 text-slate-200 hover:text-rose-200 border border-white/10 hover:border-rose-400/40 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
+              className={`${UI_BUTTONS.base} ${UI_BUTTONS.danger} w-full h-9.5 sm:h-9 px-4 text-[13px] focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400`}
             >
-              <Trash2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <Trash2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>Réinitialiser la sauvegarde</span>
             </button>
           </div>
