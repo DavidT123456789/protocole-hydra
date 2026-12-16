@@ -12,7 +12,7 @@ echo.
 
 set /p COMMIT_MSG="Message de mise a jour (Entree = message automatique) : "
 if "%COMMIT_MSG%"=="" (
-    set COMMIT_MSG=chore: mise a jour du projet (%date% %time:~0,5%)
+    set "COMMIT_MSG=chore: mise a jour du projet (%date% %time:~0,5%)"
 )
 
 echo.

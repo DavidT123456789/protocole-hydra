@@ -18,7 +18,7 @@ IF NOT EXIST ".env.local" (
     echo L'application va demarrer en mode degrade / hors-ligne :
     echo  - Les niveaux 1 a 12 fonctionnent normalement.
     echo  - Le niveau 13 utilisera le mode secours / schema sobre local sans IA.
-    echo  - Le mode enseignant utilise le code par defaut (dev123) si DEV_PASSWORD est absent.
+    echo  - Le mode enseignant utilise le code par defaut ^(dev123^) si DEV_PASSWORD est absent.
     echo.
     echo Pour activer l'evaluation IA Gemini, creez .env.local avec :
     echo    GEMINI_API_KEY=votre_cle_ici
@@ -34,4 +34,9 @@ start /b cmd /c "timeout /t 3 /nobreak >nul && start http://localhost:3000"
 
 :: Lancer le serveur Express + Vite
 call npm run dev
+if %ERRORLEVEL% NEQ 0 (
+    echo.
+    echo [ERREUR] Le serveur s'est arrete avec le code %ERRORLEVEL%.
+    pause
+)
 
