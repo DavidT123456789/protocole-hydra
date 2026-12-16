@@ -3,6 +3,7 @@ import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { X, AudioLines, Square, CheckCircle2 } from 'lucide-react';
 import { FACTS, LEVEL_NAMES, SCANNER_COST_POINTS } from '../../constants';
 import { NaiaAvatar } from '../../components/NaiaAvatar';
+import SpeechListenButton from '../../components/SpeechListenButton';
 import { soundManager } from '../../utils/soundManager';
 import { getNaiaEmotionTheme } from '../../utils/naiaTheme';
 import { useNaiaSpeech } from '../../utils/useNaiaSpeech';
@@ -159,6 +160,7 @@ export default function PointAndClickRoom({
     stopSpeech: stopNaiaSpeech,
     toggleSpeech: toggleNaiaSpeech,
   } = useNaiaSpeech(isMuted);
+  const reportSpeech = useNaiaSpeech(isMuted);
   const [inspectedReportLevel, setInspectedReportLevel] = useState<PlayableLevel | null>(null);
   const [activeSecretVaultId, setActiveSecretVaultId] = useState<BonusMissionId | null>(null);
   const [visualStage, setVisualStage] = useState<number>(() =>
@@ -1137,6 +1139,12 @@ export default function PointAndClickRoom({
     }
   }, [isNaiaOpen, isMuted, activePuzzleLevel, activeSecretVault, stopNaiaSpeech]);
 
+  const stopReportSpeech = reportSpeech.stopSpeech;
+  useEffect(() => {
+    stopReportSpeech();
+    return () => stopReportSpeech();
+  }, [inspectedReportLevel, isMuted, stopReportSpeech]);
+
   const handleOpenSecretVault = useCallback((vault: SecretVaultConfig) => {
     closeNaiaBubble();
     soundManager.playClick();
@@ -1391,6 +1399,7 @@ export default function PointAndClickRoom({
         item={showcaseSession?.item ?? null}
         mode={showcaseSession?.mode ?? 'inspect'}
         origin={showcaseSession?.origin ?? null}
+        isMuted={isMuted}
         onClose={handleCloseShowcase}
       />
 
@@ -1437,6 +1446,7 @@ export default function PointAndClickRoom({
               });
             }}
             isSolved={isActivePuzzleSolved}
+            isMuted={isMuted}
             onClose={handleCloseStation}
           >
             {renderPuzzle({
@@ -1465,31 +1475,12 @@ export default function PointAndClickRoom({
             <motion.div
               {...MODAL_PANEL_MOTION}
               onClick={(e) => e.stopPropagation()}
-              className={`relative ${UI_SURFACES.modal} rounded-2xl max-w-[480px] w-full p-6 sm:p-7 overflow-hidden`}
+              className={`group relative ${UI_SURFACES.modal} rounded-2xl max-w-[480px] w-full p-6 sm:p-7 overflow-hidden`}
             >
               {/* Luminous emerald top rim light catch */}
               <span
                 aria-hidden="true"
                 className="pointer-events-none absolute top-0 inset-x-10 h-px bg-gradient-to-r from-transparent via-emerald-400/55 to-transparent"
-              />
-
-              <div className="space-y-1.5">
-                <div className="inline-flex items-center gap-1.5 text-[11px] font-mono tracking-[0.12em] text-emerald-300">
-                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                  <span>Système stabilisé</span>
-                  <span aria-hidden="true" className="text-slate-600">
-                    ·
-                  </span>
-                  <span className="text-slate-300">{inspectedReport.stationLabel}</span>
-                </div>
-                <h3 className="font-display text-[22px] sm:text-2xl font-bold text-[#f4ede0] tracking-[0.02em] leading-tight text-balance">
-                  {inspectedReport.title}
-                </h3>
-              </div>
-
-              <div
-                aria-hidden="true"
-                className="my-4 h-px bg-gradient-to-r from-transparent via-white/[0.1] to-transparent"
               />
 
               {(() => {
@@ -1503,9 +1494,50 @@ export default function PointAndClickRoom({
                 );
 
                 return (
-                  <p className="text-sm sm:text-[15px] text-slate-200/95 leading-relaxed">
-                    {takeawayContent}
-                  </p>
+                  <>
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="inline-flex items-center gap-1.5 text-[11px] font-mono tracking-[0.12em] text-emerald-300 min-w-0">
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>Système stabilisé</span>
+                          <span aria-hidden="true" className="text-slate-600">
+                            ·
+                          </span>
+                          <span className="text-slate-300 truncate">{inspectedReport.stationLabel}</span>
+                        </div>
+                        {reportSpeech.speechAvailable && (
+                          <SpeechListenButton
+                            compact
+                            revealOnHover
+                            isSpeaking={reportSpeech.isSpeaking}
+                            isMuted={isMuted}
+                            tone="emerald"
+                            targetLabel="ce rapport"
+                            onToggle={() =>
+                              reportSpeech.toggleSpeech({
+                                id: `report-${inspectedReport.level}`,
+                                blocks: [inspectedReport.title, takeawayText],
+                                emotion: 'happy',
+                                persona: 'naia',
+                              })
+                            }
+                          />
+                        )}
+                      </div>
+                      <h3 className="font-display text-[22px] sm:text-2xl font-bold text-[#f4ede0] tracking-[0.02em] leading-tight text-balance">
+                        {inspectedReport.title}
+                      </h3>
+                    </div>
+
+                    <div
+                      aria-hidden="true"
+                      className="my-4 h-px bg-gradient-to-r from-transparent via-white/[0.1] to-transparent"
+                    />
+
+                    <p className="text-sm sm:text-[15px] text-slate-200/95 leading-relaxed">
+                      {takeawayContent}
+                    </p>
+                  </>
                 );
               })()}
 
@@ -1539,6 +1571,7 @@ export default function PointAndClickRoom({
             : false
         }
         isDevMode={isDevMode}
+        isMuted={isMuted}
         onUnlockVault={(id) => {
           onUnlockSecret?.(id);
         }}

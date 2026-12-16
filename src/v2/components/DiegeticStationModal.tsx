@@ -12,8 +12,12 @@ import {
   Sparkles,
   User,
 } from 'lucide-react';
-import { MODAL_BACKDROP_MOTION, MODAL_PANEL_MOTION } from '../../utils/motion';
+import { MODAL_BACKDROP_MOTION, MODAL_PANEL_MOTION, EASE_OUT_EXPO } from '../../utils/motion';
 import { soundManager } from '../../utils/soundManager';
+import { useNaiaSpeech } from '../../utils/useNaiaSpeech';
+import SpeechListenButton, { getSpeechToneForEmotion } from '../../components/SpeechListenButton';
+import { NaiaAvatar } from '../../components/NaiaAvatar';
+import { getNaiaEmotionTheme } from '../../utils/naiaTheme';
 import {
   UI_SURFACES,
   UI_BUTTONS,
@@ -24,6 +28,7 @@ import {
 import { StationNaiaDockContext } from '../../components/NaiaContext';
 import type { HydraTone, InventoryItem, StationThemeVariant } from '../types';
 import { linkGlossaryTermsInText } from '../utils/inlineGlossary';
+import { getKeyGateNaiaPrompt } from '../utils/stationItemUsage';
 
 export type { StationThemeVariant };
 
@@ -50,6 +55,7 @@ interface DiegeticStationModalProps {
   /** False lorsque le joueur ne dispose pas encore des points nécessaires pour activer la Sonde */
   canUseScanner?: boolean;
   isSolved?: boolean;
+  isMuted?: boolean;
   children: React.ReactNode;
 }
 
@@ -69,9 +75,12 @@ export default function DiegeticStationModal({
   onInspectDocument,
   canUseScanner = true,
   isSolved = false,
+  isMuted,
   children,
 }: DiegeticStationModalProps) {
   const prefersReducedMotion = Boolean(useReducedMotion());
+  const effectiveMuted = isMuted ?? soundManager.isMuted;
+  const { speechAvailable, activeSpeechId, stopSpeech, toggleSpeech } = useNaiaSpeech(effectiveMuted);
   const style = getStationChassisTheme(variant, isSolved);
   const [openPopover, setOpenPopover] = useState<'hydra' | 'notes' | 'missing' | null>(null);
   const [hoveredPopover, setHoveredPopover] = useState<'hydra' | 'notes' | 'missing' | null>(null);
@@ -80,16 +89,34 @@ export default function DiegeticStationModal({
     requireKeyScanUnlock && requiredKeyItem ? 'locked' : 'unlocked'
   );
   const [isBadgeHovered, setIsBadgeHovered] = useState(false);
+  const [isBackdropHovered, setIsBackdropHovered] = useState(false);
   const [naiaDockContainer, setNaiaDockContainer] = useState<HTMLDivElement | null>(null);
   const popoverAreaRef = useRef<HTMLDivElement>(null);
   const scanTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scanBtnRef = useRef<HTMLButtonElement | null>(null);
   const puzzleLayerRef = useRef<HTMLDivElement | null>(null);
+  const gateNaiaRef = useRef<HTMLDivElement | null>(null);
+  const backdropPointerDownRef = useRef(false);
+  const naiaIslandRef = useRef<HTMLDivElement | null>(null);
+  const modalFrameRef = useRef<HTMLDivElement | null>(null);
+  const returnBtnRef = useRef<HTMLButtonElement | null>(null);
 
   const isGateActive = scanPhase !== 'unlocked' && Boolean(requiredKeyItem);
   const naiaDockPlacement = getStationNaiaDockPlacement(style);
   const isLeftNaiaDock = naiaDockPlacement === 'left';
   const naiaLeftOffsetClass = getStationNaiaLeftOffsetClass(style);
+
+  const gateNaiaPrompt =
+    isGateActive && requiredKeyItem
+      ? getKeyGateNaiaPrompt(
+          requiredKeyItem,
+          scanPhase === 'scanning' ? 'scanning' : 'locked'
+        )
+      : null;
+  const gateNaiaTheme = gateNaiaPrompt
+    ? getNaiaEmotionTheme(gateNaiaPrompt.emotion)
+    : null;
+  const isGateNaiaSpeaking = activeSpeechId === 'gate-naia';
 
   const stationNaiaDockValue = useMemo(
     () => ({
@@ -245,6 +272,32 @@ export default function DiegeticStationModal({
     ? collectedDocuments[Math.min(selectedDocIndex, collectedDocuments.length - 1)]
     : null;
 
+  useEffect(() => {
+    if (activeSpeechId === 'hydra' && !showHydra) {
+      stopSpeech();
+    } else if (activeSpeechId === 'note' && !showNotesPopover) {
+      stopSpeech();
+    } else if (activeSpeechId === 'gate-naia' && !isGateActive) {
+      stopSpeech();
+    }
+  }, [activeSpeechId, showHydra, showNotesPopover, isGateActive, stopSpeech]);
+
+  useEffect(() => {
+    stopSpeech();
+    return () => stopSpeech();
+  }, [activeDoc?.id, hydraMessage, effectiveMuted, scanPhase, stopSpeech]);
+
+  const handleToggleGateNaiaSpeech = (e: React.MouseEvent | React.KeyboardEvent) => {
+    e.stopPropagation();
+    if (!gateNaiaPrompt) return;
+    toggleSpeech({
+      id: 'gate-naia',
+      blocks: [gateNaiaPrompt.message],
+      emotion: gateNaiaPrompt.emotion,
+      persona: 'naia',
+    });
+  };
+
   const collectedButtonLabel =
     collectedDocuments.length === 1
       ? collectedDocuments[0].shortLabel
@@ -258,27 +311,114 @@ export default function DiegeticStationModal({
     requiredKeyItem?.activeBadgeLabel ??
     (requiredKeyItem ? `${requiredKeyItem.shortLabel} actif` : 'Accès actif');
 
+  const showExitHover = isBackdropHovered && !openPopover;
+
+  const isPointInLeftExitZone = (clientX: number, target: Node | null): boolean => {
+    if (target && returnBtnRef.current?.contains(target)) {
+      return true;
+    }
+    if (
+      target &&
+      (modalFrameRef.current?.contains(target) || naiaIslandRef.current?.contains(target))
+    ) {
+      return false;
+    }
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      return false;
+    }
+    const frameRect = modalFrameRef.current?.getBoundingClientRect();
+    return Boolean(frameRect && clientX < frameRect.left);
+  };
+
+  const handleBackdropPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'touch') return;
+    setIsBackdropHovered(isPointInLeftExitZone(e.clientX, e.target as Node | null));
+  };
+
+  const handleBackdropPointerLeave = () => {
+    setIsBackdropHovered(false);
+  };
+
+  const handleBackdropPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (openPopover) {
+      backdropPointerDownRef.current = false;
+      return;
+    }
+    if (e.pointerType === 'mouse' && e.button !== 0) {
+      backdropPointerDownRef.current = false;
+      return;
+    }
+    const target = e.target as Node | null;
+    if (target && returnBtnRef.current?.contains(target)) {
+      backdropPointerDownRef.current = false;
+      return;
+    }
+    backdropPointerDownRef.current = isPointInLeftExitZone(e.clientX, target);
+  };
+
+  const handleBackdropPointerCancel = () => {
+    backdropPointerDownRef.current = false;
+  };
+
+  const handleBackdropClick = () => {
+    const startedOnBackdrop = backdropPointerDownRef.current;
+    backdropPointerDownRef.current = false;
+    if (!startedOnBackdrop) return;
+    if (openPopover) {
+      setOpenPopover(null);
+    } else {
+      soundManager.playClick();
+      onClose();
+    }
+  };
+
   return (
     <StationNaiaDockContext.Provider value={stationNaiaDockValue}>
       <motion.div
         {...MODAL_BACKDROP_MOTION}
-        onClick={() => {
-          if (openPopover) {
-            setOpenPopover(null);
-          } else {
-            soundManager.playClick();
-            onClose();
-          }
-        }}
+        onPointerMove={handleBackdropPointerMove}
+        onPointerLeave={handleBackdropPointerLeave}
+        onPointerDown={handleBackdropPointerDown}
+        onPointerCancel={handleBackdropPointerCancel}
+        onClick={handleBackdropClick}
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="fixed inset-0 z-[45] flex flex-col items-center pt-[58px] sm:pt-[62px] px-2 pb-2 sm:px-3 sm:pb-3 md:px-4 md:pb-3.5 bg-[radial-gradient(ellipse_at_center,rgba(7,10,16,0.82)_0%,rgba(5,7,11,0.72)_100%)]"
+        className={`fixed inset-0 z-[45] flex flex-col items-center pt-[58px] sm:pt-[62px] px-2 pb-2 sm:px-3 sm:pb-3 md:px-4 md:pb-3.5 ${
+          showExitHover ? 'cursor-pointer' : 'cursor-default'
+        }`}
       >
-        <div aria-hidden="true" className="grow-[0.3] shrink min-h-0 pointer-events-none" />
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 z-0 backdrop-blur-[3px] [-webkit-mask-image:linear-gradient(90deg,black_0%,black_24%,transparent_48%)] [mask-image:linear-gradient(90deg,black_0%,black_24%,transparent_48%)] transition-opacity duration-300 ease-out will-change-[opacity] ${
+            showExitHover ? 'opacity-0' : 'opacity-100'
+          }`}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-0 backdrop-blur-[3px] [-webkit-mask-image:linear-gradient(90deg,transparent_24%,black_48%,black_100%)] [mask-image:linear-gradient(90deg,transparent_24%,black_48%,black_100%)]"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-0 bg-[linear-gradient(90deg,rgba(6,9,15,0.32)_0%,rgba(6,9,15,0.48)_22%,rgba(5,7,11,0.78)_44%,rgba(4,6,10,0.88)_68%,rgba(4,6,10,0.92)_100%)]"
+        />
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 z-0 bg-[linear-gradient(90deg,rgba(6,9,15,0.54)_0%,rgba(6,9,15,0.54)_22%,rgba(5,7,11,0.28)_36%,transparent_48%)] transition-opacity duration-300 ease-out will-change-[opacity] ${
+            showExitHover ? 'opacity-0' : 'opacity-100'
+          }`}
+        />
+        <div
+          aria-hidden="true"
+          className={`hidden lg:block pointer-events-none absolute inset-0 z-0 bg-[linear-gradient(90deg,rgba(255,255,255,0.03)_0%,rgba(255,255,255,0.01)_14%,transparent_30%)] transition-opacity duration-300 ease-out ${
+            showExitHover ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
+
+        <div aria-hidden="true" className="relative z-10 grow-[0.3] shrink min-h-0 pointer-events-none" />
 
         <div
-          className={`w-full ${
+          className={`relative z-10 w-full ${
             style.illustratedBezel
               ? style.illustratedBezel.desktopContainerWidth
               : isLeftNaiaDock
@@ -288,34 +428,260 @@ export default function DiegeticStationModal({
             isLeftNaiaDock ? 'lg:flex-row lg:items-start lg:justify-center lg:gap-6 xl:gap-7' : ''
           }`}
         >
-          {/* External NAÏA Companion Dock (top bar by default, or upper-left sidebar on lg+ when configured) */}
+          {/* External Companion & Room Navigation Rail (top bar by default, or upper-left sidebar on lg+) */}
           <div
-            ref={setNaiaDockContainer}
-            onClick={(e) => e.stopPropagation()}
-            data-testid="station-naia-dock"
-            data-placement={naiaDockPlacement}
             className={
-              isGateActive
-                ? 'hidden'
-                : isLeftNaiaDock
-                ? `shrink-0 w-full max-lg:empty:hidden lg:w-[236px] xl:w-[258px] lg:self-start ${naiaLeftOffsetClass}`
-                : `shrink-0 w-full empty:hidden ${style.illustratedBezel ? 'lg:max-w-[960px] lg:mx-auto' : ''}`
+              isLeftNaiaDock
+                ? `shrink-0 w-full lg:w-[236px] xl:w-[258px] lg:self-start flex flex-col gap-2 sm:gap-2.5 ${naiaLeftOffsetClass}`
+                : `shrink-0 w-full flex flex-col gap-2 sm:gap-2.5 ${style.illustratedBezel ? 'lg:max-w-[960px] lg:mx-auto' : ''}`
             }
-          />
+          >
+            <motion.button
+              ref={returnBtnRef}
+              type="button"
+              data-testid="station-return-room-btn"
+              data-solved={isSolved ? 'true' : 'false'}
+              aria-label={isSolved ? 'Revenir dans la salle (poste stabilisé)' : 'Revenir dans la salle'}
+              animate={!prefersReducedMotion && isSolved ? { scale: [1, 1.04, 1] } : { scale: 1 }}
+              transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+              onClick={(e) => {
+                e.stopPropagation();
+                soundManager.playClick();
+                onClose();
+              }}
+              className={`relative z-10 inline-flex items-center justify-center self-start whitespace-nowrap transition-all duration-200 cursor-pointer gap-1.5 h-7 px-1 -ml-1 rounded-md ${
+                isSolved
+                  ? `text-xs font-semibold tracking-[0.01em] ${
+                      showExitHover
+                        ? 'text-white drop-shadow-[0_1px_10px_rgba(0,0,0,0.85)]'
+                        : 'text-emerald-200 hover:text-white drop-shadow-[0_1px_6px_rgba(0,0,0,0.8)]'
+                    }`
+                  : `text-[11px] font-medium tracking-[0.01em] ${
+                      showExitHover
+                        ? 'text-white drop-shadow-[0_1px_10px_rgba(0,0,0,0.85)]'
+                        : 'text-slate-300 lg:text-slate-400/90 hover:text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.7)]'
+                    }`
+              }`}
+            >
+              <ArrowLeft
+                className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${
+                  !prefersReducedMotion && showExitHover ? '-translate-x-0.5' : ''
+                } ${
+                  isSolved
+                    ? 'text-emerald-300'
+                    : showExitHover
+                    ? 'text-cyan-300'
+                    : ''
+                }`}
+              />
+              <span>{isSolved ? 'Revenir dans la salle' : 'Retour salle'}</span>
+            </motion.button>
+
+            <div
+              ref={naiaIslandRef}
+              onClick={(e) => e.stopPropagation()}
+              className="relative z-[1] w-full cursor-default -m-2 p-2"
+            >
+
+            {gateNaiaPrompt && gateNaiaTheme && (
+              <motion.div
+                ref={gateNaiaRef}
+                data-testid="station-gate-naia"
+                data-phase={scanPhase}
+                initial={
+                  prefersReducedMotion
+                    ? { opacity: 0 }
+                    : isLeftNaiaDock
+                    ? { opacity: 0, x: -8 }
+                    : { opacity: 0, y: -6 }
+                }
+                animate={{ opacity: 1, x: 0, y: 0 }}
+                transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
+                className="w-full font-sans"
+              >
+                {isLeftNaiaDock ? (
+                  <div
+                    className={`grid grid-cols-[auto_1fr] gap-x-2.5 gap-y-1 lg:gap-x-3 lg:gap-y-2.5 items-start rounded-xl lg:rounded-2xl border transition-colors duration-300 px-3 py-2 sm:px-3.5 sm:py-2.5 lg:p-3.5 ${gateNaiaTheme.dockedSurface}`}
+                  >
+                    <motion.div
+                      key={scanPhase}
+                      initial={prefersReducedMotion ? false : { scale: 0.94 }}
+                      animate={{ scale: 1 }}
+                      transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+                      className="row-span-2 lg:row-span-1 shrink-0 pt-0.5 lg:pt-0"
+                    >
+                      <NaiaAvatar
+                        emotion={gateNaiaPrompt.emotion}
+                        size="md"
+                        isSpeaking={isGateNaiaSpeaking}
+                        isMuted={effectiveMuted}
+                        tooltipBoundaryRef={gateNaiaRef}
+                        onToggleSpeech={
+                          speechAvailable ? handleToggleGateNaiaSpeech : undefined
+                        }
+                      />
+                    </motion.div>
+
+                    <div className="col-start-2 flex items-center justify-between gap-1.5 min-w-0 self-center">
+                      <div className="flex items-center gap-1.5 font-mono min-w-0">
+                        <span
+                          className={`text-[10px] font-bold uppercase tracking-[0.14em] [word-spacing:-0.3em] transition-colors duration-300 ${gateNaiaTheme.tag}`}
+                        >
+                          {gateNaiaPrompt.speakerLabel}
+                        </span>
+                        {isGateNaiaSpeaking && (
+                          <span
+                            className={`inline-flex items-end gap-[2px] h-2.5 ml-0.5 ${gateNaiaTheme.tag}`}
+                            aria-label="Lecture vocale en cours"
+                          >
+                            <span
+                              className="w-[2px] h-full rounded-full bg-current naia-eq-bar"
+                              style={{ animationDelay: '0s' }}
+                            />
+                            <span
+                              className="w-[2px] h-full rounded-full bg-current naia-eq-bar"
+                              style={{ animationDelay: '0.18s' }}
+                            />
+                            <span
+                              className="w-[2px] h-full rounded-full bg-current naia-eq-bar"
+                              style={{ animationDelay: '0.36s' }}
+                            />
+                          </span>
+                        )}
+                      </div>
+                      {speechAvailable && (
+                        <SpeechListenButton
+                          compact
+                          isSpeaking={isGateNaiaSpeaking}
+                          isMuted={effectiveMuted}
+                          onToggle={handleToggleGateNaiaSpeech}
+                          targetLabel="NAÏA"
+                          tone={getSpeechToneForEmotion(gateNaiaPrompt.emotion)}
+                        />
+                      )}
+                    </div>
+
+                    <div className="col-start-2 lg:col-start-1 lg:col-span-2 min-w-0 lg:border-t lg:border-white/[0.08] lg:pt-2.5">
+                      <AnimatePresence mode="wait">
+                        <motion.p
+                          key={scanPhase}
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          exit={{ opacity: 0 }}
+                          transition={{
+                            duration: prefersReducedMotion ? 0 : 0.16,
+                          }}
+                          className={`text-xs sm:text-[13px] leading-snug lg:leading-relaxed transition-colors duration-300 ${gateNaiaTheme.text}`}
+                        >
+                          {gateNaiaPrompt.message}
+                        </motion.p>
+                      </AnimatePresence>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center sm:items-start gap-2.5 sm:gap-3 w-full">
+                    <motion.div
+                      key={scanPhase}
+                      initial={prefersReducedMotion ? false : { scale: 0.94 }}
+                      animate={{ scale: 1 }}
+                      transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+                      className="shrink-0 pt-0.5"
+                    >
+                      <NaiaAvatar
+                        emotion={gateNaiaPrompt.emotion}
+                        size="md"
+                        isSpeaking={isGateNaiaSpeaking}
+                        isMuted={effectiveMuted}
+                        tooltipBoundaryRef={gateNaiaRef}
+                        onToggleSpeech={
+                          speechAvailable ? handleToggleGateNaiaSpeech : undefined
+                        }
+                      />
+                    </motion.div>
+
+                    <div
+                      className={`flex-1 min-w-0 relative rounded-xl rounded-tl-sm border transition-colors duration-300 px-3 py-2 sm:px-4 sm:py-2.5 ${gateNaiaTheme.dockedSurface}`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-0.5">
+                        <div className="flex items-center gap-1.5 font-mono min-w-0">
+                          <span
+                            className={`text-[10px] font-bold uppercase tracking-[0.14em] [word-spacing:-0.3em] transition-colors duration-300 ${gateNaiaTheme.tag}`}
+                          >
+                            {gateNaiaPrompt.speakerLabel}
+                          </span>
+                          {isGateNaiaSpeaking && (
+                            <span
+                              className={`inline-flex items-end gap-[2px] h-2.5 ml-0.5 ${gateNaiaTheme.tag}`}
+                              aria-label="Lecture vocale en cours"
+                            >
+                              <span
+                                className="w-[2px] h-full rounded-full bg-current naia-eq-bar"
+                                style={{ animationDelay: '0s' }}
+                              />
+                              <span
+                                className="w-[2px] h-full rounded-full bg-current naia-eq-bar"
+                                style={{ animationDelay: '0.18s' }}
+                              />
+                              <span
+                                className="w-[2px] h-full rounded-full bg-current naia-eq-bar"
+                                style={{ animationDelay: '0.36s' }}
+                              />
+                            </span>
+                          )}
+                        </div>
+                        {speechAvailable && (
+                          <SpeechListenButton
+                            compact
+                            isSpeaking={isGateNaiaSpeaking}
+                            isMuted={effectiveMuted}
+                            onToggle={handleToggleGateNaiaSpeech}
+                            targetLabel="NAÏA"
+                            tone={getSpeechToneForEmotion(gateNaiaPrompt.emotion)}
+                          />
+                        )}
+                      </div>
+
+                      <AnimatePresence mode="wait">
+                        <motion.p
+                          key={scanPhase}
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          exit={{ opacity: 0 }}
+                          transition={{
+                            duration: prefersReducedMotion ? 0 : 0.16,
+                          }}
+                          className={`text-xs sm:text-[13px] leading-snug transition-colors duration-300 ${gateNaiaTheme.text}`}
+                        >
+                          {gateNaiaPrompt.message}
+                        </motion.p>
+                      </AnimatePresence>
+                    </div>
+                  </div>
+                )}
+              </motion.div>
+            )}
+
+            <div
+              ref={setNaiaDockContainer}
+              data-testid="station-naia-dock"
+              data-placement={naiaDockPlacement}
+              className={isGateActive ? 'hidden' : 'w-full empty:hidden'}
+            />
+            </div>
+          </div>
 
           <motion.div
+            ref={modalFrameRef}
             {...MODAL_PANEL_MOTION}
             onClick={(e) => e.stopPropagation()}
             data-testid="station-modal-frame"
             className={
               style.illustratedBezel
-                ? `relative w-full flex-initial min-h-0 flex flex-col rounded-xl sm:rounded-2xl border overflow-visible transition-colors duration-300 transform-gpu [backface-visibility:hidden] bd-chassis bd-bezel-shell ${style.frameBg} ${style.border} ${
+                ? `relative cursor-default w-full flex-initial min-h-0 flex flex-col rounded-xl sm:rounded-2xl border overflow-visible transition-colors duration-300 transform-gpu [backface-visibility:hidden] bd-chassis bd-bezel-shell ${style.frameBg} ${style.border} ${
                     isLeftNaiaDock ? 'lg:shrink-0 lg:mx-0' : ''
                   } ${style.illustratedBezel.frameClass}`
-                : `relative w-full flex-initial min-h-0 flex flex-col rounded-xl sm:rounded-2xl border overflow-visible transition-colors duration-300 bd-chassis ${style.frameBg} ${style.border} ${
+                : `relative cursor-default w-full flex-initial min-h-0 flex flex-col rounded-xl sm:rounded-2xl border overflow-visible transition-colors duration-300 bd-chassis ${style.frameBg} ${style.border} ${
                     isLeftNaiaDock ? 'lg:flex-1 lg:min-w-0 lg:max-w-5xl lg:max-h-full' : ''
-                  } ${
-                    isSolved ? 'shadow-[0_0_32px_rgba(16,185,129,0.16),0_24px_64px_rgba(0,0,0,0.75)]' : ''
                   }`
             }
           >
@@ -327,11 +693,7 @@ export default function DiegeticStationModal({
                 draggable={false}
                 decoding="sync"
                 fetchPriority="high"
-                className={`hidden lg:block pointer-events-none select-none absolute inset-0 w-full h-full object-contain z-0 transform-gpu [backface-visibility:hidden] ${
-                  isSolved
-                    ? 'drop-shadow-[0_0_28px_rgba(16,185,129,0.28)] drop-shadow-[0_26px_60px_rgba(0,0,0,0.88)]'
-                    : 'drop-shadow-[0_28px_64px_rgba(0,0,0,0.88)]'
-                }`}
+                className="hidden lg:block pointer-events-none select-none absolute inset-0 w-full h-full object-contain z-0 transform-gpu [backface-visibility:hidden] drop-shadow-[0_28px_64px_rgba(0,0,0,0.88)]"
               />
             ) : (
               <span
@@ -359,42 +721,19 @@ export default function DiegeticStationModal({
               : `rounded-t-xl sm:rounded-t-2xl bd-header-strip ${style.headerBg}`
           }`}
         >
-          <div className="flex items-center gap-3 min-w-0">
-            <motion.button
-              type="button"
-              data-testid="station-return-room-btn"
-              data-solved={isSolved ? 'true' : 'false'}
-              aria-label={isSolved ? 'Revenir dans la salle (poste stabilisé)' : 'Revenir dans la salle'}
-              animate={!prefersReducedMotion && isSolved ? { scale: [1, 1.07, 1] } : { scale: 1 }}
-              transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-              onClick={() => {
-                soundManager.playClick();
-                onClose();
-              }}
-              className={`inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg shrink-0 whitespace-nowrap transition-all duration-200 cursor-pointer ${
-                isSolved
-                  ? 'font-semibold bg-emerald-600/90 hover:bg-emerald-500 active:bg-emerald-700 text-white border border-emerald-300/50 shadow-[0_0_16px_rgba(16,185,129,0.35)]'
-                  : `font-medium ${UI_SURFACES.subtleButton}`
-              }`}
-            >
-              <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
-              <span>Salle</span>
-            </motion.button>
-
-            <div className="flex items-center gap-2 min-w-0">
-              <h2 className="font-display text-lg sm:text-[21px] font-bold text-[#f4ede0] tracking-[0.02em] leading-none truncate">
-                {title}
-              </h2>
-              {isSolved && (
-                <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-mono font-semibold text-emerald-300 shrink-0 whitespace-nowrap">
-                  <span aria-hidden="true" className="text-slate-600">
-                    ·
-                  </span>
-                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                  <span>Stabilisé</span>
+          <div className="flex items-center gap-2 min-w-0">
+            <h2 className="font-display text-lg sm:text-[21px] font-bold text-[#f4ede0] tracking-[0.02em] leading-none truncate">
+              {title}
+            </h2>
+            {isSolved && (
+              <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-mono font-semibold text-emerald-300 shrink-0 whitespace-nowrap">
+                <span aria-hidden="true" className="text-slate-600">
+                  ·
                 </span>
-              )}
-            </div>
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                <span>Stabilisé</span>
+              </span>
+            )}
           </div>
 
           {/* Right Header Zone: Quiet Lock State OR Interactive Utility Controls */}
@@ -464,20 +803,49 @@ export default function DiegeticStationModal({
                           transition={{ duration: 0.14 }}
                           className="absolute right-0 top-full pt-2 z-50 w-72 sm:w-80 max-w-[calc(100vw-2rem)]"
                         >
-                          <div className={`rounded-2xl p-3.5 ${UI_SURFACES.popover}`}>
-                            <span
-                              className={`block text-[10px] font-mono uppercase tracking-[0.14em] mb-1.5 ${
-                                hydraStatus === 'synced'
-                                  ? 'text-emerald-300'
-                                  : hydraStatus === 'warning'
-                                  ? 'text-amber-300'
-                                  : 'text-rose-300'
-                              }`}
-                            >
-                              {hydraStatus === 'synced'
-                                ? 'Télémétrie HYDRA · Symbiose'
-                                : 'Télémétrie HYDRA interceptée'}
-                            </span>
+                          <div className={`group rounded-2xl p-3.5 ${UI_SURFACES.popover}`}>
+                            <div className="flex items-center justify-between gap-2 mb-1.5">
+                              <span
+                                className={`block text-[10px] font-mono uppercase tracking-[0.14em] ${
+                                  hydraStatus === 'synced'
+                                    ? 'text-emerald-300'
+                                    : hydraStatus === 'warning'
+                                    ? 'text-amber-300'
+                                    : 'text-rose-300'
+                                }`}
+                              >
+                                {hydraStatus === 'synced'
+                                  ? 'Télémétrie HYDRA · Symbiose'
+                                  : 'Télémétrie HYDRA interceptée'}
+                              </span>
+                              {speechAvailable && hydraMessage && (
+                                <SpeechListenButton
+                                  compact
+                                  revealOnHover
+                                  isSpeaking={activeSpeechId === 'hydra'}
+                                  isMuted={effectiveMuted}
+                                  tone={
+                                    hydraStatus === 'synced'
+                                      ? 'emerald'
+                                      : hydraStatus === 'warning'
+                                      ? 'amber'
+                                      : 'rose'
+                                  }
+                                  targetLabel="HYDRA"
+                                  onToggle={() => {
+                                    if (activeSpeechId !== 'hydra' && !effectiveMuted) {
+                                      setOpenPopover('hydra');
+                                    }
+                                    toggleSpeech({
+                                      id: 'hydra',
+                                      blocks: [hydraMessage],
+                                      emotion: hydraStatus === 'synced' ? 'happy' : 'alert',
+                                      persona: 'hydra',
+                                    });
+                                  }}
+                                />
+                              )}
+                            </div>
                             <p className="text-xs text-slate-200 leading-relaxed">
                               {hydraMessage}
                             </p>
@@ -536,13 +904,36 @@ export default function DiegeticStationModal({
                           data-testid="station-notes-popover"
                           className="absolute right-0 top-full pt-2 z-50 w-80 sm:w-96 max-w-[calc(100vw-1.5rem)]"
                         >
-                          <div className={`rounded-2xl p-3.5 space-y-2.5 ${UI_SURFACES.popover}`}>
+                          <div className={`group rounded-2xl p-3.5 space-y-2.5 ${UI_SURFACES.popover}`}>
                             <div className="flex items-center justify-between gap-2">
-                              <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-cyan-300">
-                                {collectedDocuments.length > 1
-                                  ? `Indices (${collectedDocuments.length})`
-                                  : 'Indice'}
-                              </span>
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-cyan-300">
+                                  {collectedDocuments.length > 1
+                                    ? `Indices (${collectedDocuments.length})`
+                                    : 'Indice'}
+                                </span>
+                                {speechAvailable && (
+                                  <SpeechListenButton
+                                    compact
+                                    revealOnHover
+                                    isSpeaking={activeSpeechId === 'note'}
+                                    isMuted={effectiveMuted}
+                                    tone="cyan"
+                                    targetLabel="cet indice"
+                                    onToggle={() => {
+                                      if (activeSpeechId !== 'note' && !effectiveMuted) {
+                                        setOpenPopover('notes');
+                                      }
+                                      toggleSpeech({
+                                        id: 'note',
+                                        blocks: [activeDoc.name, activeDoc.detail],
+                                        emotion: 'neutral',
+                                        persona: 'naia',
+                                      });
+                                    }}
+                                  />
+                                )}
+                              </div>
 
                               {collectedDocuments.length > 1 && (
                                 <div

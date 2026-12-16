@@ -353,6 +353,40 @@ export function resolvePersistentScannedTargets(args: {
   };
 }
 
+export interface KeyGateNaiaPrompt {
+  emotion: 'neutral' | 'happy';
+  speakerLabel: string;
+  message: string;
+}
+
+/**
+ * Resolves NAÏA's short contextual prompt shown beside a locked diegetic terminal
+ * before and during the key-item scan ritual.
+ */
+export function getKeyGateNaiaPrompt(
+  keyItem: InventoryItem,
+  phase: 'locked' | 'scanning'
+): KeyGateNaiaPrompt {
+  if (phase === 'scanning') {
+    return {
+      emotion: 'happy',
+      speakerLabel: 'NAÏA · Validé',
+      message: keyItem.gateScanningMessage ?? 'Accès autorisé ! Ouverture du terminal…',
+    };
+  }
+
+  return {
+    emotion: 'neutral',
+    speakerLabel: 'NAÏA',
+    message:
+      keyItem.gateLockedMessage ??
+      (keyItem.holderName
+        ? `Parfait, vous avez le badge de ${keyItem.holderName} ! Passez-le sur le capteur à droite pour ouvrir le terminal.`
+        : `Parfait, vous avez ${keyItem.shortLabel} ! Passez-le sur le capteur pour ouvrir le terminal.`),
+  };
+}
+
+
 
 
 

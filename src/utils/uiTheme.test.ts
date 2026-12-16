@@ -84,11 +84,11 @@ test('src/index.css places -webkit-backdrop-filter before backdrop-filter so pro
 test('Salle 1 (tablet, holotable) and Salle 2–4 stations resolve HD illustrated console bezels', () => {
   assert.equal(
     getStationChassisTheme('tablet').illustratedBezel?.src,
-    '/v2/instruments/console-tablet-frame.webp?v=3'
+    '/v2/instruments/console-tablet-frame.webp?v=5'
   );
   assert.equal(
     getStationChassisTheme('tablet', true).illustratedBezel?.src,
-    '/v2/instruments/console-tablet-frame.webp?v=3'
+    '/v2/instruments/console-tablet-frame.webp?v=5'
   );
   assert.equal(
     getStationChassisTheme('holotable').illustratedBezel?.src,

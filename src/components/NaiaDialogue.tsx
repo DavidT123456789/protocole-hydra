@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useId, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { Lightbulb, Target, AudioLines, Square, CheckCircle2 } from 'lucide-react';
+import { Lightbulb, Target, CheckCircle2 } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { soundManager } from '../utils/soundManager';
 import { getLevelHint } from '../constants';
@@ -10,6 +10,7 @@ import { EASE_OUT_EXPO } from '../utils/motion';
 import { getNaiaEmotionTheme, type NaiaEmotion } from '../utils/naiaTheme';
 import { useNaiaSpeech } from '../utils/useNaiaSpeech';
 import { NaiaAvatar } from './NaiaAvatar';
+import SpeechListenButton, { getSpeechToneForEmotion } from './SpeechListenButton';
 import TypewriterNode from './TypewriterNode';
 
 export { NaiaAvatar } from './NaiaAvatar';
@@ -419,29 +420,42 @@ export default function NaiaDialogue({
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex items-center gap-2 font-mono">
         <span
-          className={`text-[10px] font-bold uppercase tracking-[0.14em] [word-spacing:-0.3em] transition-colors duration-300 ${currentTheme.tag}`}
+          className={`text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.16em] [word-spacing:-0.3em] transition-colors duration-300 ${currentTheme.tag}`}
         >
           {speakerLabel}
         </span>
 
-        {isSpeaking && (
-          <span
-            className={`inline-flex items-end gap-[2px] h-2.5 ${currentTheme.tag}`}
-            aria-label="Lecture vocale en cours"
-          >
-            <span
-              className="w-[2px] h-full rounded-full bg-current naia-eq-bar"
-              style={{ animationDelay: '0s' }}
+        {speechAvailable ? (
+          <>
+            <span className="text-white/20 text-xs select-none" aria-hidden="true">·</span>
+            <SpeechListenButton
+              isSpeaking={isSpeaking}
+              isMuted={isAudioMuted}
+              onToggle={handleToggleSpeech}
+              targetLabel="NAÏA"
+              tone={getSpeechToneForEmotion(effectiveEmotion)}
             />
+          </>
+        ) : (
+          isSpeaking && (
             <span
-              className="w-[2px] h-full rounded-full bg-current naia-eq-bar"
-              style={{ animationDelay: '0.18s' }}
-            />
-            <span
-              className="w-[2px] h-full rounded-full bg-current naia-eq-bar"
-              style={{ animationDelay: '0.36s' }}
-            />
-          </span>
+              className={`inline-flex items-end gap-[2px] h-2.5 ${currentTheme.tag}`}
+              aria-label="Lecture vocale en cours"
+            >
+              <span
+                className="w-[2px] h-full rounded-full bg-current naia-eq-bar"
+                style={{ animationDelay: '0s' }}
+              />
+              <span
+                className="w-[2px] h-full rounded-full bg-current naia-eq-bar"
+                style={{ animationDelay: '0.18s' }}
+              />
+              <span
+                className="w-[2px] h-full rounded-full bg-current naia-eq-bar"
+                style={{ animationDelay: '0.36s' }}
+              />
+            </span>
+          )
         )}
       </div>
 
@@ -497,74 +511,77 @@ export default function NaiaDialogue({
         transition={{ duration: 0.3, ease: EASE_OUT_EXPO }}
         className="w-full font-sans scroll-mt-20"
       >
-        <div
-          className={`relative rounded-2xl bg-[#10141c]/88 bd-chassis border ${currentTheme.deckBorder} overflow-hidden transition-colors duration-300`}
-        >
-          {/* Top specular hairline */}
-          <div
-            aria-hidden="true"
-            className={`pointer-events-none absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent ${currentTheme.deckTopLine} to-transparent`}
-          />
+        <div className="relative flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4">
+          {/* Free-floating NAÏA outside her dialogue chassis */}
+          <motion.div
+            key={activeChannel}
+            initial={prefersReducedMotion ? false : { scale: 0.94 }}
+            animate={{ scale: 1 }}
+            transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
+            className="shrink-0 self-start sm:self-center pl-2 sm:pl-0 -mb-3 sm:mb-0 relative z-20"
+          >
+            <NaiaAvatar
+              emotion={effectiveEmotion}
+              size="xl"
+              isSpeaking={isSpeaking}
+              isMuted={isAudioMuted}
+              tooltipBoundaryRef={rootRef}
+              onToggleSpeech={speechAvailable ? handleToggleSpeech : undefined}
+              statusNote={activeChannel === 'briefing' ? avatarStatusNote : undefined}
+            />
+          </motion.div>
 
-          {/* Subtle emotion-matched atmospheric sheen */}
-          <div
-            aria-hidden="true"
-            className={`pointer-events-none absolute inset-0 ${currentTheme.deckSheen}`}
-          />
-
-          <div className="relative z-10 flex flex-col lg:flex-row lg:items-stretch">
-            {/* Left Floating NAÏA + Center Dialogue */}
+          <div className="flex-1 min-w-0">
             <div
-              onClick={() => {
-                if (activeChannel === 'briefing' && isTyping) {
-                  setSkipRequested(true);
-                  setIsTyping(false);
-                }
-              }}
-              className={`flex-1 min-w-0 flex items-start sm:items-center gap-3.5 sm:gap-4 px-4 py-3 sm:px-5 sm:py-3.5 ${
-                activeChannel === 'briefing' && isTyping ? 'cursor-pointer' : ''
-              }`}
+              className={`relative rounded-2xl bg-[#10141c]/88 bd-chassis border ${currentTheme.deckBorder} overflow-hidden transition-colors duration-300`}
             >
-              <motion.div
-                key={activeChannel}
-                initial={prefersReducedMotion ? false : { scale: 0.94 }}
-                animate={{ scale: 1 }}
-                transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
-                className="shrink-0 pl-0.5"
-              >
-                <NaiaAvatar
-                  emotion={effectiveEmotion}
-                  size="md"
-                  isSpeaking={isSpeaking}
-                  isMuted={isAudioMuted}
-                  tooltipBoundaryRef={rootRef}
-                  onToggleSpeech={speechAvailable ? handleToggleSpeech : undefined}
-                  statusNote={activeChannel === 'briefing' ? avatarStatusNote : undefined}
-                />
-              </motion.div>
-
-              <div className="flex-1 min-w-0 flex flex-col gap-1.5">
-                {speakerHeaderBar}
-                {speechBody}
-              </div>
-            </div>
-
-            {/* Right Integrated Action Zone (Lives / Status + Primary Tactical CTA) */}
-            {deckActionSlot && (
+              {/* Top specular hairline */}
               <div
-                className={`shrink-0 lg:w-[276px] xl:w-[296px] flex flex-col justify-center gap-2 px-4 py-3 sm:px-5 lg:py-3.5 border-t lg:border-t-0 lg:border-l ${currentTheme.deckDivider} bg-slate-900/35`}
-              >
-                {deckActionSlot}
-              </div>
-            )}
-          </div>
+                aria-hidden="true"
+                className={`pointer-events-none absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent ${currentTheme.deckTopLine} to-transparent`}
+              />
 
-          {/* Optional integrated footer strip (e.g. "Le saviez-vous ?" on Actes II & III) */}
-          {deckFooterSlot && (
-            <div className="relative z-10 border-t border-white/[0.07] bg-slate-950/50 px-4 py-2 sm:px-5">
-              {deckFooterSlot}
+              {/* Subtle emotion-matched atmospheric sheen */}
+              <div
+                aria-hidden="true"
+                className={`pointer-events-none absolute inset-0 ${currentTheme.deckSheen}`}
+              />
+
+              <div className="relative z-10 flex flex-col lg:flex-row lg:items-stretch">
+                {/* Left Dialogue Pane */}
+                <div
+                  onClick={() => {
+                    if (activeChannel === 'briefing' && isTyping) {
+                      setSkipRequested(true);
+                      setIsTyping(false);
+                    }
+                  }}
+                  className={`flex-1 min-w-0 flex flex-col gap-1.5 px-4 py-3.5 sm:px-5 sm:py-4 ${
+                    activeChannel === 'briefing' && isTyping ? 'cursor-pointer' : ''
+                  }`}
+                >
+                  {speakerHeaderBar}
+                  {speechBody}
+                </div>
+
+                {/* Right Integrated Action Zone (Lives / Status + Primary Tactical CTA) */}
+                {deckActionSlot && (
+                  <div
+                    className={`shrink-0 lg:w-[276px] xl:w-[296px] flex flex-col justify-center gap-2 px-4 py-3 sm:px-5 lg:py-3.5 border-t lg:border-t-0 lg:border-l ${currentTheme.deckDivider} bg-slate-900/35`}
+                  >
+                    {deckActionSlot}
+                  </div>
+                )}
+              </div>
+
+              {/* Optional integrated footer strip (e.g. "Le saviez-vous ?" on Actes II & III) */}
+              {deckFooterSlot && (
+                <div className="relative z-10 border-t border-white/[0.07] bg-slate-950/50 px-4 py-2 sm:px-5">
+                  {deckFooterSlot}
+                </div>
+              )}
             </div>
-          )}
+          </div>
         </div>
       </motion.div>
     );
@@ -621,38 +638,14 @@ export default function NaiaDialogue({
       );
 
       const audioToggleBtn = speechAvailable ? (
-        <button
-          type="button"
-          onClick={handleToggleSpeech}
-          aria-pressed={isSpeaking}
-          aria-label={
-            isAudioMuted
-              ? 'Son coupé : activez le son pour écouter NAÏA'
-              : isSpeaking
-              ? 'Arrêter la lecture vocale'
-              : 'Écouter le message de NAÏA'
-          }
-          title={
-            isAudioMuted
-              ? 'Activez le son pour écouter NAÏA'
-              : isSpeaking
-              ? 'Arrêter la lecture'
-              : 'Écouter NAÏA'
-          }
-          className={`p-1 rounded-md transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 ${currentTheme.audioFocusRing} ${
-            isAudioMuted
-              ? 'text-slate-600 hover:text-slate-400'
-              : isSpeaking
-              ? currentTheme.audioActive
-              : `text-slate-400 ${currentTheme.audioHover} hover:bg-white/10`
-          }`}
-        >
-          {isSpeaking ? (
-            <Square className="w-3 h-3 fill-current" />
-          ) : (
-            <AudioLines className="w-3.5 h-3.5" />
-          )}
-        </button>
+        <SpeechListenButton
+          compact
+          isSpeaking={isSpeaking}
+          isMuted={isAudioMuted}
+          onToggle={handleToggleSpeech}
+          targetLabel="NAÏA"
+          tone={getSpeechToneForEmotion(effectiveEmotion)}
+        />
       ) : null;
 
       const dockedCompanion = isLeftDocked ? (

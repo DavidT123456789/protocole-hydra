@@ -43,10 +43,10 @@ test('getRoomAssetUrls phase filtering isolates alert vs stabilized planes clean
   assert.ok(alertOnly.includes('/v2/rooms/salle1/near-alert.webp?v=3'));
   assert.ok(alertOnly.includes('/v2/rooms/salle1/drawer-desk-front.webp?v=3'));
   assert.ok(alertOnly.includes('/v2/rooms/salle1/drawer-desk-open.webp?v=3'));
-  assert.ok(alertOnly.includes('/v2/rooms/salle1/tablet-off.webp?v=9'));
-  assert.ok(alertOnly.includes('/v2/rooms/salle1/tablet-alert.webp?v=12'));
-  assert.ok(alertOnly.includes('/v2/rooms/salle1/tablet-cyan.webp?v=12'));
-  assert.ok(alertOnly.includes('/v2/rooms/salle1/tablet-tactical.webp?v=12'));
+  assert.ok(alertOnly.includes('/v2/rooms/salle1/tablet-off.webp?v=18'));
+  assert.ok(alertOnly.includes('/v2/rooms/salle1/tablet-alert.webp?v=18'));
+  assert.ok(alertOnly.includes('/v2/rooms/salle1/tablet-cyan.webp?v=18'));
+  assert.ok(alertOnly.includes('/v2/rooms/salle1/tablet-tactical.webp?v=18'));
   assert.ok(alertOnly.includes('/v2/rooms/salle1/prop-badge-clara.webp?v=2'));
   assert.ok(alertOnly.includes('/v2/items/badge-clara.webp?v=2'));
   assert.ok(!alertOnly.includes('/v2/rooms/salle1/far-stabilized.webp?v=5'));
@@ -171,7 +171,7 @@ test('getRoomAssetUrls preloads all physical instrument WebPs in salle1 and sall
   const salle3Urls = getRoomAssetUrls(ROOM_CONFIGS.salle3, 'alert');
 
   const expectedSalle1Instruments = [
-    '/v2/instruments/console-tablet-frame.webp?v=3',
+    '/v2/instruments/console-tablet-frame.webp?v=5',
     '/v2/instruments/console-holotable-slate-4x3.webp',
     '/v2/instruments/holo-city-map.webp',
     '/v2/instruments/flowmeter-inline.webp',

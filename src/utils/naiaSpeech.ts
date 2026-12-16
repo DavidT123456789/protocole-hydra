@@ -3,11 +3,17 @@ import type { NaiaEmotion } from './naiaTheme';
 
 export type NaiaSpeechEmotion = NaiaEmotion;
 
-export interface RankedFrenchVoice {
-  voice: SpeechSynthesisVoice;
+export type SpeechPersona = 'naia' | 'hydra';
+
+export type SpeechVoiceCandidate = Pick<SpeechSynthesisVoice, 'name' | 'voiceURI' | 'lang'>;
+
+export interface RankedVoiceCandidate<T extends SpeechVoiceCandidate = SpeechSynthesisVoice> {
+  voice: T;
   score: number;
   isNatural: boolean;
 }
+
+export type RankedFrenchVoice = RankedVoiceCandidate<SpeechSynthesisVoice>;
 
 export interface SpeechSegment {
   text: string;
@@ -108,6 +114,11 @@ const MALE_VOICE_NAMES = [
 
 const ANDROID_FEMALE_CODES = ['fr-fr-x-fra', 'fr-fr-x-frc', 'fr-ca-x-caa', 'fr-ca-x-cac'];
 
+const MALE_VOICE_REGEXES = MALE_VOICE_NAMES.map((male) => {
+  const escaped = male.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(^|[^a-z])${escaped}([^a-z]|$)`);
+});
+
 function normalizeForMatch(value: string): string {
   return value
     .normalize('NFD')
@@ -115,7 +126,7 @@ function normalizeForMatch(value: string): string {
     .toLowerCase();
 }
 
-export function isNaturalFrenchVoice(voice: SpeechSynthesisVoice): boolean {
+export function isNaturalFrenchVoice(voice: SpeechVoiceCandidate): boolean {
   const norm = normalizeForMatch(`${voice.name} ${voice.voiceURI}`);
   return (
     norm.includes('natural') ||
@@ -129,7 +140,11 @@ export function isNaturalFrenchVoice(voice: SpeechSynthesisVoice): boolean {
   );
 }
 
-function scoreFrenchVoice(voice: SpeechSynthesisVoice): RankedFrenchVoice {
+function matchesMaleVoice(combined: string): boolean {
+  return MALE_VOICE_REGEXES.some((re) => re.test(combined));
+}
+
+function scoreFrenchVoice(voice: SpeechVoiceCandidate, persona: SpeechPersona = 'naia'): number {
   const normName = normalizeForMatch(voice.name);
   const normUri = normalizeForMatch(voice.voiceURI);
   const combined = `${normName} ${normUri}`;
@@ -160,26 +175,36 @@ function scoreFrenchVoice(voice: SpeechSynthesisVoice): RankedFrenchVoice {
   if (combined.includes('compact')) score -= 18;
   if (combined.includes('desktop')) score -= 12;
 
-  // Match known French female voice names (best persona fit for NAÏA)
-  for (const [name, weight] of PREMIUM_FEMALE_WEIGHTS) {
-    if (normName.includes(name) || normUri.includes(name)) {
-      score += weight;
-      break;
+  const matchedFemaleWeight = PREMIUM_FEMALE_WEIGHTS.find(
+    ([name]) => normName.includes(name) || normUri.includes(name)
+  )?.[1];
+  const isAndroidFemale = ANDROID_FEMALE_CODES.some((code) => combined.includes(code));
+  const isMaleVoice = matchesMaleVoice(combined);
+
+  if (persona === 'hydra') {
+    if (isMaleVoice) {
+      score += 190;
+      if (hasNeural || hasGoogle || hasSiri) {
+        score += 30;
+      }
     }
-  }
+    if (matchedFemaleWeight !== undefined || isAndroidFemale) {
+      score -= 40;
+    }
+  } else {
+    // Match known French female voice names (best persona fit for NAÏA)
+    if (matchedFemaleWeight !== undefined) {
+      score += matchedFemaleWeight;
+    }
 
-  if (ANDROID_FEMALE_CODES.some((code) => combined.includes(code))) {
-    score += 110;
-  }
+    if (isAndroidFemale) {
+      score += 110;
+    }
 
-  // Rank male voices below female voices (still kept as fallback)
-  if (
-    MALE_VOICE_NAMES.some((male) => {
-      const escaped = male.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      return new RegExp(`(^|[^a-z])${escaped}([^a-z]|$)`).test(combined);
-    })
-  ) {
-    score -= 55;
+    // Rank male voices below female voices (still kept as fallback)
+    if (isMaleVoice) {
+      score -= 55;
+    }
   }
 
   // Locale preference (fr-FR preferred for French curriculum context)
@@ -187,27 +212,76 @@ function scoreFrenchVoice(voice: SpeechSynthesisVoice): RankedFrenchVoice {
   else if (lang === 'fr-be' || lang === 'fr-ch') score += 12;
   else if (lang === 'fr-ca') score += 8;
 
-  return {
-    voice,
-    score,
-    isNatural: isNaturalFrenchVoice(voice),
-  };
+  return score;
 }
 
-export function pickNaiaVoice(): RankedFrenchVoice | null {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
-  const rawVoices = window.speechSynthesis.getVoices();
-  if (!rawVoices.length) return null;
+export function selectSpeechVoiceFromList<T extends SpeechVoiceCandidate>(
+  voices: ReadonlyArray<T>,
+  persona: SpeechPersona = 'naia'
+): RankedVoiceCandidate<T> | null {
+  if (!voices.length) return null;
 
-  let best: RankedFrenchVoice | null = null;
-  for (const v of rawVoices) {
+  let best: RankedVoiceCandidate<T> | null = null;
+  for (const v of voices) {
     if (!v.lang || !v.lang.toLowerCase().startsWith('fr')) continue;
-    const candidate = scoreFrenchVoice(v);
+    const candidate: RankedVoiceCandidate<T> = {
+      voice: v,
+      score: scoreFrenchVoice(v, persona),
+      isNatural: isNaturalFrenchVoice(v),
+    };
     if (!best || candidate.score > best.score) {
       best = candidate;
     }
   }
   return best;
+}
+
+let cachedSpeechVoices: Partial<Record<SpeechPersona, RankedFrenchVoice | null>> = {};
+let voicesWarmupRegistered = false;
+let voicesWarmupRetryScheduled = false;
+
+export function pickSpeechVoice(persona: SpeechPersona = 'naia'): RankedFrenchVoice | null {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+  const rawVoices = window.speechSynthesis.getVoices();
+  if (!rawVoices.length) return null;
+
+  if (persona in cachedSpeechVoices) {
+    return cachedSpeechVoices[persona] ?? null;
+  }
+
+  const chosen = selectSpeechVoiceFromList(rawVoices, persona);
+  cachedSpeechVoices[persona] = chosen;
+  return chosen;
+}
+
+export function warmUpSpeechVoices(): void {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+
+  if (!voicesWarmupRegistered) {
+    voicesWarmupRegistered = true;
+    window.speechSynthesis.addEventListener?.('voiceschanged', () => {
+      cachedSpeechVoices = {};
+      pickSpeechVoice('naia');
+      pickSpeechVoice('hydra');
+    });
+  }
+
+  pickSpeechVoice('naia');
+  pickSpeechVoice('hydra');
+
+  if (!voicesWarmupRetryScheduled && window.speechSynthesis.getVoices().length === 0) {
+    voicesWarmupRetryScheduled = true;
+    setTimeout(() => {
+      voicesWarmupRetryScheduled = false;
+      cachedSpeechVoices = {};
+      pickSpeechVoice('naia');
+      pickSpeechVoice('hydra');
+    }, 250);
+  }
+}
+
+export function pickNaiaVoice(): RankedFrenchVoice | null {
+  return pickSpeechVoice('naia');
 }
 
 /**
@@ -432,11 +506,30 @@ export function buildSpeechSegments(blocks: string[]): SpeechSegment[] {
   return segments;
 }
 
-function getProsodyForEmotion(
+export function getProsodyForSpeech(
   emotion: NaiaSpeechEmotion,
   isNatural: boolean,
-  segment: SpeechSegment
+  segment: SpeechSegment,
+  persona: SpeechPersona = 'naia'
 ): { rate: number; pitch: number } {
+  if (persona === 'hydra') {
+    const base =
+      emotion === 'happy'
+        ? { rate: isNatural ? 0.98 : 0.95, pitch: isNatural ? 0.94 : 0.91 }
+        : { rate: isNatural ? 0.96 : 0.92, pitch: isNatural ? 0.87 : 0.82 };
+
+    const rate = base.rate;
+    let pitch = base.pitch;
+    if (segment.isQuestion) {
+      pitch += 0.01;
+    }
+
+    return {
+      rate: Math.max(0.85, Math.min(1.05, rate)),
+      pitch: Math.max(0.78, Math.min(1.0, pitch)),
+    };
+  }
+
   // Neural/Online voices sound cleanest very close to 1.0 pitch;
   // classic local OS voices benefit from a subtle warmth lift.
   const baseProfiles: Record<NaiaSpeechEmotion, { rate: number; pitch: number }> = isNatural
@@ -513,11 +606,13 @@ class NaiaSpeechEngine {
   speak({
     blocks,
     emotion = 'neutral',
+    persona = 'naia',
     onStart,
     onEnd,
   }: {
     blocks: string[];
     emotion?: NaiaSpeechEmotion;
+    persona?: SpeechPersona;
     onStart?: () => void;
     onEnd?: () => void;
   }): boolean {
@@ -526,7 +621,7 @@ class NaiaSpeechEngine {
     const segments = buildSpeechSegments(blocks);
     if (!segments.length) return false;
 
-    const chosen = pickNaiaVoice();
+    const chosen = pickSpeechVoice(persona);
     this.stop(true);
 
     const currentSession = this.sessionId;
@@ -558,7 +653,7 @@ class NaiaSpeechEngine {
         utterance.lang = 'fr-FR';
       }
 
-      const prosody = getProsodyForEmotion(emotion, chosen?.isNatural ?? false, segment);
+      const prosody = getProsodyForSpeech(emotion, chosen?.isNatural ?? false, segment, persona);
       utterance.rate = prosody.rate;
       utterance.pitch = prosody.pitch;
       utterance.volume = 1;

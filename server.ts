@@ -321,10 +321,7 @@ async function startServer() {
     const publicDir = path.resolve(__dirname, "public");
     const staticAssetOpts = {
       setHeaders: (res: Response) => {
-        res.setHeader(
-          "Cache-Control",
-          "public, max-age=86400, stale-while-revalidate=604800"
-        );
+        res.setHeader("Cache-Control", "no-cache");
       },
     };
     app.use("/v2", express.static(path.join(publicDir, "v2"), staticAssetOpts));

@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
-import { ChevronLeft, ChevronRight, FastForward, ArrowRight, Volume2, VolumeX, ArrowLeft, AudioLines, Square } from 'lucide-react';
+import { ChevronLeft, ChevronRight, FastForward, ArrowRight, Volume2, VolumeX, ArrowLeft } from 'lucide-react';
 import type { CinematicSlide, RoomAmbienceMode } from '../types';
 import { NaiaAvatar } from '../../components/NaiaAvatar';
+import SpeechListenButton, { getSpeechToneForEmotion } from '../../components/SpeechListenButton';
 import { soundManager } from '../../utils/soundManager';
 import { getNaiaEmotionTheme } from '../../utils/naiaTheme';
 import { useNaiaSpeech } from '../../utils/useNaiaSpeech';
@@ -114,10 +115,21 @@ export default function CinematicPlayer({
   const handleToggleSpeech = useCallback(
     (e?: React.MouseEvent | React.KeyboardEvent) => {
       e?.stopPropagation();
-      if (!currentSlide || currentSlide.speaker !== 'naia') return;
+      if (!currentSlide) return;
+      if (currentSlide.speaker === 'hydra') {
+        toggleSpeech({
+          id: currentSlide.id,
+          blocks: [currentSlide.text],
+          emotion: currentSlide.hydraTone === 'synced' ? 'happy' : 'alert',
+          persona: 'hydra',
+        });
+        return;
+      }
       toggleSpeech({
+        id: currentSlide.id,
         blocks: [currentSlide.text],
         emotion: currentSlide.emotion ?? 'neutral',
+        persona: 'naia',
       });
     },
     [currentSlide, toggleSpeech]
@@ -245,10 +257,16 @@ export default function CinematicPlayer({
   const naiaTheme = getNaiaEmotionTheme(naiaEmotion);
 
   const cardSurfaceClass = isHydraSynced
-    ? 'bg-slate-950/85 border-emerald-400/40'
+    ? 'bg-[#101916]/90 bd-chassis border-emerald-400/40'
     : isHydra
-    ? 'bg-slate-950/88 border-rose-500/35'
+    ? 'bg-[#1a1014]/90 bd-chassis border-rose-500/40'
     : naiaTheme.cinematicSurface;
+
+  const cardTopLineClass = isHydraSynced
+    ? 'via-emerald-400/55'
+    : isHydra
+    ? 'via-rose-500/55'
+    : naiaTheme.deckTopLine;
 
   const speakerKickerClass = isHydraSynced
     ? 'text-emerald-300'
@@ -427,7 +445,7 @@ export default function CinematicPlayer({
       <footer className="relative z-10 w-full max-w-4xl mx-auto px-4 sm:px-6 pb-5 sm:pb-7">
         <div className="relative flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4">
           {/* Free-floating NAÏA outside her dialogue bubble (vanishes when HYDRA takes over) */}
-          <AnimatePresence>
+          <AnimatePresence mode="popLayout">
             {currentSlide.speaker === 'naia' && (
               <motion.div
                 key="cinematic-naia-companion"
@@ -459,9 +477,15 @@ export default function CinematicPlayer({
 
           <div className="flex-1 min-w-0">
             <div
-              className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 backdrop-blur-xl border shadow-[0_24px_60px_rgba(0,0,0,0.75)] flex flex-col sm:flex-row items-start sm:items-center gap-4 transition-colors duration-300 ${cardSurfaceClass}`}
+              className={`relative overflow-hidden rounded-2xl p-4 sm:p-5 border flex flex-col sm:flex-row items-start sm:items-center gap-4 transition-colors duration-300 ${cardSurfaceClass}`}
             >
-              <div className="flex-1 min-w-0 w-full">
+              {/* Top specular hairline */}
+              <div
+                aria-hidden="true"
+                className={`pointer-events-none absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent ${cardTopLineClass} to-transparent`}
+              />
+
+              <div className="relative z-10 flex-1 min-w-0 w-full">
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.div
                     key={currentSlide.id}
@@ -471,15 +495,9 @@ export default function CinematicPlayer({
                     transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
                     className="flex flex-col sm:flex-row items-start sm:items-center gap-4"
                   >
-                    {/* Internal mechanical portrait reserved for HYDRA terminal intrusion */}
+                    {/* Frameless diegetic emblem for HYDRA terminal intrusion */}
                     {isHydra && (
-                      <div
-                        className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl overflow-hidden shrink-0 border-2 shadow-lg bg-slate-900/90 p-1.5 flex items-center justify-center ${
-                          isHydraSynced
-                            ? 'border-emerald-400/60 shadow-emerald-950/60'
-                            : 'border-rose-500/55 shadow-rose-950/60'
-                        }`}
-                      >
+                      <div className="w-12 h-12 sm:w-14 sm:h-14 shrink-0 flex items-center justify-center">
                         {!portraitErrors[hydraPortraitUrl] ? (
                           <img
                             src={hydraPortraitUrl}
@@ -491,7 +509,11 @@ export default function CinematicPlayer({
                                 [hydraPortraitUrl]: true,
                               }))
                             }
-                            className="w-full h-full object-contain drop-shadow-[0_4px_8px_rgba(0,0,0,0.65)]"
+                            className={`w-full h-full object-contain ${
+                              isHydraSynced
+                                ? 'drop-shadow-[0_4px_14px_rgba(52,211,153,0.35)]'
+                                : 'drop-shadow-[0_4px_14px_rgba(244,63,94,0.35)]'
+                            }`}
                           />
                         ) : (
                           <span
@@ -513,44 +535,22 @@ export default function CinematicPlayer({
                         >
                           {currentSlide.speakerLabel}
                         </span>
-                        {currentSlide.speaker === 'naia' && speechAvailable && (
+                        {speechAvailable && (
                           <>
                             <span className="text-white/20 text-xs select-none" aria-hidden="true">·</span>
-                            <button
-                              type="button"
-                              onClick={handleToggleSpeech}
-                              aria-pressed={isSpeaking}
-                              aria-label={
-                                isMuted
-                                  ? 'Son coupé : activez le son pour écouter NAÏA'
-                                  : isSpeaking
-                                  ? 'Arrêter la lecture vocale'
-                                  : 'Écouter NAÏA'
+                            <SpeechListenButton
+                              isSpeaking={isSpeaking}
+                              isMuted={isMuted}
+                              onToggle={handleToggleSpeech}
+                              targetLabel={isHydra ? 'HYDRA' : 'NAÏA'}
+                              tone={
+                                isHydraSynced
+                                  ? 'emerald'
+                                  : isHydra
+                                  ? 'rose'
+                                  : getSpeechToneForEmotion(naiaEmotion)
                               }
-                              title={
-                                isMuted
-                                  ? 'Activez le son pour écouter NAÏA'
-                                  : isSpeaking
-                                  ? 'Arrêter la lecture'
-                                  : 'Écouter NAÏA'
-                              }
-                              className={`inline-flex items-center gap-1.5 px-1.5 py-0.5 -my-0.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
-                                isMuted
-                                  ? 'text-slate-500 hover:text-slate-400'
-                                  : isSpeaking
-                                  ? naiaTheme.audioActive
-                                  : `text-slate-400 ${naiaTheme.audioHover} hover:bg-white/[0.06]`
-                              }`}
-                            >
-                              {isSpeaking ? (
-                                <Square className="w-2.5 h-2.5 fill-current" />
-                              ) : (
-                                <AudioLines className="w-3.5 h-3.5" />
-                              )}
-                              <span className="hidden sm:inline">
-                                {isSpeaking ? 'Arrêter' : 'Écouter'}
-                              </span>
-                            </button>
+                            />
                           </>
                         )}
                         <span className="sm:hidden text-[11px] font-mono text-slate-400 ml-auto tabular-nums">
@@ -566,7 +566,7 @@ export default function CinematicPlayer({
               </div>
 
               {/* Action Buttons (always mounted so rapid clicks never hit a frozen exiting button or drop focus) */}
-              <div className="w-full sm:w-auto shrink-0 flex items-center gap-1.5">
+              <div className="relative z-10 w-full sm:w-auto shrink-0 flex items-center gap-1.5">
                 {safeIndex > 0 && (
                   <button
                     type="button"

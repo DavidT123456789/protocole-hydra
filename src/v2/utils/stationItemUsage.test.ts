@@ -8,6 +8,7 @@ import {
   resolvePersistentScannedTargets,
   resolveRoomScannerCost,
   selectNextScannerTargetItem,
+  getKeyGateNaiaPrompt,
 } from './stationItemUsage.ts';
 import { ACT1_HOTSPOTS, ACT1_ITEMS } from '../data/act1Data.ts';
 import { SALLE2_HOTSPOTS, SALLE2_ITEMS } from '../data/act2CoreData.ts';
@@ -409,6 +410,57 @@ describe('stationItemUsage', () => {
         );
       }
     }
+  });
+
+  it('resolves NAÏA lock-gate prompts for locked and scanning states with badge-specific copy and fallbacks', () => {
+    const badge = ACT1_ITEMS.find((i) => i.id === 'badge-clara')!;
+
+    const locked = getKeyGateNaiaPrompt(badge, 'locked');
+    assert.equal(locked.emotion, 'neutral');
+    assert.equal(locked.speakerLabel, 'NAÏA');
+    assert.match(locked.message, /badge de Clara/i);
+    assert.match(locked.message, /capteur/i);
+
+    const scanning = getKeyGateNaiaPrompt(badge, 'scanning');
+    assert.equal(scanning.emotion, 'happy');
+    assert.equal(scanning.speakerLabel, 'NAÏA · Validé');
+    assert.match(scanning.message, /Accès autorisé/i);
+
+    const genericWithHolder = getKeyGateNaiaPrompt(
+      {
+        ...badge,
+        holderName: 'Marc',
+        gateLockedMessage: undefined,
+        gateScanningMessage: undefined,
+      },
+      'locked'
+    );
+    assert.equal(genericWithHolder.emotion, 'neutral');
+    assert.equal(genericWithHolder.speakerLabel, 'NAÏA');
+    assert.match(genericWithHolder.message, /badge de Marc/i);
+
+    const genericWithoutHolder = getKeyGateNaiaPrompt(
+      {
+        ...badge,
+        shortLabel: 'Clé magnétique',
+        holderName: undefined,
+        gateLockedMessage: undefined,
+        gateScanningMessage: undefined,
+      },
+      'locked'
+    );
+    assert.match(genericWithoutHolder.message, /Clé magnétique/);
+
+    const genericScanning = getKeyGateNaiaPrompt(
+      {
+        ...badge,
+        gateScanningMessage: undefined,
+      },
+      'scanning'
+    );
+    assert.equal(genericScanning.emotion, 'happy');
+    assert.equal(genericScanning.speakerLabel, 'NAÏA · Validé');
+    assert.match(genericScanning.message, /Ouverture du terminal/i);
   });
 });
 

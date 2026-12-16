@@ -611,6 +611,22 @@ export function DepthPlaneContainer({
         const transitionClass = prefersReducedMotion
           ? ''
           : 'transition-[opacity,filter] duration-200 ease-out';
+        const glowTransitionClass = prefersReducedMotion
+          ? ''
+          : 'transition-opacity duration-300 ease-out';
+        const quad = hotspot.hoverScreenQuad;
+        const svgQuad = quad
+          ? buildCoverAlignedSvgQuad(
+              quad.points,
+              quad.sourceAspectRatio,
+              quad.cornerRadius
+            )
+          : null;
+        const safeHotspotId = hotspot.id.replace(/[^a-zA-Z0-9_-]/g, '-');
+        const deskGlowAlertId = `${svgIdPrefix}-desk-alert-${safeHotspotId}`;
+        const deskGlowActiveId = `${svgIdPrefix}-desk-active-${safeHotspotId}`;
+        const deskGlowCompletedId = `${svgIdPrefix}-desk-completed-${safeHotspotId}`;
+        const ambientGlassId = `${svgIdPrefix}-ambient-glass-${safeHotspotId}`;
 
         return (
           <div
@@ -620,6 +636,66 @@ export function DepthPlaneContainer({
             data-screen-state={screenState}
             className="absolute inset-0 pointer-events-none select-none z-[15]"
           >
+            {/* Dynamic state-colored desk reflection on the brushed-steel surface (contact shadow lives on tablet-off) */}
+            {svgQuad && (
+              <svg
+                viewBox={svgQuad.viewBox}
+                preserveAspectRatio={svgQuad.preserveAspectRatio}
+                style={{ mixBlendMode: 'screen' }}
+                className="absolute inset-0 w-full h-full pointer-events-none"
+              >
+                <defs>
+                  <radialGradient id={deskGlowAlertId} cx="48%" cy="42%" r="52%">
+                    <stop offset="0%" stopColor="#fbbf24" stopOpacity="0.32" />
+                    <stop offset="48%" stopColor="#f59e0b" stopOpacity="0.14" />
+                    <stop offset="100%" stopColor="#f59e0b" stopOpacity="0" />
+                  </radialGradient>
+                  <radialGradient id={deskGlowActiveId} cx="48%" cy="42%" r="52%">
+                    <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.36" />
+                    <stop offset="48%" stopColor="#22d3ee" stopOpacity="0.16" />
+                    <stop offset="100%" stopColor="#22d3ee" stopOpacity="0" />
+                  </radialGradient>
+                  <radialGradient id={deskGlowCompletedId} cx="48%" cy="42%" r="52%">
+                    <stop offset="0%" stopColor="#34d399" stopOpacity="0.34" />
+                    <stop offset="48%" stopColor="#10b981" stopOpacity="0.15" />
+                    <stop offset="100%" stopColor="#10b981" stopOpacity="0" />
+                  </radialGradient>
+                </defs>
+                <g transform="translate(10.5 52.1) rotate(-12.2)">
+                  <ellipse
+                    cx="0"
+                    cy="0"
+                    rx="6.9"
+                    ry="1.95"
+                    fill={`url(#${deskGlowAlertId})`}
+                    className={`${glowTransitionClass} ${
+                      screenState === 'alert' ? 'opacity-100' : 'opacity-0'
+                    }`}
+                  />
+                  <ellipse
+                    cx="0"
+                    cy="0"
+                    rx="6.9"
+                    ry="1.95"
+                    fill={`url(#${deskGlowActiveId})`}
+                    className={`${glowTransitionClass} ${
+                      screenState === 'active' ? 'opacity-100' : 'opacity-0'
+                    }`}
+                  />
+                  <ellipse
+                    cx="0"
+                    cy="0"
+                    rx="6.9"
+                    ry="1.95"
+                    fill={`url(#${deskGlowCompletedId})`}
+                    className={`${glowTransitionClass} ${
+                      screenState === 'completed' ? 'opacity-100' : 'opacity-0'
+                    }`}
+                  />
+                </g>
+              </svg>
+            )}
+
             {/* Always-mounted standby chassis so cross-fades never reveal a blank frame */}
             <img
               src={screens.offSrc}
@@ -666,6 +742,33 @@ export function DepthPlaneContainer({
                   : 'opacity-0'
               }`}
             />
+
+            {/* Single unified soft diagonal glass sheen shared identically across all 4 screen states */}
+            {svgQuad && (
+              <svg
+                viewBox={svgQuad.viewBox}
+                preserveAspectRatio={svgQuad.preserveAspectRatio}
+                style={{ mixBlendMode: 'screen' }}
+                className="absolute inset-0 w-full h-full pointer-events-none"
+              >
+                <defs>
+                  <linearGradient
+                    id={ambientGlassId}
+                    x1="15%"
+                    y1="95%"
+                    x2="88%"
+                    y2="5%"
+                    gradientUnits="objectBoundingBox"
+                  >
+                    <stop offset="0%" stopColor="#d8f0ff" stopOpacity="0" />
+                    <stop offset="46%" stopColor="#d8f0ff" stopOpacity="0.015" />
+                    <stop offset="76%" stopColor="#dff4ff" stopOpacity="0.07" />
+                    <stop offset="100%" stopColor="#e8f7ff" stopOpacity="0.135" />
+                  </linearGradient>
+                </defs>
+                <path d={svgQuad.pathD} fill={`url(#${ambientGlassId})`} />
+              </svg>
+            )}
           </div>
         );
       })}

@@ -3,6 +3,9 @@ import { motion, AnimatePresence } from 'motion/react';
 import { BookOpen, ChevronLeft, ChevronRight, Lock, X } from 'lucide-react';
 import { TERM_DISCOVERY_POINTS, TOTAL_PLAYABLE_LEVELS } from '../constants';
 import { MODAL_BACKDROP_MOTION, MODAL_PANEL_MOTION, EASE_OUT_EXPO } from '../utils/motion';
+import { soundManager } from '../utils/soundManager';
+import { useNaiaSpeech } from '../utils/useNaiaSpeech';
+import SpeechListenButton from './SpeechListenButton';
 import { UI_SURFACES } from '../utils/uiTheme';
 import { TERMS_DICTIONARY } from './TechTerm';
 import {
@@ -17,6 +20,7 @@ interface GlossaryModalProps {
   discoveredTerms: string[];
   isDevMode: boolean;
   level: number;
+  isMuted?: boolean;
   onClose: () => void;
 }
 
@@ -24,8 +28,11 @@ export default function GlossaryModal({
   discoveredTerms,
   isDevMode,
   level,
+  isMuted,
   onClose,
 }: GlossaryModalProps) {
+  const effectiveMuted = isMuted ?? soundManager.isMuted;
+  const { speechAvailable, activeSpeechId, stopSpeech, toggleSpeech } = useNaiaSpeech(effectiveMuted);
   const [filter, setFilter] = useState<GlossaryFilter>('all');
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [zoomedTerm, setZoomedTerm] = useState<string | null>(null);
@@ -67,6 +74,11 @@ export default function GlossaryModal({
     () => (zoomedTerm ? discoveredEntries.find((entry) => entry.term === zoomedTerm) ?? null : null),
     [zoomedTerm, discoveredEntries]
   );
+
+  useEffect(() => {
+    stopSpeech();
+    return () => stopSpeech();
+  }, [filter, zoomedTerm, effectiveMuted, stopSpeech]);
 
   // Capture Escape & Arrow keys while the zoomed illustration overlay is open
   useEffect(() => {
@@ -193,10 +205,20 @@ export default function GlossaryModal({
             <div className="grid sm:grid-cols-2 gap-3">
               {filteredEntries.map(({ term, item, imageSrc, isDiscovered }) =>
                 isDiscovered ? (
-                  <button
+                  <div
                     key={term}
-                    type="button"
+                    role="button"
+                    tabIndex={0}
                     onClick={() => setZoomedTerm(term)}
+                    onKeyDown={(e) => {
+                      if (
+                        (e.key === 'Enter' || e.key === ' ') &&
+                        !(e.target instanceof HTMLButtonElement)
+                      ) {
+                        e.preventDefault();
+                        setZoomedTerm(term);
+                      }
+                    }}
                     aria-label={`Agrandir la fiche ${item.title}`}
                     className={`group p-3.5 rounded-xl ${UI_SURFACES.card} hover:bg-white/[0.06] hover:border-white/[0.16] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 transition-colors flex items-center gap-3.5 text-left cursor-zoom-in`}
                   >
@@ -217,21 +239,41 @@ export default function GlossaryModal({
                       </div>
                     )}
                     <div className="min-w-0 flex-1 flex flex-col gap-1.5 self-start">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <h3 className="text-[13.5px] font-semibold text-white leading-snug">
-                          {item.title}
-                        </h3>
-                        {shouldShowGlossaryTermCode(term, item.title) && (
-                          <span className="font-mono text-[11px] text-emerald-300/85 shrink-0">
-                            {term}
-                          </span>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
+                          <h3 className="text-[13.5px] font-semibold text-white leading-snug">
+                            {item.title}
+                          </h3>
+                          {shouldShowGlossaryTermCode(term, item.title) && (
+                            <span className="font-mono text-[11px] text-emerald-300/85 shrink-0">
+                              {term}
+                            </span>
+                          )}
+                        </div>
+                        {speechAvailable && (
+                          <SpeechListenButton
+                            compact
+                            revealOnHover
+                            isSpeaking={activeSpeechId === `card-${term}`}
+                            isMuted={effectiveMuted}
+                            tone="emerald"
+                            targetLabel={item.title}
+                            onToggle={() =>
+                              toggleSpeech({
+                                id: `card-${term}`,
+                                blocks: [item.title, item.definition],
+                                emotion: 'neutral',
+                                persona: 'naia',
+                              })
+                            }
+                          />
                         )}
                       </div>
                       <p className="text-xs text-slate-300/95 leading-relaxed">
                         {item.definition}
                       </p>
                     </div>
-                  </button>
+                  </div>
                 ) : (
                   <div
                     key={term}
@@ -274,16 +316,37 @@ export default function GlossaryModal({
               exit={{ opacity: 0, scale: 0.96, y: 4 }}
               transition={{ duration: 0.16, ease: EASE_OUT_EXPO }}
               onClick={(e) => e.stopPropagation()}
-              className={`${UI_SURFACES.modal} relative rounded-2xl max-w-lg w-full px-6 pt-5 pb-6 flex flex-col items-center text-center`}
+              className={`${UI_SURFACES.modal} group relative rounded-2xl max-w-lg w-full px-6 pt-5 pb-6 flex flex-col items-center text-center`}
             >
-              <button
-                type="button"
-                onClick={() => setZoomedTerm(null)}
-                aria-label="Fermer l'aperçu agrandi"
-                className={`${UI_SURFACES.iconCloseButton} absolute top-3.5 right-3.5`}
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div className="absolute top-3.5 right-3.5 flex items-center gap-1">
+                {speechAvailable && (
+                  <SpeechListenButton
+                    compact
+                    revealOnHover
+                    isSpeaking={activeSpeechId === `zoom-${zoomedEntry.term}`}
+                    isMuted={effectiveMuted}
+                    tone="emerald"
+                    targetLabel={zoomedEntry.item.title}
+                    className="w-9 h-9 p-0 m-0 rounded-lg"
+                    onToggle={() =>
+                      toggleSpeech({
+                        id: `zoom-${zoomedEntry.term}`,
+                        blocks: [zoomedEntry.item.title, zoomedEntry.item.definition],
+                        emotion: 'neutral',
+                        persona: 'naia',
+                      })
+                    }
+                  />
+                )}
+                <button
+                  type="button"
+                  onClick={() => setZoomedTerm(null)}
+                  aria-label="Fermer l'aperçu agrandi"
+                  className={UI_SURFACES.iconCloseButton}
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
 
               {discoveredTermKeys.length > 1 && (
                 <>

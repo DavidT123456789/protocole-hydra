@@ -153,6 +153,9 @@ export const ACT1_ITEMS: InventoryItem[] = [
     holderPortraitUrl: '/v2/characters/clara-portrait.webp',
     holderName: 'Clara',
     holderRole: 'Ingénieure hydrologie',
+    gateLockedMessage:
+      'Parfait, vous avez le badge de Clara ! Passez-le sur le capteur à droite pour ouvrir la tablette.',
+    gateScanningMessage: 'Accès autorisé ! Voyons ce que cache ce relevé…',
   },
   {
     id: 'note-vannes',
@@ -234,17 +237,17 @@ export const ACT1_HOTSPOTS: RoomHotspot[] = [
     unlockAtLevel: 1,
     hoverScreenQuad: {
       clipPath:
-        'polygon(2.79% 75.34%, 12.16% 73.65%, 13.94% 84.88%, 4.55% 88.36%)',
+        'polygon(3.13% 75.77%, 12.55% 74.82%, 14.66% 84.53%, 5.58% 87.96%)',
       points:
-        '2.79,75.34 12.16,73.65 13.94,84.88 4.55,88.36',
+        '3.13,75.77 12.55,74.82 14.66,84.53 5.58,87.96',
       sourceAspectRatio: 2684 / 1536,
-      cornerRadius: 0.34,
+      cornerRadius: 0.3,
     },
     screenStates: {
-      offSrc: '/v2/rooms/salle1/tablet-off.webp?v=9',
-      lockedHoverSrc: '/v2/rooms/salle1/tablet-alert.webp?v=12',
-      activeSrc: '/v2/rooms/salle1/tablet-cyan.webp?v=12',
-      completedSrc: '/v2/rooms/salle1/tablet-tactical.webp?v=12',
+      offSrc: '/v2/rooms/salle1/tablet-off.webp?v=18',
+      lockedHoverSrc: '/v2/rooms/salle1/tablet-alert.webp?v=18',
+      activeSrc: '/v2/rooms/salle1/tablet-cyan.webp?v=18',
+      completedSrc: '/v2/rooms/salle1/tablet-tactical.webp?v=18',
     },
   },
   {

@@ -16,6 +16,9 @@ import {
 } from 'lucide-react';
 import type { InventoryItem } from '../types';
 import { EASE_IN_OUT, EASE_OUT_EXPO } from '../../utils/motion';
+import { soundManager } from '../../utils/soundManager';
+import { useNaiaSpeech } from '../../utils/useNaiaSpeech';
+import SpeechListenButton, { type SpeechButtonTone } from '../../components/SpeechListenButton';
 import { computeLiftOffset, type Point2D, type RectBounds } from '../utils/pickupChoreography';
 import { linkGlossaryTermsInText } from '../utils/inlineGlossary';
 import { resolveItemSemanticTone } from '../utils/itemVisualTone';
@@ -27,6 +30,7 @@ export interface ItemInspectionShowcaseProps {
   mode: ShowcaseMode;
   /** Exact viewport center of the clicked world prop/hotspot during first-time discovery */
   origin?: Point2D | null;
+  isMuted?: boolean;
   /** Called when user closes or stows the item; passes live hero sprite rect for seamless stow-to-slot handoff */
   onClose: (heroSpriteRect?: RectBounds) => void;
 }
@@ -277,12 +281,20 @@ export default function ItemInspectionShowcase({
   item,
   mode,
   origin = null,
+  isMuted,
   onClose,
 }: ItemInspectionShowcaseProps) {
   const prefersReducedMotion = Boolean(useReducedMotion());
+  const effectiveMuted = isMuted ?? soundManager.isMuted;
+  const { speechAvailable, isSpeaking, stopSpeech, toggleSpeech } = useNaiaSpeech(effectiveMuted);
   const heroImgRef = useRef<HTMLDivElement | null>(null);
   const primaryActionRef = useRef<HTMLButtonElement | null>(null);
   const [isStowingOut, setIsStowingOut] = useState(false);
+
+  useEffect(() => {
+    stopSpeech();
+    return () => stopSpeech();
+  }, [item?.id, mode, effectiveMuted, stopSpeech]);
 
   // Reset handoff flag and focus primary CTA cleanly for keyboard Enter/Space flow
   useEffect(() => {
@@ -302,6 +314,7 @@ export default function ItemInspectionShowcase({
 
   const triggerClose = () => {
     if (!item) return;
+    stopSpeech();
     const rect = heroImgRef.current?.getBoundingClientRect();
     const snapshotRect: RectBounds | undefined =
       rect && rect.width > 0 && rect.height > 0
@@ -340,7 +353,14 @@ export default function ItemInspectionShowcase({
     <AnimatePresence>
       {item && (() => {
         const copy = KIND_COPY[item.kind];
-        const tone = TONE_STYLES[resolveItemSemanticTone(item.kind)];
+        const semanticTone = resolveItemSemanticTone(item.kind);
+        const tone = TONE_STYLES[semanticTone];
+        const speechTone: SpeechButtonTone =
+          semanticTone === 'gold'
+            ? 'amber'
+            : semanticTone === 'emerald'
+            ? 'emerald'
+            : 'cyan';
         const isDiscovery = mode === 'discovery';
         const textDelay = isDiscovery && !prefersReducedMotion ? 0.1 : 0;
         const linkedTerms = new Set<string>();
@@ -403,13 +423,37 @@ export default function ItemInspectionShowcase({
                   x: 8,
                   transition: { duration: 0.14, ease: EASE_IN_OUT },
                 }}
-                className="flex-1 min-w-0 max-w-[420px] text-center md:text-left"
+                className="group flex-1 min-w-0 max-w-[420px] text-center md:text-left"
               >
-                <p
-                  className={`text-[11px] font-mono uppercase tracking-[0.16em] ${tone.kickerText}`}
-                >
-                  {isDiscovery ? copy.discoveryLabel : copy.label}
-                </p>
+                <div className="flex items-center justify-center md:justify-start gap-2">
+                  <p
+                    className={`text-[11px] font-mono uppercase tracking-[0.16em] ${tone.kickerText}`}
+                  >
+                    {isDiscovery ? copy.discoveryLabel : copy.label}
+                  </p>
+                  {speechAvailable && (
+                    <SpeechListenButton
+                      compact
+                      revealOnHover
+                      isSpeaking={isSpeaking}
+                      isMuted={effectiveMuted}
+                      tone={speechTone}
+                      targetLabel="cette fiche"
+                      onToggle={() =>
+                        toggleSpeech({
+                          id: `showcase-${item.id}`,
+                          blocks: [
+                            item.name,
+                            item.detail,
+                            !isDiscovery && item.hintTip ? item.hintTip : '',
+                          ].filter(Boolean),
+                          emotion: 'neutral',
+                          persona: 'naia',
+                        })
+                      }
+                    />
+                  )}
+                </div>
 
                 <h3 className="mt-2 font-display text-[26px] sm:text-[32px] font-bold text-[#f7f3eb] tracking-[0.015em] leading-[1.12] text-balance drop-shadow-[0_2px_12px_rgba(0,0,0,0.75)]">
                   {item.name}

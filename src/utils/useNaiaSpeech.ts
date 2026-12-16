@@ -1,11 +1,13 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { soundManager } from './soundManager';
-import { naiaSpeech, pickNaiaVoice } from './naiaSpeech';
+import { naiaSpeech, warmUpSpeechVoices, type SpeechPersona } from './naiaSpeech';
 import type { NaiaEmotion } from './naiaTheme';
 
 export interface SpeakNaiaOptions {
+  id?: string;
   blocks: string[];
   emotion?: NaiaEmotion;
+  persona?: SpeechPersona;
   onBeforeSpeak?: () => void;
 }
 
@@ -13,30 +15,29 @@ export function useNaiaSpeech(isMuted: boolean) {
   const [speechAvailable, setSpeechAvailable] = useState(
     () => typeof window !== 'undefined' && 'speechSynthesis' in window
   );
-  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [activeSpeechId, setActiveSpeechId] = useState<string | null>(null);
+  const isOwningSpeechRef = useRef(false);
+  const isSpeaking = activeSpeechId !== null;
 
   useEffect(() => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     setSpeechAvailable(true);
-    const warmUpVoices = () => {
-      pickNaiaVoice();
-    };
-    warmUpVoices();
-    const retryTimer = setTimeout(warmUpVoices, 250);
-    window.speechSynthesis.addEventListener?.('voiceschanged', warmUpVoices);
-    return () => {
-      clearTimeout(retryTimer);
-      window.speechSynthesis.removeEventListener?.('voiceschanged', warmUpVoices);
-    };
+    warmUpSpeechVoices();
   }, []);
 
   const stopSpeech = useCallback(() => {
-    naiaSpeech.stop(false);
-    setIsSpeaking(false);
+    setActiveSpeechId(null);
+    if (isOwningSpeechRef.current) {
+      isOwningSpeechRef.current = false;
+      naiaSpeech.stop(false);
+    }
   }, []);
 
   useEffect(() => {
-    const handleExternalStop = () => setIsSpeaking(false);
+    const handleExternalStop = () => {
+      isOwningSpeechRef.current = false;
+      setActiveSpeechId(null);
+    };
     window.addEventListener('naiaStopSpeech', handleExternalStop);
     return () => {
       window.removeEventListener('naiaStopSpeech', handleExternalStop);
@@ -45,7 +46,7 @@ export function useNaiaSpeech(isMuted: boolean) {
   }, [stopSpeech]);
 
   const toggleSpeech = useCallback(
-    ({ blocks, emotion = 'neutral', onBeforeSpeak }: SpeakNaiaOptions) => {
+    ({ id = 'default', blocks, emotion = 'neutral', persona = 'naia', onBeforeSpeak }: SpeakNaiaOptions) => {
       if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
 
       if (isMuted || soundManager.isMuted) {
@@ -53,7 +54,7 @@ export function useNaiaSpeech(isMuted: boolean) {
         return;
       }
 
-      if (isSpeaking) {
+      if (activeSpeechId === id) {
         stopSpeech();
         return;
       }
@@ -66,16 +67,24 @@ export function useNaiaSpeech(isMuted: boolean) {
       naiaSpeech.speak({
         blocks: validBlocks,
         emotion,
-        onStart: () => setIsSpeaking(true),
-        onEnd: () => setIsSpeaking(false),
+        persona,
+        onStart: () => {
+          isOwningSpeechRef.current = true;
+          setActiveSpeechId(id);
+        },
+        onEnd: () => {
+          isOwningSpeechRef.current = false;
+          setActiveSpeechId((prev) => (prev === id ? null : prev));
+        },
       });
     },
-    [isMuted, isSpeaking, stopSpeech]
+    [isMuted, activeSpeechId, stopSpeech]
   );
 
   return {
     speechAvailable,
     isSpeaking,
+    activeSpeechId,
     stopSpeech,
     toggleSpeech,
   };

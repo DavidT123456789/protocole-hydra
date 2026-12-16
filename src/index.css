@@ -153,14 +153,14 @@
     }
 
     .bd-bezel-tablet {
-      width: min(calc(100vw - 292px), 1080px, calc((100dvh - 80px) * 1.5007));
-      aspect-ratio: 2032 / 1354;
+      width: min(calc(100vw - 292px), 1080px, calc((100dvh - 80px) * 1.4712));
+      aspect-ratio: 2070 / 1407;
     }
 
     .bd-bezel-bay-tablet {
       position: absolute;
-      inset: 7.61% 5.46% 7.75% 5.46%;
-      border-radius: 13px !important;
+      inset: 9.85% 6.6% 10.5% 6.6%;
+      border-radius: 15px !important;
       overflow: hidden;
     }
 
@@ -245,7 +245,7 @@
 
   @media (min-width: 1280px) {
     .bd-bezel-tablet {
-      width: min(calc(100vw - 324px), 1140px, calc((100dvh - 80px) * 1.5007));
+      width: min(calc(100vw - 324px), 1140px, calc((100dvh - 80px) * 1.4712));
     }
 
     .bd-bezel-holotable {

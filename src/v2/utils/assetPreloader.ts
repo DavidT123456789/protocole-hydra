@@ -38,7 +38,7 @@ const HYDRA_HOSTILE_PORTRAIT = '/v2/characters/hydra-hostile.webp';
 const HYDRA_SYNCED_PORTRAIT = '/v2/characters/hydra-synced.webp';
 
 const ACT1_BEZEL_AND_MAP_ASSETS: readonly string[] = [
-  '/v2/instruments/console-tablet-frame.webp?v=3',
+  '/v2/instruments/console-tablet-frame.webp?v=5',
   '/v2/instruments/console-holotable-slate-4x3.webp',
   '/v2/instruments/holo-city-map.webp',
   '/v2/instruments/level1-batch-grid.webp',

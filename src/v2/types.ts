@@ -134,6 +134,10 @@ export interface InventoryItem {
   holderName?: string;
   /** Rôle / accréditation affiché sur l'écran d'identification du terminal */
   holderRole?: string;
+  /** Message court de NAÏA affiché pendant que le terminal attend le scan de cet objet clé */
+  gateLockedMessage?: string;
+  /** Micro-réaction de NAÏA affichée pendant le scan de l'objet clé juste avant l'ouverture */
+  gateScanningMessage?: string;
 }
 
 export interface StabilizationReport {

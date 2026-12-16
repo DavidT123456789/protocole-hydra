@@ -109,7 +109,7 @@ export interface StationChassisTheme {
 }
 
 const TABLET_BEZEL: StationIllustratedBezel = {
-  src: '/v2/instruments/console-tablet-frame.webp?v=3',
+  src: '/v2/instruments/console-tablet-frame.webp?v=5',
   frameClass: 'bd-bezel-tablet',
   bayClass: 'bd-bezel-bay-tablet',
   bayBg: 'lg:bg-[#0b1017]/96',

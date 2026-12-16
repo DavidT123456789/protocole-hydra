@@ -1492,6 +1492,7 @@ export default function App() {
             discoveredTerms={discoveredTerms}
             isDevMode={isDevMode}
             level={level}
+            isMuted={isMuted}
             onClose={() => setShowGlossary(false)}
           />
         )}

@@ -18,6 +18,8 @@ import ActionButton from '../../components/ActionButton';
 import GpuCostChallenge from '../../components/GpuCostChallenge';
 import ReboundChallenge from '../../components/ReboundChallenge';
 import { soundManager } from '../../utils/soundManager';
+import { useNaiaSpeech } from '../../utils/useNaiaSpeech';
+import SpeechListenButton from '../../components/SpeechListenButton';
 import {
   MODAL_BACKDROP_MOTION,
   MODAL_PANEL_MOTION,
@@ -34,6 +36,7 @@ interface SecretVaultModalProps {
   isUnlocked: boolean;
   isCompleted: boolean;
   isDevMode: boolean;
+  isMuted?: boolean;
   onUnlockVault: (id: BonusMissionId) => void;
   onCompleteVault: (id: BonusMissionId) => void;
   onMistake?: () => void;
@@ -47,11 +50,14 @@ export default function SecretVaultModal({
   isUnlocked,
   isCompleted,
   isDevMode,
+  isMuted,
   onUnlockVault,
   onCompleteVault,
   onMistake,
   onClose,
 }: SecretVaultModalProps) {
+  const effectiveMuted = isMuted ?? soundManager.isMuted;
+  const { speechAvailable, activeSpeechId, stopSpeech, toggleSpeech } = useNaiaSpeech(effectiveMuted);
   const [codeInput, setCodeInput] = useState('');
   const [wrongCodeShake, setWrongCodeShake] = useState(false);
   const [wrongCodeFeedback, setWrongCodeFeedback] = useState(false);
@@ -203,6 +209,11 @@ export default function SecretVaultModal({
   const isCrimsonTheme = vault?.accentTheme === 'crimson';
   const isCyanTheme = vault?.accentTheme === 'cyan';
 
+  useEffect(() => {
+    stopSpeech();
+    return () => stopSpeech();
+  }, [vault?.id, showCloseupPhase, isCompleted, effectiveMuted, stopSpeech]);
+
   return (
     <AnimatePresence>
       {vault && mission && (
@@ -283,7 +294,7 @@ export default function SecretVaultModal({
                   <div
                     data-testid="vault-closeup-stage"
                     data-vault-visual-state={openingReveal || isUnlocked ? 'open' : 'closed'}
-                    className="relative overflow-hidden px-6 py-6 sm:px-8 sm:py-7 flex flex-col justify-between"
+                    className="group relative overflow-hidden px-6 py-6 sm:px-8 sm:py-7 flex flex-col justify-between"
                   >
                     {/* Soft ambient room-matched wash (no inner border) */}
                     <div
@@ -312,7 +323,7 @@ export default function SecretVaultModal({
                           ? 'Verrou ouvert'
                           : 'Vue rapprochée · Scellé'}
                       </span>
-                      {openingReveal && (
+                      {openingReveal ? (
                         <button
                           type="button"
                           onClick={finishOpeningReveal}
@@ -321,6 +332,25 @@ export default function SecretVaultModal({
                           Ouvrir le dossier
                           <ChevronRight className="w-3.5 h-3.5" />
                         </button>
+                      ) : (
+                        speechAvailable && (
+                          <SpeechListenButton
+                            compact
+                            revealOnHover
+                            isSpeaking={activeSpeechId === 'vault-intro'}
+                            isMuted={effectiveMuted}
+                            tone="amber"
+                            targetLabel="cette archive"
+                            onToggle={() =>
+                              toggleSpeech({
+                                id: 'vault-intro',
+                                blocks: [vault.modalTitle, vault.storyIntro],
+                                emotion: 'neutral',
+                                persona: 'naia',
+                              })
+                            }
+                          />
+                        )
                       )}
                     </div>
 
@@ -549,10 +579,35 @@ export default function SecretVaultModal({
                     </div>
                   </div>
 
-                  <div className="px-6 py-5 sm:px-8 sm:py-6 space-y-4">
-                    <h4 className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
-                      À retenir de cette archive
-                    </h4>
+                  <div className="group px-6 py-5 sm:px-8 sm:py-6 space-y-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
+                        À retenir de cette archive
+                      </h4>
+                      {speechAvailable && (
+                        <SpeechListenButton
+                          compact
+                          revealOnHover
+                          isSpeaking={activeSpeechId === 'vault-summary'}
+                          isMuted={effectiveMuted}
+                          tone="emerald"
+                          targetLabel="le résumé de cette archive"
+                          onToggle={() =>
+                            toggleSpeech({
+                              id: 'vault-summary',
+                              blocks: mission.steps
+                                .flatMap((step) => {
+                                  const good = step.options.find((o) => o.isCorrect);
+                                  return [step.title, good?.feedback ?? ''];
+                                })
+                                .filter(Boolean),
+                              emotion: 'happy',
+                              persona: 'naia',
+                            })
+                          }
+                        />
+                      )}
+                    </div>
                     <div className="divide-y divide-white/[0.07]">
                       {mission.steps.map((step, i) => {
                         const good = step.options.find((o) => o.isCorrect);
