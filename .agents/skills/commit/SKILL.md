@@ -11,7 +11,7 @@ Cette procédure automatise l'indexation des modifications (`git add`), la créa
 ## Étapes à exécuter automatiquement (sans demander de confirmation)
 
 1. **Cibler le dépôt Git** :
-   - Si le répertoire courant est le dossier parent `Aqua IA`, exécuter les commandes Git dans le sous-dossier `mission-aqua-ia` (`git -C "mission-aqua-ia" ...` ou `Set-Location "mission-aqua-ia"`).
+   - Si le répertoire courant est le dossier parent `Protocole Hydra`, exécuter les commandes Git dans le sous-dossier `protocole-hydra` (`git -C "protocole-hydra" ...` ou `Set-Location "protocole-hydra"`).
 2. **Vérifier l'état des modifications** :
    - Exécuter `git status` et `git diff --stat` pour inspecter les fichiers modifiés, ajoutés ou supprimés.
    - S'il n'y a aucune modification locale, vérifier s'il y a des commits en attente d'envoi (`git status -sb`) et exécuter `git push origin main` directement.
@@ -20,7 +20,7 @@ Cette procédure automatise l'indexation des modifications (`git add`), la créa
    - Sinon, générer automatiquement un message de commit concis et explicite en français au format Conventional Commits (`feat: ...`, `fix: ...`, `style: ...`, `chore: ...`) décrivant les changements détectés.
    - Exécuter directement sans demander de confirmation préalable (en syntaxe PowerShell compatible Windows) :
      ```powershell
-     git -C "mission-aqua-ia" add .; if ($LASTEXITCODE -eq 0) { git -C "mission-aqua-ia" commit -m "<message>" }; if ($LASTEXITCODE -eq 0) { git -C "mission-aqua-ia" push origin main }
+     git -C "protocole-hydra" add .; if ($LASTEXITCODE -eq 0) { git -C "protocole-hydra" commit -m "<message>" }; if ($LASTEXITCODE -eq 0) { git -C "protocole-hydra" push origin main }
      ```
 4. **Résumé final** :
    - Une fois le push terminé, résumer à l'utilisateur les fichiers mis à jour, le message du commit créé et confirmer que le push vers `origin/main` a réussi.
