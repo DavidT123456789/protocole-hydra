@@ -362,17 +362,13 @@ export default function Level1({
                 >
                   Lot complet · Charge <TechTerm term="GPU">GPU</TechTerm>
                 </h3>
-                <span className="inline-flex items-center gap-1.5 text-[10.5px] text-slate-400">
-                  <TechTerm term="Serveur">Serveurs IA</TechTerm>
-                  <span aria-hidden="true" className="text-slate-600">
-                    ·
-                  </span>
-                  <TechTerm term="Datacenter">Datacenter</TechTerm>
+                <span className="font-mono text-[10.5px] text-slate-400">
+                  Volume mesuré
                 </span>
               </div>
 
               {/* Row 1 (Visual): Mosaic of generated images = 1 500 images HD */}
-              <div className="relative h-[112px] sm:h-[118px] rounded-lg overflow-hidden border border-cyan-400/25 bg-[#050c14]">
+              <div className="relative h-[124px] sm:h-[136px] rounded-lg overflow-hidden border border-cyan-400/25 bg-[#050c14]">
                 <img
                   src={BATCH_GRID_IMG}
                   alt="Mosaïque d'écran représentant un lot de 1 500 images HD générées par IA, avec une vignette surlignée en cyan"
@@ -393,16 +389,14 @@ export default function Level1({
                 </div>
               </div>
 
-              <div className="border-t border-white/[0.08] my-2" />
-
               {/* Row 2 (Water Footprint): 18 L Carboy Tank + Exact Breakdown */}
-              <div className="flex items-center gap-3 flex-1">
-                <div className="relative w-[78px] sm:w-[84px] h-[98px] shrink-0 flex items-center justify-center overflow-visible">
+              <div className="mt-3 flex items-center gap-3 flex-1">
+                <div className="relative w-[86px] sm:w-[92px] h-[110px] shrink-0 flex items-center justify-center overflow-visible">
                   <img
                     src={TANK_18L_IMG}
                     alt="Réservoir d'eau de 18 litres consommés pour le lot de 1 500 images"
                     referrerPolicy="no-referrer"
-                    className="relative h-[104px] w-[104px] max-w-none object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.45)] select-none"
+                    className="relative h-[118px] w-[118px] max-w-none object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.45)] select-none"
                   />
                 </div>
 
@@ -441,7 +435,7 @@ export default function Level1({
                   </div>
 
                   {/* Exact Numeric Breakdown Rows */}
-                  <div className="space-y-0.5 text-[11px]">
+                  <div className="space-y-1 text-xs">
                     <div
                       onMouseEnter={() => setHoveredBreakdown('direct')}
                       onMouseLeave={() => setHoveredBreakdown(null)}
@@ -488,7 +482,7 @@ export default function Level1({
             {/* CENTER VISUAL EXTRACTION CONNECTOR */}
             <div
               aria-hidden="true"
-              className="flex md:flex-col items-center justify-center md:justify-start md:pt-[64px] gap-1 px-0.5 select-none"
+              className="flex md:flex-col items-center justify-center md:justify-start md:pt-[74px] gap-1 px-0.5 select-none"
             >
               <div
                 className={`w-7 h-7 rounded-full border flex items-center justify-center transition-colors duration-200 ${
@@ -542,7 +536,7 @@ export default function Level1({
 
               {/* Row 1 (Visual): Extracted Single Hero Image = 1 image HD */}
               <div
-                className={`relative h-[112px] sm:h-[118px] rounded-lg overflow-hidden border bg-[#050c14] transition-colors duration-200 ${
+                className={`relative h-[124px] sm:h-[136px] rounded-lg overflow-hidden border bg-[#050c14] transition-colors duration-200 ${
                   isSuccess
                     ? 'border-emerald-400/65 shadow-[0_0_18px_rgba(52,211,153,0.16)]'
                     : 'border-cyan-300/55 shadow-[0_0_18px_rgba(34,211,238,0.14)]'
@@ -568,12 +562,10 @@ export default function Level1({
                 </div>
               </div>
 
-              <div className="border-t border-white/[0.08] my-2" />
-
               {/* Row 2 (Water Footprint Input): Small Graduated Vial + Controls */}
-              <div className="flex items-center gap-2.5 flex-1">
-                <div className="relative w-[54px] sm:w-[60px] h-[98px] shrink-0 flex items-center justify-center overflow-visible">
-                  <div className="relative isolate h-[112px] w-[112px] shrink-0 select-none">
+              <div className="mt-3 flex items-center gap-2.5 flex-1">
+                <div className="relative w-[58px] sm:w-[64px] h-[110px] shrink-0 flex items-center justify-center overflow-visible">
+                  <div className="relative isolate h-[126px] w-[126px] shrink-0 select-none">
                     {/* Empty graduated laboratory cylinder */}
                     <img
                       src={VIAL_ML_IMG}
@@ -655,8 +647,8 @@ export default function Level1({
                       <Minus className="w-4 h-4" />
                     </button>
 
-                    <div
-                      className={`flex-1 min-w-0 h-11 rounded-lg bg-[#060f18] border px-2.5 flex items-center justify-between gap-1.5 transition-colors ${
+                    <label
+                      className={`flex-1 min-w-0 h-11 rounded-lg bg-[#060f18] border px-2.5 flex items-center justify-center gap-2 cursor-text transition-colors ${
                         isSuccess
                           ? 'border-emerald-400/60'
                           : isErrorFlash
@@ -687,7 +679,7 @@ export default function Level1({
                         placeholder="?"
                         aria-label="Coût en eau d'une image HD en millilitres par image"
                         data-testid="level1-ml-input"
-                        className={`w-full min-w-0 bg-transparent text-center font-mono text-2xl font-bold tabular-nums focus:outline-none placeholder:text-slate-500 ${
+                        className={`w-[3.2ch] min-w-0 bg-transparent text-right font-mono text-2xl font-bold tabular-nums focus:outline-none placeholder:text-slate-500 ${
                           isSuccess
                             ? 'text-emerald-300'
                             : isErrorFlash
@@ -700,7 +692,7 @@ export default function Level1({
                       <span className="font-mono text-xs font-semibold text-slate-400 shrink-0 select-none whitespace-nowrap">
                         mL / img
                       </span>
-                    </div>
+                    </label>
 
                     <button
                       type="button"
@@ -752,7 +744,7 @@ export default function Level1({
                   {/* Dynamic Concrete Everyday Volume Benchmark tied directly to the graduated vial */}
                   <div
                     data-testid="level1-volume-benchmark"
-                    className="min-h-[16px] text-center font-mono text-[10.5px] tabular-nums leading-tight"
+                    className="min-h-[17px] text-center font-mono text-[11.5px] tabular-nums leading-tight"
                   >
                     {volumeEquivalent ? (
                       <span
