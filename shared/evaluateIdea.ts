@@ -1,8 +1,9 @@
-import { GoogleGenAI, Type, type Schema } from "@google/genai";
+import { GoogleGenAI } from "@google/genai";
 
+export const EVALUATION_MODEL = "gemini-3.5-flash-lite";
 export const MIN_IDEA_LENGTH = 20;
 export const MAX_IDEA_LENGTH = 1500;
-export const GEMINI_TIMEOUT_MS = 12_000;
+export const GEMINI_TIMEOUT_MS = 15_000;
 
 export class ContentBlockedError extends Error {
   readonly code = "CONTENT_BLOCKED" as const;
@@ -55,55 +56,55 @@ DIRECTIVES D'ÉVALUATION :
 - Sois encourageante et constructive : valorise l'effort de réflexion et la créativité scientifique en français.
 - Vouvoie systématiquement l'élève ou le binôme dans tout le texte généré (ex. « Votre idée… », « Vous pouvez préciser… »), sans jamais tutoyer.`;
 
-const EVALUATION_RESPONSE_SCHEMA: Schema = {
-  type: Type.OBJECT,
+const EVALUATION_JSON_SCHEMA: Record<string, unknown> = {
+  type: "object",
   properties: {
     title: {
-      type: Type.STRING,
+      type: "string",
       description: "Nom court et clair de l'invention proposée (en français).",
     },
     description: {
-      type: Type.STRING,
+      type: "string",
       description: "Résumé technique fidèle et concis de l'idée de l'élève (2 à 3 phrases max).",
     },
     impact: {
-      type: Type.INTEGER,
+      type: "integer",
       minimum: 0,
       maximum: 10,
       description: "Note entière d'impact écologique entre 0 et 10.",
     },
     feasibility: {
-      type: Type.INTEGER,
+      type: "integer",
       minimum: 0,
       maximum: 10,
       description: "Note entière de faisabilité technique entre 0 et 10.",
     },
     precision: {
-      type: Type.INTEGER,
+      type: "integer",
       minimum: 0,
       maximum: 10,
       description: "Note entière de précision et rigueur technique entre 0 et 10.",
     },
     originality: {
-      type: Type.INTEGER,
+      type: "integer",
       minimum: 0,
       maximum: 10,
       description: "Note entière d'originalité entre 0 et 10.",
     },
     score: {
-      type: Type.INTEGER,
+      type: "integer",
       minimum: 0,
       maximum: 100,
       description: "Note globale entière sur 100, strictement comprise entre 0 et 100.",
     },
     waterSaved: {
-      type: Type.INTEGER,
+      type: "integer",
       minimum: 0,
       maximum: 10000000,
       description: "Estimation réaliste en nombre entier de litres d'eau économisés par an (sans unité, ex : 25000).",
     },
     feedback: {
-      type: Type.STRING,
+      type: "string",
       description: "Conseil constructif et bienveillant en français pour améliorer l'idée.",
     },
   },
@@ -171,9 +172,14 @@ export function validateIdeaInput(rawIdea: unknown): { ok: true; idea: string } 
   return { ok: true, idea: cleaned };
 }
 
+const BLOCKED_INTERACTION_ERROR_RE =
+  /safety|prohibited|blocklist|recitation|content.?filter|policy/i;
+
 export function assertEvaluationResponseNotBlocked(response: {
   promptFeedback?: { blockReason?: string | null } | null;
   candidates?: Array<{ finishReason?: string | null }> | null;
+  status?: string | null;
+  errors?: Array<{ code?: string | null; message?: string | null }> | null;
 }): void {
   const blockReason = response.promptFeedback?.blockReason;
   if (blockReason && blockReason !== "BLOCKED_REASON_UNSPECIFIED") {
@@ -182,6 +188,13 @@ export function assertEvaluationResponseNotBlocked(response: {
   const finishReason = response.candidates?.[0]?.finishReason;
   if (finishReason && BLOCKED_FINISH_REASONS.has(finishReason)) {
     throw new ContentBlockedError(finishReason);
+  }
+  for (const err of response.errors ?? []) {
+    const code = err.code ?? "";
+    const message = err.message ?? "";
+    if (BLOCKED_INTERACTION_ERROR_RE.test(code) || BLOCKED_INTERACTION_ERROR_RE.test(message)) {
+      throw new ContentBlockedError(code || message);
+    }
   }
 }
 
@@ -291,35 +304,36 @@ export async function evaluateStudentIdea(
 ): Promise<SanitizedEvaluation> {
   const ai = new GoogleGenAI({
     apiKey: apiKey.trim(),
-    httpOptions: {
-      timeout: GEMINI_TIMEOUT_MS,
-      retryOptions: {
-        attempts: 1,
-      },
-    },
   });
   // Neutraliser toute tentative de fermeture prématurée de la balise délimiteur
   const safeIdea = sanitizeIdeaDelimiter(idea);
 
-  const modelResponse = await ai.models.generateContent({
-    model: "gemini-2.5-flash",
-    contents: `Évalue uniquement la proposition d'innovation contenue entre les balises ci-dessous, selon les critères système :\n\n<idee_eleve>\n${safeIdea}\n</idee_eleve>`,
-    config: {
-      systemInstruction: SYSTEM_INSTRUCTION,
-      responseMimeType: "application/json",
-      responseSchema: EVALUATION_RESPONSE_SCHEMA,
-      temperature: 0.4,
-      ...(abortSignal ? { abortSignal } : {}),
+  const interaction = await ai.interactions.create(
+    {
+      model: EVALUATION_MODEL,
+      system_instruction: SYSTEM_INSTRUCTION,
+      input: `Évalue uniquement la proposition d'innovation contenue entre les balises ci-dessous, selon les critères système :\n\n<idee_eleve>\n${safeIdea}\n</idee_eleve>`,
+      store: false,
+      generation_config: {
+        thinking_level: "low",
+      },
+      response_format: {
+        type: "text",
+        mime_type: "application/json",
+        schema: EVALUATION_JSON_SCHEMA,
+      },
     },
-  });
-
-  assertEvaluationResponseNotBlocked(modelResponse);
-
-  const rawText = modelResponse.text;
-  if (!rawText) {
-    if (modelResponse.promptFeedback?.blockReason) {
-      throw new ContentBlockedError(modelResponse.promptFeedback.blockReason);
+    {
+      timeout_ms: GEMINI_TIMEOUT_MS,
+      retries: { strategy: "none" },
+      ...(abortSignal ? { signal: abortSignal } : {}),
     }
+  );
+
+  assertEvaluationResponseNotBlocked(interaction);
+
+  const rawText = interaction.output_text?.trim();
+  if (!rawText) {
     throw new Error("Réponse vide du modèle d'évaluation.");
   }
 

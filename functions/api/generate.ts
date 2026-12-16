@@ -1,7 +1,6 @@
-import { GoogleGenAI } from "@google/genai";
 import { readBoundedJsonObject } from "../../shared/apiHelpers";
 import { FALLBACK_PROTOTYPE_DATA_URI } from "../../shared/fallbackPrototype";
-import { GEMINI_TIMEOUT_MS } from "../../shared/evaluateIdea";
+import { generatePrototypeImage } from "../../shared/generatePrototype";
 
 const JSON_HEADERS = {
   "Content-Type": "application/json; charset=utf-8",
@@ -53,38 +52,7 @@ export async function onRequestPost({
   }
 
   try {
-    const ai = new GoogleGenAI({
-      apiKey,
-      httpOptions: {
-        timeout: GEMINI_TIMEOUT_MS,
-        retryOptions: {
-          attempts: 1,
-        },
-      },
-    });
-    const imageModel = await ai.models.generateContent({
-      model: "gemini-2.5-flash-image",
-      contents: {
-        parts: [
-          {
-            text: `A futuristic, high-tech, eco-friendly invention called "${title}". Description: ${description}. Style: 3D render, clean, bright, emerald and cyan colors, professional product design, white background, high quality. No text in the image.`,
-          },
-        ],
-      },
-      config: {
-        abortSignal: request.signal,
-      },
-    });
-
-    let imageUrl: string | null = null;
-    const parts = imageModel.candidates?.[0]?.content?.parts || [];
-    for (const part of parts) {
-      if (part.inlineData?.data) {
-        const mime = part.inlineData.mimeType || "image/png";
-        imageUrl = `data:${mime};base64,${part.inlineData.data}`;
-        break;
-      }
-    }
+    const imageUrl = await generatePrototypeImage(apiKey, title, description, request.signal);
 
     if (imageUrl) {
       return new Response(JSON.stringify({ imageUrl, isFallback: false }), {

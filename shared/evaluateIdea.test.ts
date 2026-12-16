@@ -4,12 +4,14 @@ import {
   assertEvaluationResponseNotBlocked,
   classifyEvaluateError,
   ContentBlockedError,
+  EVALUATION_MODEL,
   MAX_IDEA_LENGTH,
   MIN_IDEA_LENGTH,
   parseEvaluationPayload,
   sanitizeIdeaDelimiter,
   validateIdeaInput,
 } from './evaluateIdea';
+import { PROTOTYPE_IMAGE_MODEL } from './generatePrototype';
 import { DEV_ANSWERS } from './devAnswers';
 import { getActForLevel, getLevelHint, LEVEL_NAMES } from '../src/constants';
 import { onRequest as cfMiddleware } from '../functions/_middleware';
@@ -92,6 +94,27 @@ test('assertEvaluationResponseNotBlocked throws ContentBlockedError on safety bl
       candidates: [{ finishReason: 'STOP' }],
     })
   );
+
+  assert.throws(
+    () =>
+      assertEvaluationResponseNotBlocked({
+        status: 'failed',
+        errors: [{ code: 'SAFETY_BLOCKED', message: 'Blocked by safety policy' }],
+      }),
+    ContentBlockedError
+  );
+
+  assert.doesNotThrow(() =>
+    assertEvaluationResponseNotBlocked({
+      status: 'completed',
+      errors: [],
+    })
+  );
+});
+
+test('Gemini 3.5 Flash-Lite and Nano Banana 2.1 models are configured', () => {
+  assert.equal(EVALUATION_MODEL, 'gemini-3.5-flash-lite');
+  assert.equal(PROTOTYPE_IMAGE_MODEL, 'gemini-nano-banana-2.1');
 });
 
 test('parseEvaluationPayload validates JSON objects and safely truncates UTF-16 emojis', () => {

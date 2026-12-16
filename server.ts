@@ -3,7 +3,6 @@ import express, { type NextFunction, type Request, type Response } from "express
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { GoogleGenAI } from "@google/genai";
 import {
   MAX_API_BODY_BYTES,
   isPlainObject,
@@ -12,12 +11,12 @@ import {
 import { createDevAuthStore } from "./shared/devAuthStore";
 import { DEV_ANSWERS } from "./shared/devAnswers";
 import {
-  GEMINI_TIMEOUT_MS,
   classifyEvaluateError,
   evaluateStudentIdea,
   validateIdeaInput,
 } from "./shared/evaluateIdea";
 import { FALLBACK_PROTOTYPE_DATA_URI } from "./shared/fallbackPrototype";
+import { generatePrototypeImage } from "./shared/generatePrototype";
 
 dotenv.config({ path: ".env.local" });
 dotenv.config();
@@ -300,38 +299,7 @@ async function startServer() {
 
     try {
       const signal = createRequestAbortSignal(req, res);
-      const ai = new GoogleGenAI({
-        apiKey,
-        httpOptions: {
-          timeout: GEMINI_TIMEOUT_MS,
-          retryOptions: {
-            attempts: 1,
-          },
-        },
-      });
-      const imageModel = await ai.models.generateContent({
-        model: "gemini-2.5-flash-image",
-        contents: {
-          parts: [
-            {
-              text: `A futuristic, high-tech, eco-friendly invention called "${title}". Description: ${description}. Style: 3D render, clean, bright, emerald and cyan colors, professional product design, white background, high quality. No text in the image.`,
-            },
-          ],
-        },
-        config: {
-          abortSignal: signal,
-        },
-      });
-
-      let imageUrl: string | null = null;
-      const parts = imageModel.candidates?.[0]?.content?.parts || [];
-      for (const part of parts) {
-        if (part.inlineData?.data) {
-          const mime = part.inlineData.mimeType || "image/png";
-          imageUrl = `data:${mime};base64,${part.inlineData.data}`;
-          break;
-        }
-      }
+      const imageUrl = await generatePrototypeImage(apiKey, title, description, signal);
 
       if (res.writableEnded || signal.aborted) return;
 
