@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   ACT_MATERIAL_THEMES,
   getActMaterialTheme,
@@ -61,6 +63,22 @@ test('UI_SURFACES and UI_BUTTONS keep non-empty matte inked styling without glas
   assert.ok(UI_SURFACES.modal.includes('bd-chassis'));
   assert.ok(UI_BUTTONS.base.includes('rounded-lg'));
   assert.ok(UI_BUTTONS.amber.includes('border-'));
+});
+
+test('src/index.css places -webkit-backdrop-filter before backdrop-filter so production CSS retains standard blur', () => {
+  const css = fs.readFileSync(path.resolve('src/index.css'), 'utf8');
+  for (const className of ['.bd-chassis', '.bd-hud-plate']) {
+    const match = css.match(new RegExp(`\\${className}\\s*\\{([^}]*)\\}`));
+    assert.ok(match, `Expected ${className} rule in src/index.css`);
+    const body = match[1];
+    const webkitIdx = body.indexOf('-webkit-backdrop-filter:');
+    const stdIdx = body.search(/(?:^|[;\s])backdrop-filter:/);
+    assert.ok(webkitIdx !== -1 && stdIdx !== -1, `Expected both prefixed and standard backdrop-filter in ${className}`);
+    assert.ok(
+      webkitIdx < stdIdx,
+      `${className} must declare -webkit-backdrop-filter before backdrop-filter for LightningCSS production builds`
+    );
+  }
 });
 
 test('Salle 1 (tablet, holotable) and Salle 2–4 stations resolve HD illustrated console bezels', () => {
