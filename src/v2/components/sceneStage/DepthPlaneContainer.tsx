@@ -14,6 +14,7 @@ import PipeWaterFlowLayer from '../PipeWaterFlowLayer';
 import RoomVfxLayer from '../RoomVfxLayer';
 import RoomDustLayer from '../RoomDustLayer';
 import {
+  buildCoverAlignedDeskReflection,
   buildCoverAlignedSvgQuad,
   resolveHoloAnimationMode,
   resolveInteractiveScreenState,
@@ -582,9 +583,18 @@ export function DepthPlaneContainer({
             )
           : null;
         const safeHotspotId = hotspot.id.replace(/[^a-zA-Z0-9_-]/g, '-');
-        const deskGlowAlertId = `${svgIdPrefix}-desk-alert-${safeHotspotId}`;
-        const deskGlowActiveId = `${svgIdPrefix}-desk-active-${safeHotspotId}`;
-        const deskGlowCompletedId = `${svgIdPrefix}-desk-completed-${safeHotspotId}`;
+        const deskReflection = hotspot.deskReflection
+          ? buildCoverAlignedDeskReflection(
+              hotspot.deskReflection,
+              quad?.sourceAspectRatio
+            )
+          : null;
+        const scatterClipId = `${svgIdPrefix}-refl-scatter-clip-${safeHotspotId}`;
+        const scatterGradId = `${svgIdPrefix}-refl-scatter-grad-${safeHotspotId}`;
+        const scatterMaskId = `${svgIdPrefix}-refl-scatter-mask-${safeHotspotId}`;
+        const sharpClipId = `${svgIdPrefix}-refl-sharp-clip-${safeHotspotId}`;
+        const sharpGradId = `${svgIdPrefix}-refl-sharp-grad-${safeHotspotId}`;
+        const sharpMaskId = `${svgIdPrefix}-refl-sharp-mask-${safeHotspotId}`;
         const ambientGlassId = `${svgIdPrefix}-ambient-glass-${safeHotspotId}`;
 
         return (
@@ -595,64 +605,174 @@ export function DepthPlaneContainer({
             data-screen-state={screenState}
             className="absolute inset-0 pointer-events-none select-none z-[15]"
           >
-            {/* Dynamic state-colored desk reflection on the brushed-steel surface (contact shadow lives on tablet-off) */}
-            {svgQuad && (
-              <svg
-                viewBox={svgQuad.viewBox}
-                preserveAspectRatio={svgQuad.preserveAspectRatio}
-                style={{ mixBlendMode: 'screen' }}
-                className="absolute inset-0 w-full h-full pointer-events-none"
-              >
-                <defs>
-                  <radialGradient id={deskGlowAlertId} cx="48%" cy="42%" r="52%">
-                    <stop offset="0%" stopColor="#fbbf24" stopOpacity="0.32" />
-                    <stop offset="48%" stopColor="#f59e0b" stopOpacity="0.14" />
-                    <stop offset="100%" stopColor="#f59e0b" stopOpacity="0" />
-                  </radialGradient>
-                  <radialGradient id={deskGlowActiveId} cx="48%" cy="42%" r="52%">
-                    <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.36" />
-                    <stop offset="48%" stopColor="#22d3ee" stopOpacity="0.16" />
-                    <stop offset="100%" stopColor="#22d3ee" stopOpacity="0" />
-                  </radialGradient>
-                  <radialGradient id={deskGlowCompletedId} cx="48%" cy="42%" r="52%">
-                    <stop offset="0%" stopColor="#34d399" stopOpacity="0.34" />
-                    <stop offset="48%" stopColor="#10b981" stopOpacity="0.15" />
-                    <stop offset="100%" stopColor="#10b981" stopOpacity="0" />
-                  </radialGradient>
-                </defs>
-                <g transform="translate(13.0 50.0) rotate(-10.6)">
-                  <ellipse
-                    cx="0"
-                    cy="0"
-                    rx="7.6"
-                    ry="2.1"
-                    fill={`url(#${deskGlowAlertId})`}
-                    className={`${glowTransitionClass} ${
-                      screenState === 'alert' ? 'opacity-100' : 'opacity-0'
-                    }`}
-                  />
-                  <ellipse
-                    cx="0"
-                    cy="0"
-                    rx="6.9"
-                    ry="1.95"
-                    fill={`url(#${deskGlowActiveId})`}
-                    className={`${glowTransitionClass} ${
-                      screenState === 'active' ? 'opacity-100' : 'opacity-0'
-                    }`}
-                  />
-                  <ellipse
-                    cx="0"
-                    cy="0"
-                    rx="6.9"
-                    ry="1.95"
-                    fill={`url(#${deskGlowCompletedId})`}
-                    className={`${glowTransitionClass} ${
-                      screenState === 'completed' ? 'opacity-100' : 'opacity-0'
-                    }`}
-                  />
-                </g>
-              </svg>
+            {/* Real perspective-mirrored brushed-steel reflection derived from the active screen sprite */}
+            {deskReflection && (
+              <>
+                <svg
+                  viewBox={deskReflection.viewBox}
+                  preserveAspectRatio={deskReflection.preserveAspectRatio}
+                  style={{
+                    mixBlendMode: 'screen',
+                    filter: 'blur(clamp(5px, 0.42vw, 11px)) saturate(1.1)',
+                  }}
+                  className="absolute inset-0 w-full h-full pointer-events-none"
+                  data-screen-reflection="scatter"
+                >
+                  <defs>
+                    <clipPath id={scatterClipId}>
+                      <polygon points={deskReflection.clipPolygonPoints} />
+                    </clipPath>
+                    <linearGradient
+                      id={scatterGradId}
+                      x1={deskReflection.fadeLine.x1}
+                      y1={deskReflection.fadeLine.y1}
+                      x2={deskReflection.fadeLine.x2}
+                      y2={deskReflection.fadeLine.y2}
+                      gradientUnits="userSpaceOnUse"
+                    >
+                      <stop offset="0%" stopColor="white" stopOpacity="0.85" />
+                      <stop offset="55%" stopColor="white" stopOpacity="0.42" />
+                      <stop offset="100%" stopColor="white" stopOpacity="0.06" />
+                    </linearGradient>
+                    <mask
+                      id={scatterMaskId}
+                      maskUnits="userSpaceOnUse"
+                      x="0"
+                      y="0"
+                      width="100"
+                      height={deskReflection.viewBoxHeight}
+                    >
+                      <rect
+                        x="0"
+                        y="0"
+                        width="100"
+                        height={deskReflection.viewBoxHeight}
+                        fill={`url(#${scatterGradId})`}
+                      />
+                    </mask>
+                  </defs>
+                  <g clipPath={`url(#${scatterClipId})`}>
+                    <g mask={`url(#${scatterMaskId})`}>
+                      <image
+                        href={screens.lockedHoverSrc}
+                        x="0"
+                        y="0"
+                        width="100"
+                        height={deskReflection.viewBoxHeight}
+                        preserveAspectRatio="none"
+                        transform={deskReflection.matrixTransform}
+                        className={glowTransitionClass}
+                        style={{ opacity: screenState === 'alert' ? 0.34 : 0 }}
+                      />
+                      <image
+                        href={screens.activeSrc}
+                        x="0"
+                        y="0"
+                        width="100"
+                        height={deskReflection.viewBoxHeight}
+                        preserveAspectRatio="none"
+                        transform={deskReflection.matrixTransform}
+                        className={glowTransitionClass}
+                        style={{ opacity: screenState === 'active' ? 0.34 : 0 }}
+                      />
+                      <image
+                        href={screens.completedSrc}
+                        x="0"
+                        y="0"
+                        width="100"
+                        height={deskReflection.viewBoxHeight}
+                        preserveAspectRatio="none"
+                        transform={deskReflection.matrixTransform}
+                        className={glowTransitionClass}
+                        style={{ opacity: screenState === 'completed' ? 0.34 : 0 }}
+                      />
+                    </g>
+                  </g>
+                </svg>
+
+                <svg
+                  viewBox={deskReflection.viewBox}
+                  preserveAspectRatio={deskReflection.preserveAspectRatio}
+                  style={{
+                    mixBlendMode: 'screen',
+                    filter: 'blur(clamp(1.7px, 0.135vw, 3.4px)) saturate(1.15)',
+                  }}
+                  className="absolute inset-0 w-full h-full pointer-events-none"
+                  data-screen-reflection="sharp"
+                >
+                  <defs>
+                    <clipPath id={sharpClipId}>
+                      <polygon points={deskReflection.clipPolygonPoints} />
+                    </clipPath>
+                    <linearGradient
+                      id={sharpGradId}
+                      x1={deskReflection.fadeLine.x1}
+                      y1={deskReflection.fadeLine.y1}
+                      x2={deskReflection.fadeLine.x2}
+                      y2={deskReflection.fadeLine.y2}
+                      gradientUnits="userSpaceOnUse"
+                    >
+                      <stop offset="0%" stopColor="white" stopOpacity="0.82" />
+                      <stop offset="45%" stopColor="white" stopOpacity="0.52" />
+                      <stop offset="85%" stopColor="white" stopOpacity="0.24" />
+                      <stop offset="100%" stopColor="white" stopOpacity="0.08" />
+                    </linearGradient>
+                    <mask
+                      id={sharpMaskId}
+                      maskUnits="userSpaceOnUse"
+                      x="0"
+                      y="0"
+                      width="100"
+                      height={deskReflection.viewBoxHeight}
+                    >
+                      <rect
+                        x="0"
+                        y="0"
+                        width="100"
+                        height={deskReflection.viewBoxHeight}
+                        fill={`url(#${sharpGradId})`}
+                      />
+                    </mask>
+                  </defs>
+                  <g clipPath={`url(#${sharpClipId})`}>
+                    <g mask={`url(#${sharpMaskId})`}>
+                      <image
+                        href={screens.lockedHoverSrc}
+                        x="0"
+                        y="0"
+                        width="100"
+                        height={deskReflection.viewBoxHeight}
+                        preserveAspectRatio="none"
+                        transform={deskReflection.matrixTransform}
+                        className={glowTransitionClass}
+                        style={{ opacity: screenState === 'alert' ? 0.82 : 0 }}
+                      />
+                      <image
+                        href={screens.activeSrc}
+                        x="0"
+                        y="0"
+                        width="100"
+                        height={deskReflection.viewBoxHeight}
+                        preserveAspectRatio="none"
+                        transform={deskReflection.matrixTransform}
+                        className={glowTransitionClass}
+                        style={{ opacity: screenState === 'active' ? 0.8 : 0 }}
+                      />
+                      <image
+                        href={screens.completedSrc}
+                        x="0"
+                        y="0"
+                        width="100"
+                        height={deskReflection.viewBoxHeight}
+                        preserveAspectRatio="none"
+                        transform={deskReflection.matrixTransform}
+                        className={glowTransitionClass}
+                        style={{ opacity: screenState === 'completed' ? 0.78 : 0 }}
+                      />
+                    </g>
+                  </g>
+                </svg>
+              </>
             )}
 
             {/* Always-mounted standby chassis so cross-fades never reveal a blank frame */}

@@ -182,6 +182,20 @@ export interface StabilizationReport {
 
 export type HotspotKind = 'item' | 'puzzle' | 'exit';
 
+export interface ScreenDeskReflectionConfig {
+  /** 3 source screen corners [bottomLeft, bottomRight, topLeft] in 0..100% of the 16:9 plane */
+  sourceTriangle: [[number, number], [number, number], [number, number]];
+  /** Matching 3 reflected corners on the surface [bottomLeft, bottomRight, topLeft] in 0..100% */
+  targetTriangle: [[number, number], [number, number], [number, number]];
+  /** Clipping polygon in 0..100% keeping the reflection strictly on the tabletop */
+  clipPolygonPoints: string;
+  /** Linear fade gradient endpoints [nearDevice, farEdge] in 0..100% */
+  fadeStart: [number, number];
+  fadeEnd: [number, number];
+  /** Optional source sprite aspect ratio (defaults to hoverScreenQuad.sourceAspectRatio or 16/9) */
+  sourceAspectRatio?: number;
+}
+
 export interface RoomHotspot {
   id: string;
   label: string;
@@ -225,6 +239,8 @@ export interface RoomHotspot {
     activeSrc: string;
     completedSrc: string;
   };
+  /** Géométrie optionnelle pour projeter le reflet miroir de l'écran actif sur la surface sous l'appareil */
+  deskReflection?: ScreenDeskReflectionConfig;
 }
 
 export type HotspotStatus =

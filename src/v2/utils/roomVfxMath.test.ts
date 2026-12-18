@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildCoverAlignedDeskReflection,
   buildCoverAlignedSvgQuad,
   buildRoomVfxSprites,
   computeVfxVisibilityOpacity,
@@ -272,6 +273,68 @@ test('buildCoverAlignedSvgQuad mirrors object-cover slicing when sourceAspectRat
     assert.ok(x >= minX - 1e-3 && x <= maxX + 1e-3);
     assert.ok(y >= minY - 1e-3 && y <= maxY + 1e-3);
   }
+});
+
+test('buildCoverAlignedDeskReflection projects affine matrix, clip polygon, and fade line for 16:9 sprites', () => {
+  const config = {
+    sourceTriangle: [
+      [7.27, 88.5],
+      [18.6, 84.01],
+      [4.22, 70.68],
+    ] as [[number, number], [number, number], [number, number]],
+    targetTriangle: [
+      [7.22, 91.09],
+      [18.36, 86.44],
+      [5.28, 101.58],
+    ] as [[number, number], [number, number], [number, number]],
+    clipPolygonPoints: '3.2,91.29 7.0,90.63 18.85,85.76',
+    fadeStart: [11.8, 87.82] as [number, number],
+    fadeEnd: [13.2, 96.89] as [number, number],
+    sourceAspectRatio: 16 / 9,
+  };
+
+  const result = buildCoverAlignedDeskReflection(config);
+  assert.ok(result);
+  assert.equal(result.viewBox, '0 0 100 56.25');
+  assert.equal(result.viewBoxHeight, 56.25);
+  assert.equal(result.preserveAspectRatio, 'xMidYMid slice');
+
+  const matMatch = result.matrixTransform.match(/^matrix\(([^)]+)\)$/);
+  assert.ok(matMatch);
+  const [a, b, c, d, e, f] = matMatch[1].split(/\s+/).map(Number);
+  const scaleY = 9 / 16;
+
+  for (let i = 0; i < 3; i++) {
+    const sx = config.sourceTriangle[i][0];
+    const sy = config.sourceTriangle[i][1] * scaleY;
+    const tx = config.targetTriangle[i][0];
+    const ty = config.targetTriangle[i][1] * scaleY;
+    const mx = a * sx + c * sy + e;
+    const my = b * sx + d * sy + f;
+    assert.ok(Math.abs(mx - tx) < 1e-3, `corner ${i} x mismatch: ${mx} vs ${tx}`);
+    assert.ok(Math.abs(my - ty) < 1e-3, `corner ${i} y mismatch: ${my} vs ${ty}`);
+  }
+
+  const clipPairs = result.clipPolygonPoints.split(' ').map((p) => p.split(',').map(Number));
+  assert.equal(clipPairs.length, 3);
+  assert.ok(Math.abs(clipPairs[0][0] - 3.2) < 1e-3);
+  assert.ok(Math.abs(clipPairs[0][1] - 91.29 * scaleY) < 1e-3);
+
+  assert.ok(Math.abs(result.fadeLine.x1 - 11.8) < 1e-3);
+  assert.ok(Math.abs(result.fadeLine.y1 - 87.82 * scaleY) < 1e-3);
+  assert.ok(Math.abs(result.fadeLine.x2 - 13.2) < 1e-3);
+  assert.ok(Math.abs(result.fadeLine.y2 - 96.89 * scaleY) < 1e-3);
+
+  // Degenerate collinear source triangle returns null
+  const degenerate = buildCoverAlignedDeskReflection({
+    ...config,
+    sourceTriangle: [
+      [10, 10],
+      [20, 20],
+      [30, 30],
+    ],
+  });
+  assert.equal(degenerate, null);
 });
 
 

@@ -269,6 +269,23 @@ export const ACT1_HOTSPOTS: RoomHotspot[] = [
       activeSrc: '/v2/rooms/salle1/tablet-cyan.webp?v=23',
       completedSrc: '/v2/rooms/salle1/tablet-tactical.webp?v=23',
     },
+    deskReflection: {
+      sourceTriangle: [
+        [7.27, 88.5],
+        [18.6, 84.01],
+        [4.22, 70.68],
+      ],
+      targetTriangle: [
+        [7.22, 91.09],
+        [18.36, 86.44],
+        [5.28, 101.58],
+      ],
+      clipPolygonPoints:
+        '3.2,91.29 7.0,90.63 18.85,85.76 20.5,85.24 20.5,90.63 18.0,91.91 12.0,94.86 6.0,97.74 1.9,99.73',
+      fadeStart: [11.8, 87.82],
+      fadeEnd: [13.2, 96.89],
+      sourceAspectRatio: 16 / 9,
+    },
   },
   {
     id: 'rapport-bassin',

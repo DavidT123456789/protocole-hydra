@@ -1,4 +1,4 @@
-import type { DepthLayerId } from '../types';
+import type { DepthLayerId, ScreenDeskReflectionConfig } from '../types';
 import { deterministicHash, fract } from './smokePlumeMath';
 
 export type RoomVfxKind =
@@ -240,6 +240,97 @@ export function buildCoverAlignedSvgQuad(
     points: projectedVertices.map(([x, y]) => `${x},${y}`).join(' '),
     pathD: buildRoundedPolygonPathD(projectedVertices, cornerRadius),
     scaleY,
+  };
+}
+
+export interface CoverAlignedDeskReflection {
+  viewBox: string;
+  viewBoxHeight: number;
+  preserveAspectRatio: 'none' | 'xMidYMid slice';
+  matrixTransform: string;
+  clipPolygonPoints: string;
+  fadeLine: { x1: number; y1: number; x2: number; y2: number };
+}
+
+function fmtMatrix(n: number): number {
+  return Number(n.toFixed(5));
+}
+
+/**
+ * Computes an SVG-aligned 2D affine reflection mapping a device screen's
+ * active sprite onto the tabletop beneath it, matching `object-fit: cover`
+ * scaling across viewports. Returns null if the source triangle is degenerate.
+ */
+export function buildCoverAlignedDeskReflection(
+  config: ScreenDeskReflectionConfig,
+  fallbackAspectRatio?: number
+): CoverAlignedDeskReflection | null {
+  const aspect = config.sourceAspectRatio ?? fallbackAspectRatio;
+  const hasAspect = typeof aspect === 'number' && Number.isFinite(aspect) && aspect > 0;
+  const scaleY = hasAspect ? 1 / aspect : 1;
+  const viewBoxHeight = hasAspect ? Number((100 * scaleY).toFixed(4)) : 100;
+  const preserveAspectRatio: 'none' | 'xMidYMid slice' = hasAspect
+    ? 'xMidYMid slice'
+    : 'none';
+
+  const projectPoint = ([x, y]: [number, number]): [number, number] => [x, y * scaleY];
+  const [s0, s1, s2] = config.sourceTriangle.map(projectPoint);
+  const [d0, d1, d2] = config.targetTriangle.map(projectPoint);
+
+  const usx = s1[0] - s0[0];
+  const usy = s1[1] - s0[1];
+  const vsx = s2[0] - s0[0];
+  const vsy = s2[1] - s0[1];
+  const det = usx * vsy - usy * vsx;
+  if (!Number.isFinite(det) || Math.abs(det) < 1e-8) {
+    return null;
+  }
+
+  const inv00 = vsy / det;
+  const inv01 = -vsx / det;
+  const inv10 = -usy / det;
+  const inv11 = usx / det;
+
+  const udx = d1[0] - d0[0];
+  const udy = d1[1] - d0[1];
+  const vdx = d2[0] - d0[0];
+  const vdy = d2[1] - d0[1];
+
+  const a = udx * inv00 + vdx * inv10;
+  const c = udx * inv01 + vdx * inv11;
+  const b = udy * inv00 + vdy * inv10;
+  const d = udy * inv01 + vdy * inv11;
+  const e = d0[0] - (a * s0[0] + c * s0[1]);
+  const f = d0[1] - (b * s0[0] + d * s0[1]);
+
+  const clipPolygonPoints = config.clipPolygonPoints
+    .trim()
+    .split(/\s+/)
+    .map((pair) => {
+      const [rawX, rawY] = pair.split(',');
+      const x = Number(rawX);
+      const y = Number(rawY);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+      return `${fmtCoord(x)},${fmtCoord(y * scaleY)}`;
+    })
+    .filter((entry): entry is string => entry !== null)
+    .join(' ');
+
+  const fadeStart = projectPoint(config.fadeStart);
+  const fadeEnd = projectPoint(config.fadeEnd);
+
+  return {
+    viewBox: `0 0 100 ${viewBoxHeight}`,
+    viewBoxHeight,
+    preserveAspectRatio,
+    matrixTransform: `matrix(${fmtMatrix(a)} ${fmtMatrix(b)} ${fmtMatrix(c)} ${fmtMatrix(d)} ${fmtMatrix(e)} ${fmtMatrix(f)})`,
+    clipPolygonPoints,
+    fadeLine: {
+      x1: fmtCoord(fadeStart[0]),
+      y1: fmtCoord(fadeStart[1]),
+      x2: fmtCoord(fadeEnd[0]),
+      y2: fmtCoord(fadeEnd[1]),
+    },
   };
 }
 
