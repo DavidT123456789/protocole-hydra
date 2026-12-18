@@ -121,14 +121,13 @@ export function getPropHoverFilter(
   isHovered: boolean
 ): string {
   if (!isHovered && !isHighlighted) return 'none';
-  if (glowTone === 'gold') {
-    return isHovered
-      ? 'brightness(1.13) contrast(1.04) drop-shadow(0 0 1px rgba(254,243,199,0.85)) drop-shadow(0 0 3.5px rgba(251,191,36,0.34)) drop-shadow(0 4px 6px rgba(0,0,0,0.42))'
-      : 'brightness(1.09) drop-shadow(0 0 1.2px rgba(254,240,138,0.88)) drop-shadow(0 0 5px rgba(251,191,36,0.46))';
+  if (isHovered) {
+    return 'brightness(1.14) contrast(1.04) drop-shadow(0 4px 6px rgba(0,0,0,0.42))';
   }
-  return isHovered
-    ? 'brightness(1.14) contrast(1.04) drop-shadow(0 0 1px rgba(255,255,255,0.78)) drop-shadow(0 0 3.5px rgba(226,232,240,0.30)) drop-shadow(0 4px 6px rgba(0,0,0,0.42))'
-    : 'brightness(1.09) drop-shadow(0 0 1.2px rgba(255,255,255,0.82)) drop-shadow(0 0 5px rgba(226,232,240,0.44))';
+  if (glowTone === 'gold') {
+    return 'brightness(1.09) drop-shadow(0 0 1.2px rgba(254,240,138,0.88)) drop-shadow(0 0 5px rgba(251,191,36,0.46))';
+  }
+  return 'brightness(1.09) drop-shadow(0 0 1.2px rgba(255,255,255,0.82)) drop-shadow(0 0 5px rgba(226,232,240,0.44))';
 }
 
 export interface HotspotLabelPillProps {
@@ -264,7 +263,7 @@ export interface LayerScenePropsProps {
 /**
  * Architecture inversée : affiche les sprites RGBA natifs des objets physiques
  * directement soudés à leur plan de profondeur tant qu'ils ne sont pas collectés,
- * avec élévation et halo subtil au survol avant disparition au clic.
+ * avec élévation et éclaircissement subtil au survol avant disparition au clic.
  */
 export function LayerSceneProps({
   items,
