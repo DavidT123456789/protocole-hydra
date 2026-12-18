@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="s3s-beam" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2a3038"/>
+      <stop offset="76%" stop-color="#3f464e"/>
+      <stop offset="100%" stop-color="#5d584b"/>
+    </linearGradient>
+    <linearGradient id="s3s-wood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4e382b"/>
+      <stop offset="80%" stop-color="#6e4d39"/>
+      <stop offset="100%" stop-color="#8b684c"/>
+    </linearGradient>
+    <linearGradient id="s3s-leaf" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1e3c2f"/>
+      <stop offset="68%" stop-color="#336148"/>
+      <stop offset="100%" stop-color="#5d8c60"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Upper-left skylight girder & slim track rail -->
+  <g>
+    <path d="M-24 -18 L488 -18 L452 38 L224 78 L-24 134 Z" fill="url(#s3s-beam)" stroke="#14181e" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M-24 102 L220 50 L446 10" fill="none" stroke="#14181e" stroke-width="3"/>
+    <path d="M-16 122 L224 68 L446 28" fill="none" stroke="#fde68a" stroke-opacity="0.46" stroke-width="2.2" stroke-linecap="round"/>
+    <line x1="364" y1="42" x2="364" y2="96" stroke="#14181e" stroke-width="5.5"/>
+    <line x1="364" y1="42" x2="364" y2="96" stroke="#525b66" stroke-width="2.5"/>
+    <rect x="336" y="92" width="56" height="14" rx="4" fill="#323b45" stroke="#14181e" stroke-width="2.5"/>
+    <line x1="342" y1="102" x2="386" y2="102" stroke="#34d399" stroke-opacity="0.82" stroke-width="2.5" stroke-linecap="round"/>
+  </g>
+
+  <!-- Upper-right timber/concrete cornice & hanging rod -->
+  <g>
+    <path d="M1552 -18 L1944 -18 L1944 138 L1752 84 L1582 32 Z" fill="url(#s3s-wood)" stroke="#14181e" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M1588 22 L1756 72 L1936 124" fill="none" stroke="#fcd34d" stroke-opacity="0.42" stroke-width="2.2" stroke-linecap="round"/>
+    <line x1="1684" y1="54" x2="1684" y2="128" stroke="#14181e" stroke-width="5.5"/>
+    <line x1="1684" y1="54" x2="1684" y2="128" stroke="#545b63" stroke-width="2.5"/>
+    <circle cx="1684" cy="132" r="7" fill="#3a424d" stroke="#14181e" stroke-width="2.5"/>
+    <circle cx="1684" cy="132" r="2.2" fill="#34d399" fill-opacity="0.9"/>
+  </g>
+
+  <!-- Extreme-left foreground indoor plant tips (echoing the room's potted palm) -->
+  <g stroke="#141c17" stroke-width="2.8" stroke-linejoin="round" fill="url(#s3s-leaf)">
+    <path d="M-24 635 C34 590 96 560 138 548 C108 588 54 622 -24 676 Z"/>
+    <path d="M-24 702 C46 668 112 652 152 654 C112 688 48 712 -24 744 Z"/>
+    <path d="M-24 776 C38 756 96 762 128 776 C84 798 32 806 -24 818 Z"/>
+    <path d="M-24 848 C28 842 74 862 100 894 C54 892 16 894 -24 896 Z"/>
+  </g>
+  <g fill="none" stroke="#fde68a" stroke-opacity="0.38" stroke-width="1.6" stroke-linecap="round">
+    <path d="M-8 636 C40 598 92 568 128 554"/>
+    <path d="M-8 704 C50 676 106 660 140 658"/>
+    <path d="M-8 778 C40 762 88 766 116 778"/>
+  </g>
+</svg>

@@ -58,6 +58,7 @@ export function LevelLoadingFallback() {
 
 interface TransitionCinematicsProps {
   activeCinematic: CinematicPreviewId | null;
+  nickname?: string;
   isMuted: boolean;
   onToggleMute: () => void;
   onComplete: (id: CinematicPreviewId) => void;
@@ -65,6 +66,7 @@ interface TransitionCinematicsProps {
 
 export function TransitionCinematics({
   activeCinematic,
+  nickname,
   isMuted,
   onToggleMute,
   onComplete,
@@ -76,6 +78,7 @@ export function TransitionCinematics({
           key="act1-to-2-cinematic"
           title="Vers le Cœur d'HYDRA"
           subtitle="Entrée dans l'Acte II"
+          agentName={nickname}
           slides={ACT1_TO_ACT2_CINEMATIC}
           nextRoomAssets={getRoomAssetUrls(ROOM_CONFIGS.salle2, 'alert')}
           finalCtaLabel="Entrer dans l'Acte II"
@@ -90,6 +93,7 @@ export function TransitionCinematics({
           key="act2a-to-2b-cinematic"
           title="Vers la Gouvernance"
           subtitle="Entrée dans l'Acte III"
+          agentName={nickname}
           slides={ACT2A_TO_2B_CINEMATIC}
           nextRoomAssets={getRoomAssetUrls(ROOM_CONFIGS.salle3, 'alert')}
           finalCtaLabel="Entrer dans l'Acte III"
@@ -104,6 +108,7 @@ export function TransitionCinematics({
           key="act2-to-3-cinematic"
           title="Vers le Mode Symbiose"
           subtitle="Entrée dans l'Acte IV"
+          agentName={nickname}
           slides={ACT2_TO_3_CINEMATIC}
           nextRoomAssets={getRoomAssetUrls(ROOM_CONFIGS.salle4, 'alert')}
           finalCtaLabel="Entrer dans l'Acte IV"

@@ -51,11 +51,12 @@ export default function HydraSmokeCanvas({
     if (!el) return;
 
     const updateRect = () => {
-      const rect = el.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
+      const width = el.clientWidth;
+      const height = el.clientHeight;
+      if (width <= 0 || height <= 0) return;
       const next = computeObjectCoverRect(
-        rect.width,
-        rect.height,
+        width,
+        height,
         HYDRA_SCENE_WIDTH,
         HYDRA_SCENE_HEIGHT
       );

@@ -1,4 +1,6 @@
+import type { RoomWaterFlowConfig } from './utils/pipeWaterFlowMath';
 import type { RoomVfxEmitterConfig } from './utils/roomVfxMath';
+import type { RoomDustZoneConfig } from './utils/roomDustMath';
 import type { NaiaEmotion } from '../utils/naiaTheme';
 
 export type PlayableLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
@@ -22,6 +24,19 @@ export type CinematicSpeaker = 'naia' | 'hydra' | 'narrator';
 export type CinematicCameraMotion = 'zoom-in' | 'zoom-out' | 'pan-left' | 'pan-right';
 export type NaiaPortraitEmotion = NaiaEmotion;
 
+export interface ParallaxDollyLayerConfig {
+  /** Surplus d'échelle à progress = 1 (scale = 1 + zoomDelta * p) */
+  zoomDelta: number;
+  /** Translation horizontale en % à progress = 1 */
+  shiftXPct?: number;
+  /** Translation verticale en % à progress = 1 (positif = descente pour simuler le survol) */
+  shiftYPct?: number;
+  /** Seuil [0..1] de début de fondu de sortie */
+  fadeOutStart?: number;
+  /** Seuil [0..1] où l'opacité atteint 0 */
+  fadeOutEnd?: number;
+}
+
 export interface ParallaxLayer {
   id: string;
   src: string;
@@ -29,6 +44,7 @@ export interface ParallaxLayer {
   scale?: number;
   opacity?: number;
   className?: string;
+  dolly?: ParallaxDollyLayerConfig;
 }
 
 export interface CinematicSlide {
@@ -46,7 +62,7 @@ export interface CinematicSlide {
 
 export type InventoryItemKind = 'key' | 'clue' | 'lore';
 
-export type DepthLayerId = 'far' | 'mid' | 'near';
+export type DepthLayerId = 'far' | 'mid' | 'near' | 'fore';
 
 export interface RoomDepthPlane {
   id: DepthLayerId;
@@ -281,6 +297,10 @@ export interface StageVisualConfig {
   ambientEffects: StageAmbientEffect[];
   /** Painted GPU/CSS sprite VFX emitters (steam jets, vapor plumes, water spray, floor splash) */
   spriteVfx?: RoomVfxEmitterConfig[];
+  /** Pure CSS/GPU suspended dust motes welded to 2.5D depth planes */
+  dustZones?: RoomDustZoneConfig[];
+  /** WebGL dual-phase flow-map water animation inside painted glass pipe tubes */
+  waterFlow?: RoomWaterFlowConfig;
   /** Subtle continuous layer motion (e.g. holotable hologram floating in both alert and stabilized states) */
   animatedLayers?: Partial<Record<DepthLayerId, 'holo-float'>>;
   beacons: StageBeacon[];

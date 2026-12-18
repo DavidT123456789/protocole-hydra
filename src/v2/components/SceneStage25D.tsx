@@ -28,6 +28,7 @@ import {
 } from './sceneStage/SceneStageHotspots';
 import { DepthPlaneTooltipLayer } from './sceneStage/SceneStageTooltips';
 import { DepthPlaneContainer } from './sceneStage/DepthPlaneContainer';
+import { ParallaxDustPlane } from './RoomDustLayer';
 
 export type RoomEvolutionStage = number;
 
@@ -60,6 +61,7 @@ interface SceneStage25DProps {
   overlay?: React.ReactNode;
   onStageBackdropClick?: () => void;
   fullScreen?: boolean;
+  entryDolly?: boolean;
 }
 
 function resolveStageFromRatio(ratio: number, maxStage: number): number {
@@ -98,6 +100,7 @@ export default function SceneStage25D({
   overlay,
   onStageBackdropClick,
   fullScreen = true,
+  entryDolly = false,
 }: SceneStage25DProps) {
   const prefersReducedMotion = Boolean(useReducedMotion());
   const stageRef = useRef<HTMLDivElement>(null);
@@ -181,6 +184,13 @@ export default function SceneStage25D({
     if (!parallaxPlanes || parallaxPlanes.length === 0) return 1.02;
     const maxDepth = Math.max(...parallaxPlanes.map((p) => p.depth), 0.25);
     const explicitMax = Math.max(...parallaxPlanes.map((p) => p.scale ?? 1));
+    const dollyOverscanFloor = maxDepth > 1.2 ? 1.07 : 1.052;
+    const effectiveExplicit =
+      entryDolly && !prefersReducedMotion
+        ? Math.max(explicitMax, dollyOverscanFloor)
+        : explicitMax > 1
+        ? explicitMax
+        : undefined;
     const refW = fullScreen ? viewportLayout.stageWidth : 1280;
     const refH = fullScreen ? viewportLayout.stageHeight : 720;
     return computeViewportOverscanScale(
@@ -189,9 +199,16 @@ export default function SceneStage25D({
       maxDepth,
       refW,
       refH,
-      explicitMax > 1 ? explicitMax : undefined
+      effectiveExplicit
     );
-  }, [parallaxPlanes, fullScreen, viewportLayout.stageWidth, viewportLayout.stageHeight]);
+  }, [
+    parallaxPlanes,
+    fullScreen,
+    viewportLayout.stageWidth,
+    viewportLayout.stageHeight,
+    entryDolly,
+    prefersReducedMotion,
+  ]);
 
   const collectedSet = useMemo(() => new Set(collectedItems), [collectedItems]);
   const openContainerSet = useMemo(() => new Set(openContainerIds), [openContainerIds]);
@@ -218,6 +235,7 @@ export default function SceneStage25D({
       far: [],
       mid: [],
       near: [],
+      fore: [],
     };
     for (const it of items) {
       if (it.sceneProp) {
@@ -232,6 +250,7 @@ export default function SceneStage25D({
       far: [],
       mid: [],
       near: [],
+      fore: [],
     };
     for (const h of hotspots) {
       grouped[h.layer ?? 'far'].push(h);
@@ -244,6 +263,7 @@ export default function SceneStage25D({
       far: [],
       mid: [],
       near: [],
+      fore: [],
     };
     for (const c of interactiveContainers) {
       grouped[c.layer].push(c);
@@ -264,12 +284,42 @@ export default function SceneStage25D({
       far: [],
       mid: [],
       near: [],
+      fore: [],
     };
     for (const v of secretVaults) {
       grouped[v.layer].push(v);
     }
     return grouped;
   }, [secretVaults]);
+
+  const standaloneDustGroups = useMemo(() => {
+    const zones = visualConfig.dustZones ?? [];
+    if (zones.length === 0 || !parallaxPlanes || parallaxPlanes.length === 0) {
+      return [];
+    }
+    const mountedPlaneIds = new Set(parallaxPlanes.map((p) => p.id));
+    const groups = new Map<
+      string,
+      {
+        key: string;
+        planeId: DepthLayerId;
+        depth: number;
+        zones: typeof zones;
+      }
+    >();
+    for (const z of zones) {
+      if (mountedPlaneIds.has(z.layer)) continue;
+      const depth = z.parallaxDepth ?? 2.0;
+      const key = `${z.layer}:${depth}`;
+      const existing = groups.get(key);
+      if (existing) {
+        existing.zones.push(z);
+      } else {
+        groups.set(key, { key, planeId: z.layer, depth, zones: [z] });
+      }
+    }
+    return [...groups.values()];
+  }, [visualConfig.dustZones, parallaxPlanes]);
 
   const hoveredItemId = useMemo(() => {
     if (!hoveredId) return null;
@@ -363,6 +413,7 @@ export default function SceneStage25D({
                 smoothY={smoothY}
                 uniformScale={uniformOverscanScale}
                 parallaxDisabled={parallaxDisabled}
+                entryDolly={entryDolly}
                 prefersReducedMotion={prefersReducedMotion}
                 stage={stage}
                 maxStage={maxStage}
@@ -394,7 +445,22 @@ export default function SceneStage25D({
                 stageRef={stageRef}
               />
             ))}
-            {parallaxPlanes.map((plane) => (
+            {standaloneDustGroups.map((group) => (
+              <ParallaxDustPlane
+                key={`dust-plane-${group.key}`}
+                planeId={group.planeId}
+                zones={group.zones}
+                depth={group.depth}
+                smoothX={smoothX}
+                smoothY={smoothY}
+                parallaxDisabled={parallaxDisabled}
+                isStabilized={globalCrossfadeOpacity >= 0.99}
+                reducedMotion={prefersReducedMotion}
+              />
+            ))}
+            {parallaxPlanes
+              .filter((plane) => plane.id !== 'fore')
+              .map((plane) => (
               <DepthPlaneTooltipLayer
                 key={`tooltips-${plane.id}`}
                 plane={plane}

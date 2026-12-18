@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="s2s-beam" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1d2834"/>
+      <stop offset="72%" stop-color="#2c3c4b"/>
+      <stop offset="100%" stop-color="#315263"/>
+    </linearGradient>
+    <linearGradient id="s2s-cable" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#121c26"/>
+      <stop offset="78%" stop-color="#223240"/>
+      <stop offset="100%" stop-color="#2c5364"/>
+    </linearGradient>
+    <linearGradient id="s2s-conduit" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#324352"/>
+      <stop offset="55%" stop-color="#1f2a35"/>
+      <stop offset="100%" stop-color="#131b22"/>
+    </linearGradient>
+    <radialGradient id="s2s-led" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#a5f3fc" stop-opacity="0.95"/>
+      <stop offset="45%" stop-color="#38bdf8" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#22d3ee" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Hanging industrial cable loops (center-right ceiling, left of top-right dock) -->
+  <g fill="none" stroke-linecap="round">
+    <path d="M1135 -12 C1185 112 1355 128 1448 -10" stroke="#0b1016" stroke-width="17"/>
+    <path d="M1135 -12 C1185 112 1355 128 1448 -10" stroke="url(#s2s-cable)" stroke-width="11"/>
+    <path d="M1142 -6 C1190 107 1351 122 1441 -5" stroke="#67e8f9" stroke-opacity="0.38" stroke-width="2"/>
+
+    <path d="M1175 -14 C1222 132 1378 134 1468 -8" stroke="#0b1016" stroke-width="13"/>
+    <path d="M1175 -14 C1222 132 1378 134 1468 -8" stroke="#22303c" stroke-width="8"/>
+    <path d="M1182 -6 C1226 126 1374 128 1460 -4" stroke="#38bdf8" stroke-opacity="0.32" stroke-width="1.5"/>
+  </g>
+  <!-- Ceiling clamp brackets -->
+  <g stroke="#0b1016" stroke-width="2.5">
+    <rect x="1126" y="-4" width="24" height="18" rx="3" fill="#2c3a48"/>
+    <rect x="1434" y="-4" width="26" height="18" rx="3" fill="#2c3a48"/>
+  </g>
+
+  <!-- Upper-left hanging cable bundle (behind beam lip) -->
+  <g fill="none" stroke-linecap="round">
+    <path d="M98 76 C124 185 256 226 376 112" stroke="#0b1016" stroke-width="20"/>
+    <path d="M98 76 C124 185 256 226 376 112" stroke="url(#s2s-cable)" stroke-width="13"/>
+    <path d="M104 82 C130 183 255 218 370 112" stroke="#38bdf8" stroke-opacity="0.48" stroke-width="2.2"/>
+
+    <path d="M142 82 C172 214 316 244 418 118" stroke="#0b1016" stroke-width="14"/>
+    <path d="M142 82 C172 214 316 244 418 118" stroke="#1e2b36" stroke-width="8.5"/>
+    <path d="M148 88 C178 208 313 237 412 117" stroke="#67e8f9" stroke-opacity="0.36" stroke-width="1.8"/>
+
+    <path d="M52 126 C92 224 202 232 298 152" stroke="#0b1016" stroke-width="8"/>
+    <path d="M52 126 C92 224 202 232 298 152" stroke="#314252" stroke-width="4.2"/>
+    <path d="M58 130 C96 218 200 225 292 150" stroke="#a5f3fc" stroke-opacity="0.32" stroke-width="1.2"/>
+  </g>
+
+  <!-- Cable tie collars -->
+  <g fill="#3a4c5c" stroke="#0b1016" stroke-width="2.2">
+    <rect x="208" y="168" width="14" height="22" rx="3" transform="rotate(14 215 179)"/>
+    <rect x="302" y="158" width="14" height="22" rx="3" transform="rotate(-24 309 169)"/>
+  </g>
+
+  <!-- Upper-left riveted industrial girder -->
+  <g>
+    <path d="M-24 -18 L434 -18 L402 44 L212 96 L-24 166 Z" fill="url(#s2s-beam)" stroke="#0b1016" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M-24 134 L208 66 L388 18 L404 -18" fill="none" stroke="#0b1016" stroke-width="3"/>
+    <path d="M-16 154 L210 88 L398 37" fill="none" stroke="#67e8f9" stroke-opacity="0.46" stroke-width="2.4" stroke-linecap="round"/>
+    <g fill="#16202a" stroke="#5b7285" stroke-width="1.1">
+      <circle cx="38" cy="112" r="4"/>
+      <circle cx="102" cy="92" r="4"/>
+      <circle cx="166" cy="72" r="4"/>
+      <circle cx="238" cy="50" r="4"/>
+      <circle cx="308" cy="30" r="4"/>
+      <circle cx="368" cy="12" r="3.6"/>
+    </g>
+    <circle cx="136" cy="98" r="14" fill="url(#s2s-led)"/>
+    <circle cx="136" cy="98" r="3.4" fill="#a5f3fc" stroke="#0b1016" stroke-width="1.2"/>
+    <circle cx="282" cy="54" r="12" fill="url(#s2s-led)"/>
+    <circle cx="282" cy="54" r="3" fill="#67e8f9" stroke="#0b1016" stroke-width="1.2"/>
+  </g>
+
+  <!-- Bottom-left extreme floor conduit stub -->
+  <g>
+    <path d="M-20 932 L54 958 L112 1034 L154 1102 L-20 1102 Z" fill="url(#s2s-conduit)" stroke="#0b1016" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M-14 948 L46 970 L102 1044 L138 1098" fill="none" stroke="#67e8f9" stroke-opacity="0.38" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M-14 988 L22 1002 L68 1086" fill="none" stroke="#0b1016" stroke-width="2.5"/>
+    <rect x="28" y="968" width="22" height="10" rx="2" fill="#3a4c5c" stroke="#0b1016" stroke-width="2" transform="rotate(24 39 973)"/>
+  </g>
+</svg>

@@ -14,7 +14,7 @@ import {
   Zap,
 } from 'lucide-react';
 import NaiaDialogue from '../components/NaiaDialogue';
-import { useStationNaiaDock } from '../components/NaiaContext';
+import { useNaiaHints, useStationNaiaDock } from '../components/NaiaContext';
 import TechTerm from '../components/TechTerm';
 import LevelHeader from '../components/LevelHeader';
 import LevelShell from '../components/LevelShell';
@@ -22,6 +22,7 @@ import MissionWorkspace from '../components/MissionWorkspace';
 import LevelSuccessCard from '../components/LevelSuccessCard';
 import Collapsible from '../components/Collapsible';
 import { soundManager } from '../utils/soundManager';
+import { formatAgentAddress } from '../utils/agentName';
 import { useErrorFeedback } from '../utils/useErrorFeedback';
 import { EASE_OUT_EXPO, SPRING_SNAPPY } from '../utils/motion';
 import {
@@ -94,6 +95,7 @@ export default function Level1({
   const hasLandedRef = useRef(false);
 
   const stationDock = useStationNaiaDock();
+  const agentAddress = formatAgentAddress(useNaiaHints()?.nickname);
   const onSolvedStateChangeRef = useRef(onSolvedStateChange);
   onSolvedStateChangeRef.current = onSolvedStateChange;
 
@@ -405,7 +407,7 @@ export default function Level1({
           variant="minimal"
           message={
             <>
-              Première étape, Agent : avant de brider HYDRA, mesurons précisément sa consommation
+              Première étape, {agentAddress} : avant de brider HYDRA, mesurons précisément sa consommation
               d&apos;eau. Ce relevé indique le volume pompé pour générer des images haute
               définition par <TechTerm term="IA Générative">IA générative</TechTerm>.
             </>
@@ -438,7 +440,7 @@ export default function Level1({
             variant="default"
             message={
               <>
-                Première étape, Agent : avant de brider HYDRA, mesurons précisément sa consommation
+                Première étape, {agentAddress} : avant de brider HYDRA, mesurons précisément sa consommation
                 d&apos;eau. Ce relevé indique le volume pompé pour générer des images haute
                 définition par <TechTerm term="IA Générative">IA générative</TechTerm>.
               </>

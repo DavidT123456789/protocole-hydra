@@ -25,6 +25,7 @@ export const LAYER_Z_INDEX: Record<DepthLayerId, string> = {
   far: 'z-10',
   mid: 'z-20',
   near: 'z-30',
+  fore: 'z-[34]',
 };
 
 export function getZoneTone(
@@ -45,40 +46,70 @@ export function getZoneTone(
   switch (toneKey) {
     case 'cyan':
       return {
-        glow: 'bg-[radial-gradient(ellipse_at_center,rgba(34,211,238,0.26)_0%,transparent_72%)] ring-1 ring-cyan-300/65 shadow-[0_0_22px_rgba(34,211,238,0.3)]',
-        scannerRing: 'ring-2 ring-cyan-300/80 bg-cyan-400/15',
-        pill: 'bg-slate-950/95 border-cyan-400/45 text-cyan-100',
+        glow: 'bg-[radial-gradient(ellipse_closest-side_at_center,rgba(34,211,238,0.22)_0%,rgba(34,211,238,0.06)_48%,transparent_94%)]',
+        beaconGlow:
+          'bg-[radial-gradient(ellipse_closest-side_at_center,rgba(34,211,238,0.14)_0%,transparent_90%)]',
+        beaconPing: 'border-cyan-300/75',
+        beaconRing:
+          'border-cyan-300/85 bg-cyan-400/15 shadow-[0_0_16px_rgba(34,211,238,0.45)]',
+        beaconDot: 'bg-cyan-200 shadow-[0_0_10px_rgba(34,211,238,0.95)]',
+        focusRing: 'focus-visible:ring-cyan-300/75',
+        pill: 'bg-[#0b0f16]/72 border-cyan-300/28 text-cyan-50',
         subText,
       };
     case 'emerald':
       return {
         glow:
           status === 'collected'
-            ? 'bg-emerald-400/[0.06] ring-1 ring-emerald-400/35'
-            : 'bg-[radial-gradient(ellipse_at_center,rgba(16,185,129,0.22)_0%,transparent_72%)] ring-1 ring-emerald-400/55',
-        scannerRing: '',
-        pill: 'bg-slate-950/92 border-emerald-500/40 text-emerald-200',
+            ? 'bg-[radial-gradient(ellipse_closest-side_at_center,rgba(16,185,129,0.13)_0%,transparent_92%)]'
+            : 'bg-[radial-gradient(ellipse_closest-side_at_center,rgba(16,185,129,0.22)_0%,rgba(16,185,129,0.06)_48%,transparent_94%)]',
+        beaconGlow:
+          'bg-[radial-gradient(ellipse_closest-side_at_center,rgba(16,185,129,0.16)_0%,transparent_90%)]',
+        beaconPing: 'border-emerald-300/75',
+        beaconRing:
+          'border-emerald-300/85 bg-emerald-400/15 shadow-[0_0_16px_rgba(16,185,129,0.45)]',
+        beaconDot: 'bg-emerald-200 shadow-[0_0_10px_rgba(16,185,129,0.95)]',
+        focusRing: 'focus-visible:ring-emerald-300/75',
+        pill: 'bg-[#0b0f16]/72 border-emerald-300/26 text-emerald-100',
         subText,
       };
     case 'gold':
       return {
-        glow: 'bg-[radial-gradient(ellipse_at_center,rgba(251,191,36,0.24)_0%,transparent_72%)] ring-1 ring-amber-300/65 shadow-[0_0_20px_rgba(251,191,36,0.26)]',
-        scannerRing: 'ring-2 ring-amber-300/75 bg-amber-400/12',
-        pill: 'bg-slate-950/95 border-amber-300/50 text-amber-100',
+        glow: 'bg-[radial-gradient(ellipse_closest-side_at_center,rgba(251,191,36,0.22)_0%,rgba(251,191,36,0.06)_48%,transparent_94%)]',
+        beaconGlow:
+          'bg-[radial-gradient(ellipse_closest-side_at_center,rgba(251,191,36,0.15)_0%,transparent_90%)]',
+        beaconPing: 'border-amber-300/75',
+        beaconRing:
+          'border-amber-300/85 bg-amber-400/15 shadow-[0_0_16px_rgba(251,191,36,0.45)]',
+        beaconDot: 'bg-amber-200 shadow-[0_0_10px_rgba(251,191,36,0.95)]',
+        focusRing: 'focus-visible:ring-amber-300/75',
+        pill: 'bg-[#0b0f16]/72 border-amber-300/30 text-amber-50',
         subText,
       };
     case 'locked':
       return {
-        glow: 'bg-[radial-gradient(ellipse_at_center,rgba(148,163,184,0.14)_0%,transparent_72%)] ring-1 ring-white/25',
-        scannerRing: 'ring-1 ring-white/25 bg-slate-900/20',
-        pill: 'bg-slate-950/90 border-white/15 text-slate-300',
+        glow: 'bg-[radial-gradient(ellipse_closest-side_at_center,rgba(148,163,184,0.15)_0%,transparent_92%)]',
+        beaconGlow:
+          'bg-[radial-gradient(ellipse_closest-side_at_center,rgba(148,163,184,0.1)_0%,transparent_88%)]',
+        beaconPing: 'border-slate-300/55',
+        beaconRing:
+          'border-white/40 bg-slate-900/30 shadow-[0_0_12px_rgba(148,163,184,0.3)]',
+        beaconDot: 'bg-slate-200/90 shadow-[0_0_8px_rgba(226,232,240,0.7)]',
+        focusRing: 'focus-visible:ring-white/55',
+        pill: 'bg-[#0b0f16]/68 border-white/[0.14] text-slate-200',
         subText,
       };
     default:
       return {
-        glow: 'bg-[radial-gradient(ellipse_at_center,rgba(241,245,249,0.18)_0%,transparent_72%)] ring-1 ring-white/45 shadow-[0_0_18px_rgba(241,245,249,0.16)]',
-        scannerRing: 'ring-2 ring-white/65 bg-white/10',
-        pill: 'bg-slate-950/95 border-white/25 text-slate-100',
+        glow: 'bg-[radial-gradient(ellipse_closest-side_at_center,rgba(241,245,249,0.18)_0%,rgba(241,245,249,0.05)_48%,transparent_94%)]',
+        beaconGlow:
+          'bg-[radial-gradient(ellipse_closest-side_at_center,rgba(241,245,249,0.12)_0%,transparent_90%)]',
+        beaconPing: 'border-white/70',
+        beaconRing:
+          'border-white/80 bg-white/12 shadow-[0_0_14px_rgba(241,245,249,0.35)]',
+        beaconDot: 'bg-white shadow-[0_0_10px_rgba(255,255,255,0.9)]',
+        focusRing: 'focus-visible:ring-white/70',
+        pill: 'bg-[#0b0f16]/72 border-white/[0.18] text-slate-100',
         subText,
       };
   }
@@ -201,13 +232,15 @@ export function HotspotLabelPill({
             ? { transform: `translate3d(${offset.dx}px, ${offset.dy}px, 0)` }
             : undefined
         }
-        className={`w-max max-w-[min(220px,80vw)] sm:whitespace-nowrap px-2.5 py-1 rounded-lg border backdrop-blur-md shadow-xl text-center transition-opacity duration-150 ${pillClassName}`}
+        className={`w-max max-w-[min(220px,80vw)] sm:whitespace-nowrap border backdrop-blur-md shadow-[0_6px_18px_rgba(0,0,0,0.34)] text-center transition-opacity duration-150 ${
+          subText ? 'rounded-xl px-3 py-1.5' : 'rounded-full px-3 py-1'
+        } ${pillClassName}`}
       >
-        <span className="block text-[11px] font-semibold leading-tight">
+        <span className="block text-[11.5px] font-medium tracking-[0.01em] leading-snug">
           {hotspot.label}
         </span>
         {subText && (
-          <span className="block text-[9.5px] font-mono opacity-80 leading-tight">
+          <span className="mt-0.5 block text-[9px] font-mono uppercase tracking-[0.13em] opacity-65 leading-none">
             {subText}
           </span>
         )}
@@ -392,7 +425,15 @@ export function HotspotButtonList({
           (isHovered || isHighlighted || isScanTarget || isExitReady);
 
         // When an uncollected item has a native RGBA sceneProp or perspective screen quad,
-        // the native visual element lifts/glows instead of painting a flat rectangular box.
+        // the native visual element lifts/glows directly. For non-native hotspots, keep the
+        // button borderless and render a closest-side radial bloom plus a centered beacon
+        // when scanned/highlighted/ready, avoiding flat rectangular bounding boxes.
+        const showBeacon =
+          !hasNativeVisualHover &&
+          !zoomOrigin &&
+          (isHighlighted || isScanTarget || isPersistentScanned || isExitReady);
+        const showRadialGlow =
+          !hasNativeVisualHover && !zoomOrigin && (isHovered || showBeacon);
         const zLayer = isContained
           ? 'z-[35]'
           : isHovered
@@ -400,17 +441,7 @@ export function HotspotButtonList({
           : isHighlighted || isScanTarget || isPersistentScanned
           ? 'z-25'
           : 'z-20';
-        const boxHighlightClass = hasNativeVisualHover
-          ? isHovered
-            ? `${zLayer} bg-transparent focus-visible:ring-2 focus-visible:ring-cyan-300/75`
-            : `${zLayer} bg-transparent`
-          : isHovered
-          ? `${zLayer} ${tone.glow}`
-          : isHighlighted || isScanTarget || isPersistentScanned
-          ? `${zLayer} ${tone.scannerRing} ${prefersReducedMotion ? '' : 'animate-pulse'}`
-          : isExitReady
-          ? `${zLayer} ring-1 ring-emerald-400/60 bg-[radial-gradient(ellipse_at_center,rgba(16,185,129,0.18)_0%,transparent_72%)]`
-          : `${zLayer} bg-transparent`;
+        const boxHighlightClass = `${zLayer} bg-transparent focus-visible:ring-2 ${tone.focusRing}`;
 
         return (
           <button
@@ -440,6 +471,34 @@ export function HotspotButtonList({
             }}
             className={`group pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 rounded-2xl cursor-pointer transition-[opacity,box-shadow,background-color] duration-200 focus:outline-none ${boxHighlightClass}`}
           >
+            {!hasNativeVisualHover && !zoomOrigin && (
+              <span
+                aria-hidden="true"
+                data-hotspot-glow={hotspot.id}
+                className={`pointer-events-none absolute inset-0 transition-opacity duration-200 ${
+                  isHovered ? tone.glow : tone.beaconGlow
+                } ${showRadialGlow ? 'opacity-100' : 'opacity-0'}`}
+              />
+            )}
+            {showBeacon && (
+              <span
+                aria-hidden="true"
+                data-hotspot-beacon={hotspot.id}
+                className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center"
+              >
+                {!prefersReducedMotion && !isHovered && (
+                  <span
+                    className={`absolute w-9 h-9 rounded-full border-2 ${tone.beaconPing} animate-ping`}
+                  />
+                )}
+                <span
+                  className={`w-6 h-6 rounded-full border backdrop-blur-[1px] transition-transform duration-200 ${
+                    tone.beaconRing
+                  } ${isHovered ? 'scale-110' : 'scale-100'}`}
+                />
+                <span className={`absolute w-2.5 h-2.5 rounded-full ${tone.beaconDot}`} />
+              </span>
+            )}
             {renderLabels && showLabel && (
               <HotspotLabelPill
                 hotspot={hotspot}

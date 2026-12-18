@@ -3,6 +3,8 @@ import { Cpu, Server, TrendingUp, CheckCircle2, Award, ChevronRight, LockOpen } 
 import TechTerm from './TechTerm';
 import Collapsible from './Collapsible';
 import { soundManager } from '../utils/soundManager';
+import { BACK_PRIORITY } from '../utils/keyboardShortcuts';
+import { useBackShortcut } from '../utils/useBackShortcut';
 import GpuCostChallenge from './GpuCostChallenge';
 import ReboundChallenge from './ReboundChallenge';
 
@@ -126,6 +128,12 @@ export default function BonusMissions({ completedMissions, onCompleteMission }: 
   const [activeMissionId, setActiveMissionId] = useState<BonusMissionId | null>(null);
 
   const activeMission = BONUS_MISSIONS.find(m => m.id === activeMissionId) || null;
+
+  useBackShortcut(
+    () => setActiveMissionId(null),
+    activeMissionId !== null,
+    BACK_PRIORITY.PAGE
+  );
 
   const openMission = (id: BonusMissionId) => {
     soundManager.playClick();

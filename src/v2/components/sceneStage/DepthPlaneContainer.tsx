@@ -1,4 +1,4 @@
-import React, { useId, useMemo } from 'react';
+import React, { useEffect, useId, useMemo, useRef } from 'react';
 import { motion, AnimatePresence, useTransform, type MotionValue } from 'motion/react';
 import type {
   HotspotStatus,
@@ -10,7 +10,9 @@ import type {
 } from '../../types';
 import type { BonusMissionId } from '../../../components/BonusMissions';
 import type { SecretVaultConfig } from '../../utils/secretVaultRules';
+import PipeWaterFlowLayer from '../PipeWaterFlowLayer';
 import RoomVfxLayer from '../RoomVfxLayer';
+import RoomDustLayer from '../RoomDustLayer';
 import {
   buildCoverAlignedSvgQuad,
   resolveHoloAnimationMode,
@@ -19,7 +21,7 @@ import {
 } from '../../utils/roomVfxMath';
 import { EASE_OUT_EXPO } from '../../../utils/motion';
 import { soundManager } from '../../../utils/soundManager';
-import { computeLayerOffset } from '../../utils/parallaxMath';
+import { computeLayerOffset, computeRoomEntryDollyStartScale } from '../../utils/parallaxMath';
 import {
   HotspotButtonList,
   LAYER_Z_INDEX,
@@ -35,6 +37,7 @@ export interface DepthPlaneContainerProps {
   smoothY: MotionValue<number>;
   uniformScale: number;
   parallaxDisabled: boolean;
+  entryDolly?: boolean;
   prefersReducedMotion: boolean;
   stage: number;
   maxStage: number;
@@ -72,6 +75,7 @@ export function DepthPlaneContainer({
   smoothY,
   uniformScale,
   parallaxDisabled,
+  entryDolly = false,
   prefersReducedMotion,
   stage,
   maxStage,
@@ -103,6 +107,62 @@ export function DepthPlaneContainer({
   stageRef,
 }: DepthPlaneContainerProps) {
   const svgIdPrefix = useId().replace(/:/g, '');
+  const entryDollyRef = useRef<HTMLDivElement | null>(null);
+  const entryAnimRef = useRef<Animation | null>(null);
+  const hasPlayedEntryRef = useRef(false);
+
+  useEffect(() => {
+    const el = entryDollyRef.current;
+    return () => {
+      if (entryAnimRef.current) {
+        entryAnimRef.current.cancel();
+        entryAnimRef.current = null;
+      }
+      hasPlayedEntryRef.current = false;
+      if (el) {
+        el.style.transform = '';
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    const el = entryDollyRef.current;
+    if (!entryDolly || prefersReducedMotion) {
+      if (entryAnimRef.current) {
+        entryAnimRef.current.cancel();
+        entryAnimRef.current = null;
+      }
+      if (el) {
+        el.style.transform = '';
+      }
+      return;
+    }
+    if (hasPlayedEntryRef.current) return;
+    if (!el || typeof el.animate !== 'function') return;
+
+    hasPlayedEntryRef.current = true;
+    const startScale = computeRoomEntryDollyStartScale(plane.depth, uniformScale);
+    if (startScale >= 0.999) return;
+
+    const anim = el.animate(
+      [{ transform: `scale(${startScale})` }, { transform: 'scale(1)' }],
+      {
+        delay: 40,
+        duration: 1250,
+        easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)',
+        fill: 'both',
+      }
+    );
+    anim.onfinish = () => {
+      if (entryAnimRef.current === anim) {
+        el.style.transform = '';
+        anim.cancel();
+        entryAnimRef.current = null;
+      }
+    };
+    entryAnimRef.current = anim;
+  }, [entryDolly, prefersReducedMotion, plane.depth, uniformScale]);
+
   const x = useTransform(smoothX, (nx) =>
     parallaxDisabled ? 0 : computeLayerOffset(nx, MULTI_PLANE_MAX_SHIFT_X, plane.depth)
   );
@@ -110,12 +170,15 @@ export function DepthPlaneContainer({
     parallaxDisabled ? 0 : computeLayerOffset(ny, MULTI_PLANE_MAX_SHIFT_Y, plane.depth)
   );
 
+  const isDecorativeFore = plane.id === 'fore';
   const planeRevealMasks = useMemo(
     () =>
-      visualConfig.revealMasks.filter(
-        (m) => !m.layers || m.layers.includes(plane.id)
+      visualConfig.revealMasks.filter((m) =>
+        isDecorativeFore
+          ? m.layers?.includes('fore') ?? false
+          : !m.layers || m.layers.includes(plane.id)
       ),
-    [visualConfig.revealMasks, plane.id]
+    [visualConfig.revealMasks, plane.id, isDecorativeFore]
   );
   const planeEffects = useMemo(
     () =>
@@ -126,6 +189,11 @@ export function DepthPlaneContainer({
     () =>
       (visualConfig.spriteVfx ?? []).filter((e) => e.layer === plane.id),
     [visualConfig.spriteVfx, plane.id]
+  );
+  const planeDustZones = useMemo(
+    () =>
+      (visualConfig.dustZones ?? []).filter((z) => z.layer === plane.id),
+    [visualConfig.dustZones, plane.id]
   );
   const planeBeacons = useMemo(
     () => visualConfig.beacons.filter((b) => (b.layer ?? 'far') === plane.id),
@@ -159,6 +227,11 @@ export function DepthPlaneContainer({
         : '';
 
   return (
+    <div
+      ref={entryDollyRef}
+      style={{ transformOrigin: '50% 50%' }}
+      className={`absolute inset-0 pointer-events-none ${LAYER_Z_INDEX[plane.id]}`}
+    >
     <motion.div
       data-parallax-layer={plane.id}
       data-depth={plane.depth}
@@ -172,7 +245,7 @@ export function DepthPlaneContainer({
         top: `${offsetPct}%`,
         willChange: parallaxDisabled ? undefined : 'transform',
       }}
-      className={`absolute pointer-events-none ${LAYER_Z_INDEX[plane.id]}`}
+      className="absolute pointer-events-none"
     >
       {/* Plane Imagery (optionally wrapped with continuous holographic breathing + alert flicker/glitch motion) */}
       <div className={`absolute inset-0 w-full h-full pointer-events-none ${planeAnimClass}`}>
@@ -287,12 +360,32 @@ export function DepthPlaneContainer({
         ) : null
       )}
 
+      {/* WebGL Flow-Map Water Animation inside Painted Glass Tubes (underneath exterior RoomVfxLayer drops at z-14) */}
+      {visualConfig.waterFlow && visualConfig.waterFlow.layer === plane.id && (
+        <PipeWaterFlowLayer
+          plane={plane}
+          config={visualConfig.waterFlow}
+          stage={stage}
+          reducedMotion={prefersReducedMotion}
+        />
+      )}
+
       {/* Painted GPU/CSS Sprite VFX Welded to this Depth Plane */}
       {planeSpriteVfx.length > 0 && (
         <RoomVfxLayer
           planeId={plane.id}
           emitters={planeSpriteVfx}
           stage={stage}
+          reducedMotion={prefersReducedMotion}
+        />
+      )}
+
+      {/* Pure CSS/GPU Suspended Dust Motes Welded to this Depth Plane (outside holo glitch wrapper) */}
+      {planeDustZones.length > 0 && (
+        <RoomDustLayer
+          planeId={plane.id}
+          zones={planeDustZones}
+          isStabilized={isFullyStabilized}
           reducedMotion={prefersReducedMotion}
         />
       )}
@@ -351,6 +444,8 @@ export function DepthPlaneContainer({
         );
       })}
 
+      {!isDecorativeFore && (
+      <>
       {/* Interactive Openable Scene Containers (e.g., Desk Drawer) Welded to this Depth Plane */}
       <LayerInteractiveContainers
         containers={planeContainers}
@@ -849,6 +944,9 @@ export function DepthPlaneContainer({
         stageRef={stageRef}
         renderLabels={false}
       />
+      </>
+      )}
     </motion.div>
+    </div>
   );
 }

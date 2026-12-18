@@ -7,14 +7,209 @@ import {
   useTransform,
   type MotionValue,
 } from 'motion/react';
-import type { ParallaxLayer } from '../types';
+import type { ParallaxDollyLayerConfig, ParallaxLayer } from '../types';
 import {
   clamp,
   combineParallaxInput,
   computeAmbientDrift,
+  computeDollyFadeTiming,
+  computeDollyLayerTransform,
   computeLayerOffset,
   computeSafeLayerScale,
+  formatDollyTransformCss,
 } from '../utils/parallaxMath';
+
+export type ParallaxCameraStage = 'splash' | 'revealed' | 'diving';
+
+const DEFAULT_REVEAL_PROGRESS = 0.07;
+const DEFAULT_REVEAL_DURATION_SEC = 1.35;
+const DEFAULT_REVEAL_DELAY_MS = 60;
+const DEFAULT_REVEAL_EASE = 'cubic-bezier(0.22, 0.61, 0.36, 1)';
+const DEFAULT_DIVE_DURATION_SEC = 0.86;
+const DEFAULT_DIVE_EASE = 'cubic-bezier(0.32, 0.04, 0.22, 1)';
+const DEFAULT_DIVE_ORIGIN = '50% 50%';
+
+const IDENTITY_TRANSFORM_CSS = 'translate3d(0%, 0%, 0) scale(1)';
+
+interface DollyPlaneFrameProps {
+  depth: number;
+  config?: ParallaxDollyLayerConfig;
+  cameraStage: ParallaxCameraStage;
+  animateRevealOnMount: boolean;
+  revealProgress: number;
+  revealDurationSec: number;
+  revealDelayMs: number;
+  revealEase: string;
+  diveDurationSec: number;
+  diveEase: string;
+  diveOrigin: string;
+  baseOpacity?: number;
+  reducedMotion: boolean;
+  children: React.ReactNode;
+}
+
+function DollyPlaneFrame({
+  depth,
+  config,
+  cameraStage,
+  animateRevealOnMount,
+  revealProgress,
+  revealDurationSec,
+  revealDelayMs,
+  revealEase,
+  diveDurationSec,
+  diveEase,
+  diveOrigin,
+  baseOpacity = 1,
+  reducedMotion,
+  children,
+}: DollyPlaneFrameProps) {
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  const prevStageRef = useRef<ParallaxCameraStage | null>(null);
+  const activeAnimsRef = useRef<Animation[]>([]);
+  const clampedOpacity = clamp(baseOpacity, 0, 1);
+
+  useEffect(() => {
+    const el = frameRef.current;
+    return () => {
+      for (const anim of activeAnimsRef.current) {
+        anim.cancel();
+      }
+      activeAnimsRef.current = [];
+      prevStageRef.current = null;
+      if (el) {
+        el.style.transform = '';
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    const el = frameRef.current;
+    if (!el) return;
+
+    const computedTransform =
+      typeof window !== 'undefined' ? window.getComputedStyle(el).transform : '';
+    const currentTransform =
+      computedTransform && computedTransform !== 'none'
+        ? computedTransform
+        : el.style.transform || IDENTITY_TRANSFORM_CSS;
+
+    for (const anim of activeAnimsRef.current) {
+      anim.cancel();
+    }
+    activeAnimsRef.current = [];
+
+    const prevStage = prevStageRef.current;
+    prevStageRef.current = cameraStage;
+
+    if (reducedMotion || cameraStage === 'splash') {
+      el.style.transform = '';
+      el.style.opacity = String(clampedOpacity);
+      return;
+    }
+
+    if (cameraStage === 'revealed') {
+      const revealConfig = config ? { zoomDelta: config.zoomDelta } : undefined;
+      const restTransform = formatDollyTransformCss(
+        computeDollyLayerTransform(revealProgress, depth, revealConfig, clampedOpacity)
+      );
+      el.style.opacity = String(clampedOpacity);
+
+      const shouldAnimateReveal =
+        prevStage === 'splash' || (prevStage === null && animateRevealOnMount);
+
+      if (shouldAnimateReveal && typeof el.animate === 'function') {
+        el.style.transform = currentTransform;
+        const anim = el.animate(
+          [{ transform: currentTransform }, { transform: restTransform }],
+          {
+            delay: Math.max(0, Math.round(revealDelayMs)),
+            duration: Math.max(1, Math.round(revealDurationSec * 1000)),
+            easing: revealEase,
+            fill: 'both',
+          }
+        );
+        anim.onfinish = () => {
+          if (activeAnimsRef.current[0] === anim) {
+            el.style.transform = restTransform;
+            anim.cancel();
+            activeAnimsRef.current = [];
+          }
+        };
+        activeAnimsRef.current = [anim];
+      } else {
+        el.style.transform = restTransform;
+      }
+      return;
+    }
+
+    // cameraStage === 'diving'
+    const endTransform = formatDollyTransformCss(
+      computeDollyLayerTransform(1, depth, config, clampedOpacity)
+    );
+    const durationMs = Math.max(1, Math.round(diveDurationSec * 1000));
+
+    if (typeof el.animate === 'function') {
+      el.style.transform = currentTransform;
+      const animations: Animation[] = [
+        el.animate(
+          [{ transform: currentTransform }, { transform: endTransform }],
+          {
+            duration: durationMs,
+            easing: diveEase,
+            fill: 'forwards',
+          }
+        ),
+      ];
+
+      const fade = computeDollyFadeTiming(config, durationMs);
+      if (fade) {
+        animations.push(
+          el.animate(
+            [{ opacity: clampedOpacity }, { opacity: 0 }],
+            {
+              delay: fade.delayMs,
+              duration: fade.durationMs,
+              easing: 'ease-in-out',
+              fill: 'forwards',
+            }
+          )
+        );
+      }
+
+      activeAnimsRef.current = animations;
+    } else {
+      el.style.transform = endTransform;
+    }
+  }, [
+    cameraStage,
+    animateRevealOnMount,
+    reducedMotion,
+    depth,
+    config,
+    clampedOpacity,
+    revealProgress,
+    revealDurationSec,
+    revealDelayMs,
+    revealEase,
+    diveDurationSec,
+    diveEase,
+  ]);
+
+  return (
+    <div
+      ref={frameRef}
+      aria-hidden="true"
+      style={{
+        transformOrigin: diveOrigin,
+        opacity: clampedOpacity,
+      }}
+      className="absolute inset-0 pointer-events-none select-none"
+    >
+      {children}
+    </div>
+  );
+}
 
 interface ParallaxPlaneProps {
   layer: ParallaxLayer;
@@ -67,7 +262,6 @@ function ParallaxPlane({
         left: `${offsetPct}%`,
         top: `${offsetPct}%`,
         maxWidth: 'none',
-        opacity: layer.opacity ?? 1,
         willChange: reducedMotion ? undefined : 'transform',
       }}
       className={`absolute object-cover object-center pointer-events-none select-none ${layer.className ?? ''}`}
@@ -146,6 +340,24 @@ export interface ParallaxBackdrop25DProps {
   mountLayers?: boolean;
   /** Priorité réseau appliquée aux plans de parallaxe */
   layerFetchPriority?: 'high' | 'low' | 'auto';
+  /** État caméra multiplan : splash (repos initial), revealed (premier zoom défloutage), diving (plongée) */
+  cameraStage?: ParallaxCameraStage;
+  /** Joue le premier zoom de défloutage dès le montage en état 'revealed' (ex: quand mountLayers passe false -> true) */
+  animateRevealOnMount?: boolean;
+  /** Progression cible [0..1] atteinte après le défloutage */
+  revealProgress?: number;
+  /** Durée du premier zoom de défloutage en secondes */
+  revealDurationSec?: number;
+  /** Délai (ms) avant le démarrage du premier zoom de défloutage */
+  revealDelayMs?: number;
+  /** Courbe CSS easing du premier zoom de défloutage */
+  revealEase?: string;
+  /** Durée de la plongée en secondes */
+  diveDurationSec?: number;
+  /** Courbe CSS easing de la plongée WAAPI */
+  diveEase?: string;
+  /** Point de fuite CSS transform-origin de la caméra multiplan */
+  diveOrigin?: string;
   onFallbackError?: () => void;
   className?: string;
   children?: React.ReactNode;
@@ -165,12 +377,22 @@ export default function ParallaxBackdrop25D({
   betweenLayersSlot,
   mountLayers = true,
   layerFetchPriority = 'auto',
+  cameraStage = 'splash',
+  animateRevealOnMount = false,
+  revealProgress = DEFAULT_REVEAL_PROGRESS,
+  revealDurationSec = DEFAULT_REVEAL_DURATION_SEC,
+  revealDelayMs = DEFAULT_REVEAL_DELAY_MS,
+  revealEase = DEFAULT_REVEAL_EASE,
+  diveDurationSec = DEFAULT_DIVE_DURATION_SEC,
+  diveEase = DEFAULT_DIVE_EASE,
+  diveOrigin = DEFAULT_DIVE_ORIGIN,
   onFallbackError,
   className = '',
   children,
 }: ParallaxBackdrop25DProps) {
   const prefersReducedMotion = Boolean(useReducedMotion());
   const [hasLayerError, setHasLayerError] = useState(false);
+  const isDiving = cameraStage === 'diving';
 
   const rawPointerRef = useRef({ x: 0, y: 0 });
   const targetX = useMotionValue(0);
@@ -184,6 +406,10 @@ export default function ParallaxBackdrop25D({
       rawPointerRef.current = { x: 0, y: 0 };
       targetX.set(0);
       targetY.set(0);
+      return;
+    }
+
+    if (isDiving) {
       return;
     }
 
@@ -249,6 +475,7 @@ export default function ParallaxBackdrop25D({
     ambientDrift,
     ambientAmplitudeX,
     ambientAmplitudeY,
+    isDiving,
     targetX,
     targetY,
   ]);
@@ -270,7 +497,22 @@ export default function ParallaxBackdrop25D({
         />
       ) : mountLayers ? (
         layers.map((layer, index) => (
-          <React.Fragment key={layer.id}>
+          <DollyPlaneFrame
+            key={layer.id}
+            depth={layer.depth}
+            config={layer.dolly}
+            cameraStage={cameraStage}
+            animateRevealOnMount={animateRevealOnMount}
+            revealProgress={revealProgress}
+            revealDurationSec={revealDurationSec}
+            revealDelayMs={revealDelayMs}
+            revealEase={revealEase}
+            diveDurationSec={diveDurationSec}
+            diveEase={diveEase}
+            diveOrigin={diveOrigin}
+            baseOpacity={layer.opacity ?? 1}
+            reducedMotion={prefersReducedMotion}
+          >
             {beforeLayersSlot && beforeLayerIndex === index && (
               <DepthLockedSlot
                 depth={layer.depth}
@@ -307,7 +549,7 @@ export default function ParallaxBackdrop25D({
                 {betweenLayersSlot}
               </DepthLockedSlot>
             )}
-          </React.Fragment>
+          </DollyPlaneFrame>
         ))
       ) : null}
       {children}

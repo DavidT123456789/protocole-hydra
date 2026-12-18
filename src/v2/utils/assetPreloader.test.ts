@@ -31,6 +31,8 @@ test('getRoomAssetUrls includes all far/mid/near planes and item sprites without
   assert.ok(salle2Urls.includes('/v2/rooms/salle2/mid-stabilized.webp'));
   assert.ok(salle2Urls.includes('/v2/rooms/salle2/near-alert.webp'));
   assert.ok(salle2Urls.includes('/v2/rooms/salle2/near-stabilized.webp'));
+  assert.ok(salle2Urls.includes('/v2/rooms/salle2/fore-alert.svg'));
+  assert.ok(salle2Urls.includes('/v2/rooms/salle2/fore-stabilized.svg'));
   assert.ok(salle2Urls.includes('/v2/rooms/salle2/prop-dossier-climat.webp'));
   assert.ok(salle2Urls.includes('/v2/items/dossier-climat.webp?v=2'));
 });
@@ -53,8 +55,14 @@ test('getRoomAssetUrls phase filtering isolates alert vs stabilized planes clean
 
   const stabOnly = getRoomAssetUrls(ROOM_CONFIGS.salle2, 'stabilized');
   assert.ok(stabOnly.includes('/v2/rooms/salle2/far-stabilized.webp'));
+  assert.ok(stabOnly.includes('/v2/rooms/salle2/fore-stabilized.svg'));
   assert.ok(stabOnly.includes('/v2/rooms/salle2/prop-dossier-climat-stabilized.webp'));
   assert.ok(!stabOnly.includes('/v2/rooms/salle2/far-alert.webp'));
+  assert.ok(!stabOnly.includes('/v2/rooms/salle2/fore-alert.svg'));
+
+  const salle2AlertOnly = getRoomAssetUrls(ROOM_CONFIGS.salle2, 'alert');
+  assert.ok(salle2AlertOnly.includes('/v2/rooms/salle2/fore-alert.svg'));
+  assert.ok(!salle2AlertOnly.includes('/v2/rooms/salle2/fore-stabilized.svg'));
 });
 
 test('getStagedRoomPreloadPlan prioritizes visible phase and bounds speculative next-room load to alert phase only', () => {

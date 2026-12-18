@@ -168,8 +168,8 @@ function DepthPlaneTooltipMotionOverlay({
                 parallaxY={y}
                 pillClassName={
                   hasUncollectedItem && !isOpen
-                    ? 'bg-slate-950/95 border-white/30 text-slate-100'
-                    : 'bg-slate-950/92 border-slate-500/45 text-slate-200'
+                    ? 'bg-[#0b0f16]/72 border-white/[0.22] text-slate-100'
+                    : 'bg-[#0b0f16]/68 border-white/[0.14] text-slate-200'
                 }
                 subText={isOpen ? container.openSubtitle : container.closedSubtitle}
               />
@@ -237,8 +237,8 @@ function DepthPlaneTooltipMotionOverlay({
           height: vault.height,
         };
         const pillClassName = isCompleted
-          ? 'bg-slate-950/92 border-emerald-400/50 text-emerald-200'
-          : 'bg-slate-950/95 border-amber-400/55 text-amber-100';
+          ? 'bg-[#0b0f16]/72 border-emerald-300/28 text-emerald-100'
+          : 'bg-[#0b0f16]/72 border-amber-300/30 text-amber-50';
 
         return (
           <div

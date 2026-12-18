@@ -28,6 +28,12 @@ export const SALLE4_PARALLAX_PLANES: RoomDepthPlane[] = [
     alertSrc: '/v2/rooms/salle4/near-alert.webp',
     stabilizedSrc: '/v2/rooms/salle4/near-stabilized.webp',
   },
+  {
+    id: 'fore',
+    depth: 1.55,
+    alertSrc: '/v2/rooms/salle4/fore-alert.svg',
+    stabilizedSrc: '/v2/rooms/salle4/fore-stabilized.svg',
+  },
 ];
 
 export const SALLE4_ITEMS: InventoryItem[] = [

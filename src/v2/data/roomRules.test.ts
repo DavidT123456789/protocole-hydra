@@ -195,16 +195,20 @@ describe('roomRules & 4-room V2 registry', () => {
 
     for (const roomId of ROOM_ORDER) {
       const cfg = ROOM_CONFIGS[roomId];
+      const expectedPlaneOrder =
+        roomId === 'salle1'
+          ? ['far', 'mid', 'near']
+          : ['far', 'mid', 'near', 'fore'];
       assert.ok(
-        cfg.parallaxPlanes && cfg.parallaxPlanes.length === 3,
-        `Room ${roomId} must define 3 parallax planes`
+        cfg.parallaxPlanes && cfg.parallaxPlanes.length === expectedPlaneOrder.length,
+        `Room ${roomId} must define ${expectedPlaneOrder.length} parallax planes`
       );
       const planeIds = new Set(cfg.parallaxPlanes.map((p) => p.id));
 
       assert.deepEqual(
         cfg.parallaxPlanes.map((p) => p.id),
-        ['far', 'mid', 'near'],
-        `Expected ordered [far, mid, near] parallax planes in ${roomId}`
+        expectedPlaneOrder,
+        `Expected ordered [${expectedPlaneOrder.join(', ')}] parallax planes in ${roomId}`
       );
       for (let i = 1; i < cfg.parallaxPlanes.length; i++) {
         assert.ok(
@@ -222,6 +226,11 @@ describe('roomRules & 4-room V2 registry', () => {
         assert.ok(
           hotspot.layer && planeIds.has(hotspot.layer),
           `Hotspot ${hotspot.id} in multi-plane room ${roomId} must declare a valid layer`
+        );
+        assert.notEqual(
+          hotspot.layer,
+          'fore',
+          `Decorative fore plane must not carry interactive hotspot ${hotspot.id} in ${roomId}`
         );
       }
       for (const mask of cfg.stageVisuals.revealMasks) {
@@ -273,7 +282,7 @@ describe('roomRules & 4-room V2 registry', () => {
   });
 
   it('prevents higher parallax layer hotspots from intercepting clicks on lower layer hotspots', () => {
-    const rank: Record<string, number> = { far: 0, mid: 1, near: 2 };
+    const rank: Record<string, number> = { far: 0, mid: 1, near: 2, fore: 3 };
     for (const roomId of ROOM_ORDER) {
       const cfg = ROOM_CONFIGS[roomId];
       for (const lower of cfg.hotspots) {

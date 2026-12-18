@@ -15,7 +15,7 @@ export const UI_SURFACES = {
     'bg-[#0e121a]/86 bd-chassis border border-white/[0.11]',
   /** Compact floating tooltips (HUD, glossary terms, inventory) */
   tooltip:
-    'bg-[#0e121a]/88 bd-chassis border border-white/[0.12]',
+    'bg-[#0b0f16]/74 bd-chassis border border-white/[0.10]',
   /** Full modal dialogs (Glossary, Teacher Kit, Teacher Access, Reports, Items) */
   modal:
     'bg-[#10141c]/88 bd-chassis border border-white/[0.11]',

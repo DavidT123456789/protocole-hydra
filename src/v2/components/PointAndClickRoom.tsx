@@ -12,6 +12,8 @@ import {
   MODAL_PANEL_MOTION,
 } from '../../utils/motion';
 import { UI_BUTTONS, UI_SURFACES } from '../../utils/uiTheme';
+import { BACK_PRIORITY, isEditableEventTarget } from '../../utils/keyboardShortcuts';
+import { useBackShortcut } from '../../utils/useBackShortcut';
 import SceneStage25D from './SceneStage25D';
 import InventoryDock from './InventoryDock';
 import DiegeticStationModal from './DiegeticStationModal';
@@ -441,14 +443,14 @@ export default function PointAndClickRoom({
     }, 7000);
   }, [baseGuideKey, clearAutoCollapseTimer]);
 
-  const closeNaiaBubble = () => {
+  const closeNaiaBubble = useCallback(() => {
     if (overrideTimerRef.current) clearTimeout(overrideTimerRef.current);
     clearAutoCollapseTimer();
     pendingUnreadAfterOverrideRef.current = false;
     setIsNaiaOpen(false);
     setNaiaOverride(null);
     setHasUnreadNaia(false);
-  };
+  }, [clearAutoCollapseTimer]);
 
   const handleToggleNaia = () => {
     soundManager.playClick();
@@ -727,16 +729,7 @@ export default function PointAndClickRoom({
     }
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
+      if (isEditableEventTarget(e.target)) return;
       const key = e.key.toLowerCase();
       if (key === 's') {
         e.preventDefault();
@@ -776,6 +769,37 @@ export default function PointAndClickRoom({
     triggerScanner,
     clearAutoCollapseTimer,
   ]);
+
+  const isRoomFreeOfModals =
+    activePuzzleLevel === null &&
+    inspectedReportLevel === null &&
+    activeSecretVault === null &&
+    zoomOrigin === null &&
+    showcaseSession === null;
+
+  useBackShortcut(
+    () => setInspectedReportLevel(null),
+    inspectedReportLevel !== null,
+    BACK_PRIORITY.STATION
+  );
+  useBackShortcut(
+    () => setScannerPopoverOpen(false),
+    isRoomFreeOfModals && scannerPopoverOpen,
+    BACK_PRIORITY.POPOVER
+  );
+  useBackShortcut(
+    closeNaiaBubble,
+    isRoomFreeOfModals && isNaiaOpen,
+    BACK_PRIORITY.POPOVER
+  );
+  useBackShortcut(
+    () => {
+      soundManager.playClick();
+      onReturnToActiveMission?.();
+    },
+    isRoomFreeOfModals && visitMode && Boolean(onReturnToActiveMission),
+    BACK_PRIORITY.PAGE
+  );
 
   const statusOptions = useMemo(
     () => ({ keyItemForLevel: room.keyItemForLevel }),
@@ -1170,6 +1194,7 @@ export default function PointAndClickRoom({
       {/* Full-Screen 2.5D Room Stage */}
       <SceneStage25D
         fullScreen
+        entryDolly={Boolean(room.entryDolly)}
         alertImageUrl={room.alertImageUrl}
         stabilizedImageUrl={room.stabilizedImageUrl}
         parallaxPlanes={room.parallaxPlanes}
@@ -1244,8 +1269,12 @@ export default function PointAndClickRoom({
                 exit={{ opacity: 0, x: -6, scale: 0.97 }}
                 transition={{ duration: 0.16 }}
                 onMouseEnter={clearAutoCollapseTimer}
-                className={`mt-0.5 w-[min(22rem,calc(100vw-5.75rem))] sm:w-[356px] rounded-xl rounded-tl-sm bd-hud-plate border transition-colors duration-300 ${naiaTheme.roomBubbleBorder} px-3.5 py-2.5 sm:px-4 sm:py-3`}
+                className={`relative overflow-hidden mt-0.5 w-[min(22rem,calc(100vw-5.75rem))] sm:w-[356px] rounded-2xl rounded-tl-sm bd-hud-plate border transition-colors duration-300 ${naiaTheme.roomBubbleBorder} px-3.5 py-2.5 sm:px-4 sm:py-3`}
               >
+                <div
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent ${naiaTheme.deckTopLine} to-transparent`}
+                />
                 <div className="flex items-center justify-between gap-2 mb-1">
                   <span
                     className={`text-[10px] font-mono font-semibold uppercase tracking-[0.18em] leading-none transition-colors duration-300 ${naiaTheme.tag}`}

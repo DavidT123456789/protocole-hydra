@@ -1,3 +1,5 @@
+import type { ParallaxDollyLayerConfig } from '../types';
+
 /**
  * Clampe une valeur dans l'intervalle [min, max].
  */
@@ -93,5 +95,122 @@ export function combineParallaxInput(
   const a = Number.isFinite(ambientOffset) ? ambientOffset : 0;
   const combined = clamp(p + a, -0.5, 0.5);
   return Object.is(combined, -0) ? 0 : combined;
+}
+
+export interface DollyLayerTransform {
+  scale: number;
+  shiftXPct: number;
+  shiftYPct: number;
+  opacity: number;
+}
+
+function normalizeZero(value: number): number {
+  return Object.is(value, -0) ? 0 : value;
+}
+
+/**
+ * Calcule la transformation multiplan (scale, translation %, opacité smoothstep)
+ * d'un calque lors d'un travelling avant (« dolly-in ») selon sa profondeur.
+ */
+export function computeDollyLayerTransform(
+  progress: number,
+  depth: number,
+  config?: ParallaxDollyLayerConfig,
+  baseOpacity = 1
+): DollyLayerTransform {
+  const p = clamp(progress, 0, 1);
+  const safeDepth = Number.isFinite(depth) ? depth : 0;
+  const zoomDelta =
+    config && Number.isFinite(config.zoomDelta)
+      ? Math.max(0, config.zoomDelta)
+      : clamp(Math.abs(safeDepth) * 0.7, 0.04, 1.4);
+
+  const rawShiftX = config && Number.isFinite(config.shiftXPct) ? (config.shiftXPct as number) : 0;
+  const rawShiftY = config && Number.isFinite(config.shiftYPct) ? (config.shiftYPct as number) : 0;
+
+  const scale = 1 + zoomDelta * p;
+  const shiftXPct = normalizeZero(rawShiftX * p);
+  const shiftYPct = normalizeZero(rawShiftY * p);
+
+  let opacity = clamp(baseOpacity, 0, 1);
+  if (
+    config &&
+    typeof config.fadeOutStart === 'number' &&
+    typeof config.fadeOutEnd === 'number' &&
+    Number.isFinite(config.fadeOutStart) &&
+    Number.isFinite(config.fadeOutEnd) &&
+    config.fadeOutEnd > config.fadeOutStart
+  ) {
+    const t = clamp((p - config.fadeOutStart) / (config.fadeOutEnd - config.fadeOutStart), 0, 1);
+    const smoothstep = t * t * (3 - 2 * t);
+    opacity = normalizeZero(opacity * (1 - smoothstep));
+  }
+
+  return {
+    scale,
+    shiftXPct,
+    shiftYPct,
+    opacity,
+  };
+}
+
+export interface DollyFadeTiming {
+  delayMs: number;
+  durationMs: number;
+}
+
+/**
+ * Convertit les seuils normalisés [fadeOutStart, fadeOutEnd] en délai et durée
+ * millisecondes pour une animation de fondu WAAPI exécutée sur le thread compositeur.
+ */
+export function computeDollyFadeTiming(
+  config: ParallaxDollyLayerConfig | undefined,
+  totalDurationMs: number
+): DollyFadeTiming | null {
+  if (
+    !config ||
+    !Number.isFinite(totalDurationMs) ||
+    totalDurationMs <= 0 ||
+    typeof config.fadeOutStart !== 'number' ||
+    typeof config.fadeOutEnd !== 'number' ||
+    !Number.isFinite(config.fadeOutStart) ||
+    !Number.isFinite(config.fadeOutEnd) ||
+    config.fadeOutEnd <= config.fadeOutStart
+  ) {
+    return null;
+  }
+
+  const start = clamp(config.fadeOutStart, 0, 1);
+  const end = clamp(config.fadeOutEnd, 0, 1);
+  if (end <= start) return null;
+
+  return {
+    delayMs: Math.round(start * totalDurationMs),
+    durationMs: Math.max(1, Math.round((end - start) * totalDurationMs)),
+  };
+}
+
+/**
+ * Formate une transformation multiplan en valeur CSS GPU `translate3d(...) scale(...)`.
+ */
+export function formatDollyTransformCss(
+  transform: Pick<DollyLayerTransform, 'scale' | 'shiftXPct' | 'shiftYPct'>
+): string {
+  return `translate3d(${transform.shiftXPct}%, ${transform.shiftYPct}%, 0) scale(${transform.scale})`;
+}
+
+/**
+ * Calcule l'échelle de départ (< 1) d'un léger mouvement d'avancée à l'entrée d'une salle,
+ * bornée par l'overscan disponible afin de ne jamais révéler de bord noir.
+ */
+export function computeRoomEntryDollyStartScale(
+  depth: number,
+  overscanScale = 1.07
+): number {
+  const safeDepth = Number.isFinite(depth) ? Math.abs(depth) : 0;
+  const safeOverscan = Number.isFinite(overscanScale) && overscanScale > 1 ? overscanScale : 1;
+  const pullback = clamp(0.008 + safeDepth * 0.036, 0.012, 0.068);
+  const minSafeScale = safeOverscan > 1 ? clamp(1.003 / safeOverscan, 0.9, 1) : 1;
+  return Number(clamp(Math.max(1 - pullback, minSafeScale), 0.9, 1).toFixed(4));
 }
 

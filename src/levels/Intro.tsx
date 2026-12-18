@@ -1,6 +1,6 @@
-import { useState, useEffect, type FormEvent } from 'react';
+import { useState, useEffect, useRef, type FormEvent } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
-import { Play, RotateCcw, Trophy } from 'lucide-react';
+import { Trophy } from 'lucide-react';
 import NaiaDialogue from '../components/NaiaDialogue';
 import CinematicPlayer from '../v2/components/CinematicPlayer';
 import HydraSmokeCanvas from '../v2/components/HydraSmokeCanvas';
@@ -16,22 +16,49 @@ import {
   pinActiveImageUrls,
   preloadImageUrls,
 } from '../v2/utils/assetPreloader';
-import { LEVEL_NAMES, MISSION_ACTS, TOTAL_PLAYABLE_LEVELS, OUTRO_LEVEL } from '../constants';
+import { MISSION_ACTS, TOTAL_PLAYABLE_LEVELS, OUTRO_LEVEL } from '../constants';
 import { EASE_OUT_EXPO, EASE_IN_OUT } from '../utils/motion';
-import { UI_BUTTONS } from '../utils/uiTheme';
+import { soundManager } from '../utils/soundManager';
+import { formatAgentAddress } from '../utils/agentName';
+import { BACK_PRIORITY } from '../utils/keyboardShortcuts';
+import { useBackShortcut } from '../utils/useBackShortcut';
 
 const TITLE_HD_COMPOSITE = '/v2/title/hd-composite.webp';
 
 const TITLE_PARALLAX_LAYERS: ParallaxLayer[] = [
-  { id: 'title-sky', src: '/v2/title/hd-layer-1-sky.webp', depth: 0.08, scale: 1.015 },
-  { id: 'title-hydra', src: '/v2/title/hd-layer-3-hydra.webp', depth: 0.28, scale: 1.045 },
-  { id: 'title-river', src: '/v2/title/hd-layer-4-river.webp', depth: 0.68, scale: 1.045 },
-  { id: 'title-window', src: '/v2/title/hd-layer-5-window.webp', depth: 1.65, scale: 1.085 },
+  {
+    id: 'title-sky',
+    src: '/v2/title/hd-layer-1-sky.webp',
+    depth: 0.08,
+    scale: 1.015,
+    dolly: { zoomDelta: 0.18, shiftXPct: -5.50, shiftYPct: -2.70 },
+  },
+  {
+    id: 'title-hydra',
+    src: '/v2/title/hd-layer-3-hydra.webp',
+    depth: 0.28,
+    scale: 1.045,
+    dolly: { zoomDelta: 0.28, shiftXPct: -6.16, shiftYPct: -1.68 },
+  },
+  {
+    id: 'title-river',
+    src: '/v2/title/hd-layer-4-river.webp',
+    depth: 0.68,
+    scale: 1.045,
+    dolly: { zoomDelta: 0.35, shiftXPct: -7.70, shiftYPct: -2.10 },
+  },
+  {
+    id: 'title-window',
+    src: '/v2/title/hd-layer-5-window.webp',
+    depth: 1.65,
+    scale: 1.085,
+    dolly: { zoomDelta: 1.15, shiftXPct: -25.3, shiftYPct: -6.9, fadeOutStart: 0.50, fadeOutEnd: 0.78 },
+  },
 ];
 
 let hasPlayedAppIntro = false;
 
-export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame, isMuted, onToggleMute, onBriefingOpenChange, onSplashActiveChange, skipSplash = false }: { 
+export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame, isMuted, onToggleMute, onBriefingOpenChange, onSplashActiveChange, skipSplash = false, returnToMenuToken }: { 
   onStart: (name: string) => void; 
   hasSavedGame?: boolean;
   savedGameInfo?: {
@@ -51,6 +78,7 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
   onBriefingOpenChange?: (open: boolean) => void;
   onSplashActiveChange?: (isSplash: boolean) => void;
   skipSplash?: boolean;
+  returnToMenuToken?: number;
   key?: string 
 }) {
   const prefersReducedMotion = useReducedMotion();
@@ -63,12 +91,36 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
     }
     return false;
   });
+  const [shouldAnimateReveal, setShouldAnimateReveal] = useState(() => !isNaiaRevealed);
   const [name, setName] = useState('');
-  const [showNewGameForm, setShowNewGameForm] = useState(false);
+  const [introBeat, setIntroBeat] = useState<'greeting' | 'name'>('greeting');
   const [briefingAgentName, setBriefingAgentName] = useState<string | null>(null);
+  const [launchDive, setLaunchDive] = useState<null | { kind: 'prologue'; agentName: string }>(null);
+  const launchTimerRef = useRef<number | null>(null);
+  const lastReturnTokenRef = useRef(returnToMenuToken ?? 0);
   const [splashCompositeLoaded, setSplashCompositeLoaded] = useState(
     () => isNaiaRevealed || isImageDecoded(TITLE_HD_COMPOSITE)
   );
+
+  const isDiving = launchDive !== null;
+
+  useEffect(() => {
+    if (returnToMenuToken === undefined || returnToMenuToken === lastReturnTokenRef.current) return;
+    lastReturnTokenRef.current = returnToMenuToken;
+    if (!isDiving) {
+      setIsNaiaRevealed(false);
+      setIntroBeat('greeting');
+    }
+  }, [returnToMenuToken, isDiving]);
+
+  useEffect(() => {
+    return () => {
+      if (launchTimerRef.current !== null) {
+        window.clearTimeout(launchTimerRef.current);
+        launchTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const savedResumeRoom =
     hasSavedGame && savedGameInfo && savedGameInfo.level >= 1 && savedGameInfo.level <= TOTAL_PLAYABLE_LEVELS
@@ -126,9 +178,9 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
   }, [splashCompositeLoaded, isNaiaRevealed, savedResumeRoom]);
 
   useEffect(() => {
-    onBriefingOpenChange?.(briefingAgentName !== null);
+    onBriefingOpenChange?.(briefingAgentName !== null || launchDive !== null);
     return () => onBriefingOpenChange?.(false);
-  }, [briefingAgentName, onBriefingOpenChange]);
+  }, [briefingAgentName, launchDive, onBriefingOpenChange]);
 
   useEffect(() => {
     const isSplash = !isNaiaRevealed && briefingAgentName === null;
@@ -136,49 +188,99 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
     return () => onSplashActiveChange?.(false);
   }, [isNaiaRevealed, briefingAgentName, onSplashActiveChange]);
 
-  useEffect(() => {
-    if (isNaiaRevealed || briefingAgentName !== null) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.altKey || e.ctrlKey || e.metaKey) return;
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        if (hasSavedGame && onLoadGame) {
-          onLoadGame();
-        } else {
-          setIsNaiaRevealed(true);
-        }
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isNaiaRevealed, briefingAgentName, hasSavedGame, onLoadGame]);
-
-  useEffect(() => {
-    if (!hasSavedGame) {
-      setShowNewGameForm(false);
-    }
-  }, [hasSavedGame]);
-
   const isFinished = savedGameInfo?.level === OUTRO_LEVEL;
   const savedAgentLabel = savedGameInfo?.nickname
     ? savedGameInfo.nickname.toLowerCase().startsWith('agent')
       ? savedGameInfo.nickname
       : `Agent ${savedGameInfo.nickname}`
     : 'Partie en cours';
+  const saveCaption =
+    hasSavedGame && savedGameInfo
+      ? isFinished
+        ? `${savedGameInfo.nickname ? `${savedGameInfo.nickname} · ` : ''}${savedGameInfo.score} pts`
+        : savedGameInfo.isActCheckpointOver && savedGameInfo.actCheckpointLevel
+        ? `${savedAgentLabel} · Niv. ${savedGameInfo.actCheckpointLevel}/${TOTAL_PLAYABLE_LEVELS}`
+        : `${savedAgentLabel} · Niv. ${savedGameInfo.level}/${TOTAL_PLAYABLE_LEVELS}`
+      : null;
 
-  const handleRevealNaia = () => {
-    if (!isNaiaRevealed) {
-      setIsNaiaRevealed(true);
-    }
+  const handleResumeFromMenu = () => {
+    if (!onLoadGame) return;
+    warmSavedRoom();
+    soundManager.playStart();
+    onLoadGame();
   };
+
+  const handleStartNewGameScene = () => {
+    setIntroBeat('greeting');
+    setShouldAnimateReveal(true);
+    setIsNaiaRevealed(true);
+    warmPrologueStart();
+  };
+
+  const handleReturnToMenu = () => {
+    if (isDiving) return;
+    setIsNaiaRevealed(false);
+    setIntroBeat('greeting');
+  };
+
+  useEffect(() => {
+    if (briefingAgentName !== null || isDiving) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        if (!isNaiaRevealed) {
+          if (hasSavedGame && onLoadGame) {
+            handleResumeFromMenu();
+          } else {
+            handleStartNewGameScene();
+          }
+        } else if (introBeat === 'greeting') {
+          setIntroBeat('name');
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isNaiaRevealed, isDiving, briefingAgentName, introBeat, hasSavedGame, onLoadGame]);
+
+  useBackShortcut(
+    () => {
+      if (introBeat === 'name') {
+        setIntroBeat('greeting');
+      } else {
+        handleReturnToMenu();
+      }
+    },
+    isNaiaRevealed && !isDiving && briefingAgentName === null,
+    BACK_PRIORITY.PAGE
+  );
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    setBriefingAgentName(name.trim() || 'Agent Anonyme');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (launchDive !== null) return;
+    const agentName = name.trim() || 'Agent Anonyme';
+    warmPrologueStart();
+    soundManager.playStart();
+    if (prefersReducedMotion) {
+      setBriefingAgentName(agentName);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    setLaunchDive({ kind: 'prologue', agentName });
+    if (launchTimerRef.current !== null) {
+      window.clearTimeout(launchTimerRef.current);
+    }
+    launchTimerRef.current = window.setTimeout(() => {
+      launchTimerRef.current = null;
+      setBriefingAgentName(agentName);
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }, 760);
   };
+
+  const cameraStage = isDiving ? 'diving' : isNaiaRevealed ? 'revealed' : 'splash';
 
   return (
     <AnimatePresence>
@@ -186,14 +288,23 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
         <CinematicPlayer
           key="prologue-cinematic"
           title="Prologue · Alerte sur le Bassin"
-          subtitle={`Briefing — ${briefingAgentName}`}
+          subtitle={`Briefing — ${formatAgentAddress(briefingAgentName)}`}
+          agentName={briefingAgentName}
           slides={PROLOGUE_CINEMATIC}
           nextRoomAssets={getRoomAssetUrls(ROOM_CONFIGS.salle1, 'alert')}
           finalCtaLabel="Entrer dans la station"
           ambienceMode="governance"
           isMuted={isMuted}
           onToggleMute={onToggleMute}
-          onBack={() => setBriefingAgentName(null)}
+          onBack={() => {
+            if (launchTimerRef.current !== null) {
+              window.clearTimeout(launchTimerRef.current);
+              launchTimerRef.current = null;
+            }
+            setShouldAnimateReveal(false);
+            setLaunchDive(null);
+            setBriefingAgentName(null);
+          }}
           onComplete={() => onStart(briefingAgentName)}
         />
       ) : (
@@ -201,7 +312,7 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
           key="welcome"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1, transition: { duration: 0.25, ease: EASE_OUT_EXPO } }}
-          exit={{ opacity: 0, transition: { duration: 0.16, ease: EASE_IN_OUT } }}
+          exit={{ opacity: 0, transition: { duration: 0.32, ease: EASE_IN_OUT } }}
           className="w-full"
         >
           {/* Full-Bleed 4-Plane 2.5D HD Command-Room Backdrop */}
@@ -210,16 +321,23 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
             fallbackSrc={TITLE_HD_COMPOSITE}
             maxShiftX={34}
             maxShiftY={14}
-            ambientDrift={isNaiaRevealed}
+            ambientDrift={isNaiaRevealed && !isDiving}
             ambientAmplitudeX={0.17}
             ambientAmplitudeY={0.10}
             mountLayers={isNaiaRevealed}
             layerFetchPriority="high"
+            cameraStage={cameraStage}
+            animateRevealOnMount={shouldAnimateReveal}
+            revealProgress={0.07}
+            revealDurationSec={1.35}
+            revealDelayMs={60}
+            diveDurationSec={0.86}
+            diveOrigin="50% 50%"
             betweenLayerIndex={1}
             betweenLayersSlot={
               isNaiaRevealed ? (
                 <>
-                  {!prefersReducedMotion && (
+                  {!prefersReducedMotion && !isDiving && (
                     <div aria-hidden="true" className="absolute inset-0 pointer-events-none">
                       {/* Subtle HYDRA red thermal breath locked to the HYDRA plane */}
                       <div className="absolute right-[16%] top-[52%] w-64 h-36 rounded-full bg-[radial-gradient(circle,rgba(239,68,68,0.22)_0%,transparent_72%)] blur-3xl animate-pulse" />
@@ -228,7 +346,7 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
                   <HydraSmokeCanvas
                     pass="front"
                     reducedMotion={Boolean(prefersReducedMotion)}
-                    paused={!isNaiaRevealed}
+                    paused={!isNaiaRevealed || isDiving}
                   />
                 </>
               ) : null
@@ -242,12 +360,12 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
                   key="splash-blur-overlay"
                   aria-hidden="true"
                   initial={false}
-                  animate={{ opacity: 1, scale: 1.04 }}
+                  animate={{ opacity: 1, scale: 1 }}
                   exit={{
                     opacity: 0,
-                    scale: 1,
+                    scale: 1.035,
                     transition: {
-                      duration: prefersReducedMotion ? 0 : 1.05,
+                      duration: prefersReducedMotion ? 0 : 0.65,
                       ease: EASE_OUT_EXPO,
                     },
                   }}
@@ -262,7 +380,7 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
                     fetchPriority="high"
                     onLoad={() => setSplashCompositeLoaded(true)}
                     onError={() => setSplashCompositeLoaded(true)}
-                    className="absolute inset-0 w-full h-full object-cover object-center scale-105 blur-md brightness-90"
+                    className="absolute inset-0 w-full h-full object-cover object-center scale-[1.03] blur-md brightness-90"
                   />
                   <div className="absolute inset-0 bg-[radial-gradient(ellipse_65%_60%_at_50%_46%,rgba(5,7,11,0.36)_0%,rgba(5,7,11,0.64)_100%)]" />
                 </motion.div>
@@ -273,19 +391,37 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
             <div className="absolute inset-x-0 bottom-0 h-[30%] bg-gradient-to-t from-[#05070b]/84 via-[#05070b]/36 to-transparent" />
           </ParallaxBackdrop25D>
 
-          {/* Open Cinematic Title Screen: Phase 1 (Clean Splash) -> Phase 2 (NAÏA Command Deck) */}
+          {/* Atmospheric dive veil fading in during the final stretch before Prologue / Room handoff */}
+          {isDiving && !prefersReducedMotion && (
+            <motion.div
+              aria-hidden="true"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 0.88 }}
+              transition={{ delay: 0.42, duration: 0.32, ease: 'easeIn' }}
+              className="fixed inset-0 z-40 pointer-events-none bg-[#05070b]"
+            />
+          )}
+
+          {/* Open Cinematic Title Screen: Screen 1 (Main Menu) -> Screen 2 (Scene 0: 2-beat NAÏA Opening) */}
           <div
-            onClick={!isNaiaRevealed ? handleRevealNaia : undefined}
+            onClick={!isNaiaRevealed && !hasSavedGame ? handleStartNewGameScene : undefined}
             className={`relative z-10 min-h-[calc(100dvh-8.75rem)] flex flex-col justify-between max-w-5xl w-full mx-auto px-1 sm:px-4 font-sans ${
-              !isNaiaRevealed ? 'cursor-pointer' : ''
-            }`}
+              !isNaiaRevealed && !hasSavedGame ? 'cursor-pointer' : ''
+            } ${isDiving ? 'pointer-events-none' : ''}`}
           >
-            {/* Title & Subtitle Lockup (glides smoothly from centered splash hero to upper-center ceiling slot) */}
-            <div
-              className={`text-center transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-                isNaiaRevealed
-                  ? 'mt-2 sm:mt-4 pt-1 sm:pt-2 space-y-1.5'
-                  : 'mt-[17vh] sm:mt-[20vh] space-y-2.5'
+            {/* Title & Subtitle Lockup (fades out when Scene 0 opens so the panoramic city breathes) */}
+            <motion.div
+              animate={
+                isNaiaRevealed || isDiving
+                  ? {
+                      opacity: 0,
+                      y: prefersReducedMotion ? 0 : -14,
+                      transition: { duration: 0.32, ease: EASE_IN_OUT },
+                    }
+                  : { opacity: 1, y: 0, transition: { duration: 0.28, ease: EASE_OUT_EXPO } }
+              }
+              className={`text-center mt-[17vh] sm:mt-[20vh] space-y-2.5 ${
+                isNaiaRevealed ? 'pointer-events-none' : ''
               }`}
             >
               <h1 className="text-4xl sm:text-6xl font-black tracking-tight text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.92)]">
@@ -341,12 +477,12 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
                 Escape game · IA &amp; Eau · <span className="font-semibold tabular-nums text-white">{MISSION_ACTS.length}&nbsp;actes</span> ·{' '}
                 <span className="font-semibold tabular-nums text-white">{TOTAL_PLAYABLE_LEVELS}&nbsp;niveaux</span>
               </motion.p>
-            </div>
+            </motion.div>
 
             {/* Open Panoramic Breathing Room */}
             <div className="flex-1 min-h-[48px] sm:min-h-[96px]" aria-hidden="true" />
 
-            {/* Phase 1: Clean "Cliquer pour démarrer" prompt (No NAÏA, zero extra text) | Phase 2: NAÏA Command Deck */}
+            {/* Screen 1: Single Main Menu (Reprendre / Nouvelle partie) | Screen 2: Scene 0 (2-beat NAÏA Opening) */}
             <AnimatePresence mode="wait">
               {!isNaiaRevealed ? (
                 <motion.div
@@ -359,190 +495,154 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
                     delay: isInitialLaunch ? 0.34 : 0.12,
                     ease: EASE_OUT_EXPO,
                   }}
-                  className="w-full flex flex-col items-center gap-3 pb-[10vh] sm:pb-[12vh]"
+                  className="w-full flex flex-col items-center gap-2.5 pb-[10vh] sm:pb-[12vh]"
                 >
-                  <button
-                    type="button"
-                    data-start="true"
-                    onMouseEnter={hasSavedGame ? warmSavedRoom : undefined}
-                    onFocus={hasSavedGame ? warmSavedRoom : undefined}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (hasSavedGame && onLoadGame) {
-                        onLoadGame();
-                      } else {
-                        handleRevealNaia();
-                      }
-                    }}
-                    className="group relative inline-flex items-center justify-center gap-2.5 h-10 px-5 rounded-lg font-medium text-[13px] sm:text-sm tracking-[0.01em] text-slate-100 hover:text-white bg-slate-950/50 hover:bg-slate-950/75 backdrop-blur-md border border-white/[0.16] hover:border-emerald-300/50 transition-colors duration-200 active:opacity-85 cursor-pointer whitespace-nowrap"
-                  >
-                    {hasSavedGame && onLoadGame ? (
-                      isFinished ? (
-                        <Trophy className="w-4 h-4 text-emerald-400 shrink-0 transition-transform duration-200 group-hover:scale-105" />
-                      ) : (
-                        <RotateCcw className="w-4 h-4 text-cyan-300 shrink-0 transition-transform duration-200 group-hover:-rotate-45" />
-                      )
-                    ) : (
-                      <Play className="w-4 h-4 text-emerald-400 fill-emerald-400 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" />
+                  <div className="flex flex-col items-center gap-0.5">
+                    <button
+                      type="button"
+                      data-start="true"
+                      onMouseEnter={hasSavedGame ? warmSavedRoom : warmPrologueStart}
+                      onFocus={hasSavedGame ? warmSavedRoom : warmPrologueStart}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (hasSavedGame && onLoadGame) {
+                          handleResumeFromMenu();
+                        } else {
+                          handleStartNewGameScene();
+                        }
+                      }}
+                      className="group relative inline-flex items-center justify-center gap-2.5 px-5 py-2.5 rounded-full font-medium text-sm sm:text-[15px] tracking-[0.04em] text-white/95 hover:text-white bg-transparent hover:bg-white/[0.06] transition-all duration-200 active:opacity-80 cursor-pointer whitespace-nowrap drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-300/60"
+                    >
+                      {hasSavedGame && onLoadGame && isFinished && (
+                        <Trophy className="w-3.5 h-3.5 text-emerald-300/90 shrink-0 transition-transform duration-200 group-hover:scale-105" />
+                      )}
+                      <span>
+                        {hasSavedGame && onLoadGame
+                          ? isFinished
+                            ? 'Voir le dossier final'
+                            : 'Reprendre'
+                          : 'Commencer'}
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-4 bottom-1 h-px bg-gradient-to-r from-transparent via-cyan-300/55 to-transparent group-hover:via-cyan-200/90 transition-all duration-200"
+                      />
+                    </button>
+
+                    {saveCaption && (
+                      <span className="font-mono text-[11px] tracking-[0.02em] text-slate-300/60 drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
+                        {saveCaption}
+                      </span>
                     )}
-                    <span>
-                      {hasSavedGame && onLoadGame
-                        ? isFinished
-                          ? 'Voir le dossier final'
-                          : 'Reprendre la mission'
-                        : 'Cliquer pour démarrer'}
-                    </span>
-                  </button>
+                  </div>
 
                   {hasSavedGame && onLoadGame && (
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        setShowNewGameForm(true);
-                        handleRevealNaia();
+                        handleStartNewGameScene();
                       }}
-                      className="text-xs font-medium text-slate-300/80 hover:text-white px-3 py-1 rounded-lg hover:bg-white/[0.06] transition-colors cursor-pointer"
+                      className="mt-1.5 text-xs font-normal tracking-[0.02em] text-slate-300/70 hover:text-white/95 px-3 py-1 rounded-full hover:bg-white/[0.05] transition-colors cursor-pointer drop-shadow-[0_1px_8px_rgba(0,0,0,0.8)]"
                     >
                       Nouvelle partie
                     </button>
                   )}
                 </motion.div>
-              ) : (
+              ) : !isDiving ? (
                 <motion.div
                   key="naia-command-deck"
                   initial={prefersReducedMotion ? false : { opacity: 0, y: 22 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{
-                    duration: 0.58,
-                    delay: 0.12,
-                    ease: EASE_OUT_EXPO,
+                  animate={{
+                    opacity: 1,
+                    y: 0,
+                    transition: {
+                      duration: 0.58,
+                      delay: 0.12,
+                      ease: EASE_OUT_EXPO,
+                    },
                   }}
-                  className="w-full space-y-2.5"
+                  exit={
+                    prefersReducedMotion
+                      ? undefined
+                      : {
+                          opacity: 0,
+                          y: 12,
+                          transition: { duration: 0.14, ease: EASE_IN_OUT },
+                        }
+                  }
+                  className="w-full max-w-3xl mx-auto pb-1 sm:pb-2"
                 >
                   <NaiaDialogue
                     variant="deck"
                     hideHintButton
-                    emotion="alert"
-                    avatarStatusNote="Alerte hydrique en cours : HYDRA vide les réserves d'eau de la ville."
-                    typingDelayMs={prefersReducedMotion ? 0 : 280}
-                    message={
-                      <>
-                        Agent, situation critique. Le réseau central{' '}
-                        <strong className="text-rose-300 font-mono">HYDRA</strong> assèche les réserves d'eau de la ville pour refroidir ses serveurs : infiltrez ses systèmes et coupez la surchauffe avant la pénurie. On&nbsp;compte&nbsp;sur&nbsp;vous&nbsp;!
-                      </>
+                    emotion={introBeat === 'greeting' ? 'alert' : 'neutral'}
+                    avatarStatusNote={
+                      introBeat === 'greeting'
+                        ? "Alerte hydrique en cours : HYDRA vide les réserves d'eau de la ville."
+                        : "NAÏA attend votre nom d'agent pour ouvrir le sas d'infiltration."
                     }
-                    deckActionSlot={
-                      hasSavedGame && !showNewGameForm ? (
-                        <div className="lg:min-h-[112px] flex flex-col justify-center space-y-2.5">
-                          <div className="min-w-0 space-y-0.5">
-                            <div className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-cyan-300">
-                              {isFinished
-                                ? 'Dossier final prêt'
-                                : savedGameInfo?.isActCheckpointOver
-                                ? 'Point de contrôle disponible'
-                                : savedGameInfo?.isLockedOut
-                                ? 'Seconde chance disponible'
-                                : savedAgentLabel}
-                            </div>
-                            {savedGameInfo && (
-                              <div className="text-[13px] font-bold text-white truncate">
-                                {isFinished
-                                  ? `${savedGameInfo.nickname ? `${savedGameInfo.nickname} · ` : ''}${savedGameInfo.score} pts`
-                                  : savedGameInfo.isActCheckpointOver && savedGameInfo.actCheckpointLevel
-                                  ? `${savedGameInfo.actCheckpointLabel ? `${savedGameInfo.actCheckpointLabel} · ` : ''}Niveau ${savedGameInfo.actCheckpointLevel}/${TOTAL_PLAYABLE_LEVELS} : ${LEVEL_NAMES[savedGameInfo.actCheckpointLevel] || `Mission ${savedGameInfo.actCheckpointLevel}`}`
-                                  : `Niveau ${savedGameInfo.level}/${TOTAL_PLAYABLE_LEVELS} : ${LEVEL_NAMES[savedGameInfo.level] || `Mission ${savedGameInfo.level}`}`}
-                              </div>
-                            )}
-                            {savedGameInfo && (
-                              <div className="font-mono text-[11px] text-slate-400 truncate">
-                                {isFinished
-                                  ? 'Brevet final & attestation A4 prêts'
-                                  : savedGameInfo.isActCheckpointOver
-                                  ? `${savedGameInfo.actCheckpointScore ?? savedGameInfo.score} pts · Reprise début d'acte`
-                                  : `${savedGameInfo.score} pts · Progression sauvegardée`}
-                              </div>
-                            )}
+                    typingDelayMs={prefersReducedMotion ? 0 : introBeat === 'greeting' ? 280 : 0}
+                    message={
+                      introBeat === 'greeting' ? (
+                        <>
+                          Bonjour ! Je suis <strong className="text-cyan-300 font-semibold">NAÏA</strong>. Le réseau central{' '}
+                          <strong className="text-rose-300 font-mono">HYDRA</strong> assèche les réserves d'eau de la ville pour refroidir ses serveurs : infiltrez ses systèmes et coupez la surchauffe avant la pénurie.
+                        </>
+                      ) : (
+                        <>Avant que j'ouvre le sas d'accès, comment dois-je vous appeler, Agent&nbsp;?</>
+                      )
+                    }
+                    deckFooterSlot={
+                      introBeat === 'greeting' ? (
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-1.5" aria-hidden="true">
+                            <span className="w-4 h-1 rounded-full bg-amber-300/80" />
+                            <span className="w-1.5 h-1 rounded-full bg-white/20" />
                           </div>
-
                           <button
                             type="button"
-                            onMouseEnter={warmSavedRoom}
-                            onFocus={warmSavedRoom}
-                            onClick={onLoadGame}
-                            className={`${UI_BUTTONS.base} ${UI_BUTTONS.cyan} w-full h-9.5 sm:h-9 px-3.5 text-[13px]`}
+                            onClick={() => setIntroBeat('name')}
+                            className="group relative inline-flex items-center justify-center px-4 py-1.5 rounded-full font-medium text-[13px] tracking-[0.03em] text-white/95 hover:text-white bg-transparent hover:bg-white/[0.06] transition-all duration-200 cursor-pointer whitespace-nowrap select-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-amber-300/60"
                           >
-                            {isFinished ? (
-                              <>
-                                <Trophy className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
-                                <span>Revoir mon dossier</span>
-                              </>
-                            ) : (
-                              <>
-                                <RotateCcw className="w-3.5 h-3.5 text-cyan-300 shrink-0 transition-transform duration-150 group-hover:-rotate-45" />
-                                <span>Reprendre la mission</span>
-                              </>
-                            )}
+                            <span>Continuer</span>
+                            <span
+                              aria-hidden="true"
+                              className="pointer-events-none absolute inset-x-3 bottom-0.5 h-px bg-gradient-to-r from-transparent via-amber-300/65 to-transparent group-hover:via-amber-200 transition-all duration-200"
+                            />
                           </button>
                         </div>
                       ) : (
-                        <form onSubmit={handleSubmit} className="lg:min-h-[112px] flex flex-col justify-center space-y-2">
+                        <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
                           <label htmlFor="agent-name" className="sr-only">
                             Pseudo de l'agent
                           </label>
                           <input
                             id="agent-name"
                             type="text"
-                            autoFocus={!hasSavedGame || showNewGameForm}
+                            autoFocus
                             value={name}
                             onFocus={warmPrologueStart}
                             onChange={(e) => setName(e.target.value)}
-                            placeholder="Votre pseudo d'agent"
-                            className="w-full h-9.5 sm:h-9 bg-white/[0.04] hover:bg-white/[0.06] focus:bg-white/[0.07] border border-white/[0.09] hover:border-white/[0.16] rounded-lg px-3 text-white text-center lg:text-left font-sans text-[13px] placeholder:text-slate-500 focus:outline-none focus:border-cyan-300/45 transition-colors"
+                            placeholder="Votre prénom ou nom de code"
+                            className="flex-1 min-w-0 h-9.5 sm:h-9 bg-white/[0.03] hover:bg-white/[0.05] focus:bg-white/[0.07] border border-white/[0.10] hover:border-white/[0.18] rounded-full px-4 text-white text-center sm:text-left font-sans text-[13px] placeholder:text-slate-400/75 focus:outline-none focus:border-cyan-300/45 transition-colors"
                             maxLength={20}
                           />
                           <button
                             type="submit"
                             onMouseEnter={warmPrologueStart}
                             onFocus={warmPrologueStart}
-                            className={`${UI_BUTTONS.base} ${UI_BUTTONS.primary} w-full h-9.5 sm:h-9 px-3.5 text-[13px]`}
+                            disabled={isDiving}
+                            className="group relative inline-flex items-center justify-center shrink-0 h-9.5 sm:h-9 px-5 rounded-full font-medium text-[13px] tracking-[0.02em] text-white/95 hover:text-white bg-cyan-400/[0.13] hover:bg-cyan-400/[0.21] active:bg-cyan-400/[0.10] border border-cyan-300/30 hover:border-cyan-300/50 transition-all duration-200 cursor-pointer whitespace-nowrap select-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-300/60"
                           >
-                            <Play className="w-3 h-3 text-emerald-300 fill-emerald-300 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" />
-                            <span>Démarrer la mission</span>
+                            <span>Commencer la mission</span>
                           </button>
                         </form>
                       )
                     }
                   />
-
-                  {/* Slim Quiet Secondary Utility Row Below the Deck (Aligned beneath the action column on desktop) */}
-                  {hasSavedGame && (
-                    <div className="flex items-center justify-center lg:justify-end text-xs">
-                      <div className="lg:w-[276px] xl:w-[296px] flex items-center justify-center">
-                        {!showNewGameForm ? (
-                          <button
-                            type="button"
-                            onClick={() => setShowNewGameForm(true)}
-                            className="inline-flex items-center gap-1.5 text-emerald-300 hover:text-emerald-200 font-semibold transition-colors drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)] cursor-pointer"
-                          >
-                            <Play className="w-3.5 h-3.5 fill-current" />
-                            <span>Commencer une nouvelle partie</span>
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setShowNewGameForm(false)}
-                            className="inline-flex items-center gap-1.5 text-cyan-300 hover:text-cyan-200 font-semibold transition-colors drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)] cursor-pointer"
-                          >
-                            <RotateCcw className="w-3.5 h-3.5" />
-                            <span>Revenir à la partie sauvegardée</span>
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  )}
                 </motion.div>
-              )}
+              ) : null}
             </AnimatePresence>
           </div>
         </motion.div>

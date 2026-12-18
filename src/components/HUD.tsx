@@ -20,6 +20,9 @@ import { MissionMapContent, MissionMapDropdown } from './MissionMapPanel';
 import { getLevelIcon } from './levelIcons';
 import { EASE_OUT_EXPO } from '../utils/motion';
 import { UI_SURFACES, getActMaterialTheme } from '../utils/uiTheme';
+import { useFullscreen } from '../utils/useFullscreen';
+import { BACK_PRIORITY } from '../utils/keyboardShortcuts';
+import { useBackShortcut } from '../utils/useBackShortcut';
 import { computeViewportClampedTooltip } from '../v2/utils/tooltipPosition';
 import { ROOM_CONFIGS, getRoomForLevel } from '../v2/data/roomRegistry';
 import type { RoomId } from '../v2/types';
@@ -210,6 +213,7 @@ interface HUDProps {
   setIsDevMode?: (dev: boolean) => void;
   onOpenTeacherKit?: () => void;
   hideHeader?: boolean;
+  showSplashFullscreen?: boolean;
   immersiveRoom?: boolean;
   roomLabel?: string;
   roomProgressPct?: number;
@@ -222,13 +226,12 @@ interface HUDProps {
 export default function HUD({
   level, elapsedSeconds, lives, bonusShields = 0, unlockedSecrets = [], completedBonus = [], score, isDevMode, devAnswers, isMuted,
   discoveredCount, totalTerms,
-  setShowGlossary, setLevel, onPreloadLevel, onPreviewInterlude, prevLevelDev, skipLevelDev, teacherNextLabel, teacherNextAriaLabel, buyHeart, onGoHome, onToggleMute, setIsDevMode, onOpenTeacherKit, hideHeader = false, immersiveRoom = false, roomLabel, completedCountOverride, visitingRoom = null, onVisitRoom, onExitVisitMode
+  setShowGlossary, setLevel, onPreloadLevel, onPreviewInterlude, prevLevelDev, skipLevelDev, teacherNextLabel, teacherNextAriaLabel, buyHeart, onGoHome, onToggleMute, setIsDevMode, onOpenTeacherKit, hideHeader = false, showSplashFullscreen = false, immersiveRoom = false, roomLabel, completedCountOverride, visitingRoom = null, onVisitRoom, onExitVisitMode
 }: HUDProps) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isMissionMapOpen, setIsMissionMapOpen] = useState(false);
   const [glossaryPlusOnes, setGlossaryPlusOnes] = useState<number[]>([]);
-  const [isFullscreen, setIsFullscreen] = useState(false);
-  const [canFullscreen, setCanFullscreen] = useState(false);
+  const { isFullscreen, canFullscreen, toggleFullscreen } = useFullscreen();
   const missionMapRef = useRef<HTMLDivElement>(null);
   
   const [scoreDiffs, setScoreDiffs] = useState<{id: number, diff: number}[]>([]);
@@ -267,29 +270,6 @@ export default function HUD({
   }, [bonusShields]);
 
   useEffect(() => {
-    if (typeof document === 'undefined') return;
-    const supported = Boolean(
-      document.fullscreenEnabled && document.documentElement?.requestFullscreen
-    );
-    setCanFullscreen(supported);
-    const syncFullscreen = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
-    };
-    syncFullscreen();
-    document.addEventListener('fullscreenchange', syncFullscreen);
-    return () => document.removeEventListener('fullscreenchange', syncFullscreen);
-  }, []);
-
-  const handleToggleFullscreen = () => {
-    if (typeof document === 'undefined' || !canFullscreen) return;
-    if (document.fullscreenElement) {
-      document.exitFullscreen?.().catch(() => {});
-    } else {
-      document.documentElement.requestFullscreen?.().catch(() => {});
-    }
-  };
-
-  useEffect(() => {
     setIsMissionMapOpen(false);
   }, [level, visitingRoom]);
 
@@ -312,6 +292,12 @@ export default function HUD({
       document.removeEventListener('keydown', handleEsc);
     };
   }, [isMissionMapOpen]);
+
+  useBackShortcut(
+    () => setIsMissionMapOpen(false),
+    isMissionMapOpen,
+    BACK_PRIORITY.POPOVER
+  );
 
   useEffect(() => {
     if (score !== prevScoreRef.current) {
@@ -372,12 +358,35 @@ export default function HUD({
 
   return (
     <>
+    {hideHeader && showSplashFullscreen && canFullscreen && (
+      <div className="fixed top-2.5 right-3 md:top-3 md:right-5 z-50 pointer-events-auto">
+        <HudTooltip
+          content={isFullscreen ? "Quitter le plein écran" : "Mode plein écran"}
+          hideOnMobile
+          contentClassName="px-2"
+        >
+          <button
+            type="button"
+            onClick={toggleFullscreen}
+            className="flex items-center justify-center w-8 h-8 rounded-full text-slate-300/75 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer drop-shadow-[0_1px_8px_rgba(0,0,0,0.85)]"
+            aria-label={isFullscreen ? "Quitter le plein écran" : "Passer en plein écran"}
+            aria-pressed={isFullscreen}
+          >
+            {isFullscreen ? (
+              <Minimize2 className="w-3.5 h-3.5 shrink-0" />
+            ) : (
+              <Maximize2 className="w-3.5 h-3.5 shrink-0" />
+            )}
+          </button>
+        </HudTooltip>
+      </div>
+    )}
     {!hideHeader && (
     <header className={`fixed top-0 left-0 right-0 z-50 ${
       level === 0
         ? 'px-3 py-2.5 md:px-5 md:py-3 bg-transparent pointer-events-none'
         : immersiveRoom
-        ? 'px-3 pt-3 sm:px-5 sm:pt-3.5 bg-transparent pointer-events-none'
+        ? 'px-3 py-2.5 md:px-5 md:py-3 bg-transparent pointer-events-none'
         : 'px-3 py-2.5 md:px-5 md:py-3 bg-[#0c1017]/90 backdrop-blur-md border-b border-white/[0.08] shadow-[0_8px_24px_rgba(0,0,0,0.4)]'
     }`}>
 
@@ -391,7 +400,7 @@ export default function HUD({
         <div className={`${isActiveMissionHud && !isDevMode ? 'hidden sm:flex' : 'flex'} items-center gap-2 min-w-0 max-w-full xl:justify-self-start pointer-events-auto`}>
           {level > 0 && isActiveMissionHud && immersiveRoom && displayedRoom ? (
             <div ref={missionMapRef} className="relative flex items-center gap-2 min-w-0">
-              <div className={`flex items-center h-9 rounded-xl ${floatingClusterClass} min-w-0`}>
+              <div className={`flex items-center h-8 rounded-full ${floatingClusterClass} min-w-0`}>
                 <HudTooltip
                   content="Retour à l'accueil"
                   hideOnMobile
@@ -400,7 +409,7 @@ export default function HUD({
                 >
                   <button
                     type="button"
-                    className="flex items-center justify-center w-9 h-full rounded-l-xl text-slate-300 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer shrink-0"
+                    className="flex items-center justify-center w-8 h-full rounded-l-full text-slate-200/85 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer shrink-0"
                     onClick={onGoHome}
                     aria-label="Retour à l'accueil"
                   >
@@ -408,7 +417,7 @@ export default function HUD({
                   </button>
                 </HudTooltip>
 
-                <span className="hidden md:block w-px h-4 bg-white/[0.12] shrink-0" aria-hidden="true" />
+                <span className="hidden md:block w-px h-3.5 bg-white/[0.10] shrink-0" aria-hidden="true" />
 
                 <button
                   type="button"
@@ -420,9 +429,9 @@ export default function HUD({
                       ? `${displayedRoom.hudLabel} (visite) — Ouvrir la carte de mission`
                       : `Niveau ${level}/${TOTAL_PLAYABLE_LEVELS} · ${LEVEL_NAMES[level] ?? ''} — Ouvrir la carte de mission`
                   }
-                  className="hidden md:flex items-center gap-2.5 h-full px-3 rounded-r-xl hover:bg-white/[0.06] transition-colors cursor-pointer min-w-0"
+                  className="hidden md:flex items-center gap-2.5 h-full pl-3 pr-3.5 rounded-r-full hover:bg-white/[0.06] transition-colors cursor-pointer min-w-0"
                 >
-                  <span className="font-display font-bold text-[15px] text-[#f4ede0] tracking-[0.025em] truncate max-w-[230px] lg:max-w-[280px]">
+                  <span className="font-display font-bold text-sm text-[#f4ede0] tracking-[0.025em] truncate max-w-[230px] lg:max-w-[280px]">
                     {visitingRoom ? displayedRoom.hudLabel : roomLabel ?? displayedRoom.hudLabel}
                   </span>
 
@@ -448,7 +457,7 @@ export default function HUD({
                   type="button"
                   onClick={onExitVisitMode}
                   aria-label={`Reprendre la mission (Niveau ${level})`}
-                  className="hidden md:inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 backdrop-blur-xl border border-cyan-400/45 text-cyan-100 text-[11px] font-mono font-semibold transition-colors shrink-0 whitespace-nowrap cursor-pointer shadow-lg"
+                  className="hidden md:inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-cyan-500/20 hover:bg-cyan-500/30 backdrop-blur-xl border border-cyan-400/45 text-cyan-100 text-[11px] font-mono font-semibold transition-colors shrink-0 whitespace-nowrap cursor-pointer shadow-lg"
                 >
                   <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
                   <span>Reprendre · N{level}</span>
@@ -464,6 +473,24 @@ export default function HUD({
             </div>
           ) : (
             <>
+              {level === 0 && (
+                <HudTooltip
+                  content="Retour à l'accueil"
+                  hideOnMobile
+                  className="flex items-center shrink-0"
+                  contentClassName="text-center px-2"
+                >
+                  <button
+                    type="button"
+                    onClick={onGoHome}
+                    aria-label="Retour à l'accueil"
+                    className="flex items-center justify-center w-8 h-8 rounded-full text-slate-200/80 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer drop-shadow-[0_1px_8px_rgba(0,0,0,0.85)] shrink-0"
+                  >
+                    <Home className="w-3.5 h-3.5 shrink-0" />
+                  </button>
+                </HudTooltip>
+              )}
+
               {level > 0 && (
                 isActiveMissionHud ? (
                   <HudTooltip
@@ -551,7 +578,11 @@ export default function HUD({
             >
               <button
                 type="button"
-                className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-xs font-medium text-indigo-200/95 hover:text-rose-200 hover:border-rose-400/35 transition-colors cursor-pointer whitespace-nowrap ${floatingClusterClass}`}
+                className={
+                  level === 0
+                    ? 'inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full text-xs font-medium text-indigo-200/80 hover:text-rose-200 hover:bg-white/[0.08] transition-colors cursor-pointer whitespace-nowrap drop-shadow-[0_1px_8px_rgba(0,0,0,0.85)]'
+                    : `inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-medium text-indigo-200/95 hover:text-rose-200 hover:border-rose-400/35 transition-colors cursor-pointer whitespace-nowrap ${floatingClusterClass}`
+                }
                 onClick={(e) => {
                   e.stopPropagation();
                   if (setIsDevMode) setIsDevMode(false);
@@ -566,7 +597,7 @@ export default function HUD({
         {/* Center: Minimalist Floating Vitals, Clock & Score Cluster */}
         {isActiveMissionHud && (
           <div className="flex items-center justify-center gap-1.5 sm:gap-2 mx-auto sm:mx-0 xl:justify-self-center pointer-events-auto">
-            <div className={`flex items-center gap-2 sm:gap-3 h-9 px-3 rounded-xl ${floatingClusterClass}`}>
+            <div className={`flex items-center gap-2 sm:gap-3 h-8 px-3.5 rounded-full ${floatingClusterClass}`}>
               {/* Lives */}
               <div className="flex items-center gap-1" aria-label={`${lives} vie${lives > 1 ? 's' : ''} restante${lives > 1 ? 's' : ''}`}>
                 {[...Array(3)].map((_, i) => (
@@ -786,18 +817,18 @@ export default function HUD({
 
             {/* Mobile Level Readout (shown from sm to md; on < sm it's inside the mobile menu to avoid overflow) */}
             <div
-              className={`hidden sm:flex md:hidden items-center gap-1 px-2.5 h-9 rounded-xl text-[11px] font-mono font-semibold text-slate-200 tabular-nums ${floatingClusterClass}`}
+              className={`hidden sm:flex md:hidden items-center gap-1 px-3 h-8 rounded-full text-[11px] font-mono font-semibold text-slate-200 tabular-nums ${floatingClusterClass}`}
               aria-label={`Niveau ${level} sur ${TOTAL_PLAYABLE_LEVELS}`}
             >
               <span>{level}/{TOTAL_PLAYABLE_LEVELS}</span>
             </div>
 
             {/* Mobile Mute & Menu Unified Strip */}
-            <div className={`md:hidden flex items-center h-9 rounded-xl ${floatingClusterClass}`}>
+            <div className={`md:hidden flex items-center h-8 rounded-full ${floatingClusterClass}`}>
               <button
                 type="button"
                 onClick={onToggleMute}
-                className={`w-9 h-full flex items-center justify-center rounded-l-xl transition-colors ${
+                className={`w-8 h-full flex items-center justify-center rounded-l-full transition-colors ${
                   isMuted
                     ? 'bg-rose-950/55 text-rose-300'
                     : 'text-slate-300 hover:text-white hover:bg-white/[0.07]'
@@ -806,10 +837,10 @@ export default function HUD({
               >
                 {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
               </button>
-              <span className="w-px h-4 bg-white/[0.12]" aria-hidden="true" />
+              <span className="w-px h-3.5 bg-white/[0.10]" aria-hidden="true" />
               <button 
                 type="button"
-                className="text-slate-200 w-9 h-full flex items-center justify-center rounded-r-xl hover:bg-white/[0.07] transition-colors"
+                className="text-slate-200 w-8 h-full flex items-center justify-center rounded-r-full hover:bg-white/[0.07] transition-colors"
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
                 aria-expanded={isMobileMenuOpen}
                 aria-label="Menu"
@@ -845,7 +876,7 @@ export default function HUD({
         {/* Right: Minimalist Floating Utility Cluster */}
         <div className={`${isActiveMissionHud ? 'hidden md:flex' : 'flex'} items-center gap-1.5 lg:gap-2 xl:justify-self-end pointer-events-auto`}>
           {isActiveMissionHud && immersiveRoom ? (
-            <div className={`flex items-center h-9 rounded-xl ${floatingClusterClass}`}>
+            <div className={`flex items-center h-8 rounded-full ${floatingClusterClass}`}>
               <HudTooltip
                 content="Ouvrir le glossaire"
                 className="relative flex items-center h-full"
@@ -854,7 +885,7 @@ export default function HUD({
                 <button 
                   type="button"
                   onClick={() => { setShowGlossary(true); }}
-                  className="relative flex items-center gap-1.5 h-full px-3 rounded-l-xl text-slate-200 hover:text-white hover:bg-white/[0.08] text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
+                  className="relative flex items-center gap-1.5 h-full pl-3.5 pr-3 rounded-l-full text-slate-200 hover:text-white hover:bg-white/[0.08] text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
                   aria-label={`Ouvrir le glossaire (${discoveredCount} sur ${totalTerms} termes découverts)`}
                 >
                   <BookOpen className="w-3.5 h-3.5 text-emerald-300/90 shrink-0" />
@@ -866,7 +897,7 @@ export default function HUD({
                 </button>
               </HudTooltip>
 
-              <span className="w-px h-4 bg-white/[0.12] shrink-0" aria-hidden="true" />
+              <span className="w-px h-3.5 bg-white/[0.10] shrink-0" aria-hidden="true" />
 
               <HudTooltip
                 content={isMuted ? "Activer le son" : "Couper le son"}
@@ -877,8 +908,8 @@ export default function HUD({
                 <button
                   type="button"
                   onClick={onToggleMute}
-                  className={`flex items-center justify-center w-9 h-full transition-colors cursor-pointer ${
-                    canFullscreen ? '' : 'rounded-r-xl'
+                  className={`flex items-center justify-center w-8 h-full transition-colors cursor-pointer ${
+                    canFullscreen ? '' : 'rounded-r-full'
                   } ${
                     isMuted
                       ? 'bg-rose-950/55 text-rose-300 hover:bg-rose-900/55'
@@ -892,7 +923,7 @@ export default function HUD({
 
               {canFullscreen && (
                 <>
-                  <span className="w-px h-4 bg-white/[0.12] shrink-0" aria-hidden="true" />
+                  <span className="w-px h-3.5 bg-white/[0.10] shrink-0" aria-hidden="true" />
                   <HudTooltip
                     content={isFullscreen ? "Quitter le plein écran" : "Mode plein écran"}
                     hideOnMobile
@@ -901,8 +932,8 @@ export default function HUD({
                   >
                     <button
                       type="button"
-                      onClick={handleToggleFullscreen}
-                      className="flex items-center justify-center w-9 h-full rounded-r-xl text-slate-300 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
+                      onClick={toggleFullscreen}
+                      className="flex items-center justify-center w-8 h-full rounded-r-full text-slate-300 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
                       aria-label={isFullscreen ? "Quitter le plein écran" : "Passer en plein écran"}
                       aria-pressed={isFullscreen}
                     >
@@ -958,11 +989,19 @@ export default function HUD({
                   <button
                     type="button"
                     onClick={onToggleMute}
-                    className={`flex items-center justify-center gap-1.5 h-8 ${level === 0 ? 'px-2.5 rounded-lg' : 'w-8 rounded-lg'} border transition-colors cursor-pointer ${
-                      isMuted
-                        ? 'bg-rose-950/85 border-rose-400/35 text-rose-200 hover:bg-rose-900/85'
-                        : 'bd-hud-plate border-white/[0.08] text-slate-200 hover:text-white hover:bg-white/[0.10] hover:border-white/[0.16]'
-                    }`}
+                    className={
+                      level === 0
+                        ? `flex items-center justify-center gap-1.5 h-8 px-2.5 rounded-full transition-colors cursor-pointer drop-shadow-[0_1px_8px_rgba(0,0,0,0.85)] ${
+                            isMuted
+                              ? 'text-rose-300/90 hover:text-rose-200 bg-rose-950/35 hover:bg-rose-950/55'
+                              : 'text-slate-200/80 hover:text-white hover:bg-white/[0.08]'
+                          }`
+                        : `flex items-center justify-center gap-1.5 h-8 w-8 rounded-lg border transition-colors cursor-pointer ${
+                            isMuted
+                              ? 'bg-rose-950/85 border-rose-400/35 text-rose-200 hover:bg-rose-900/85'
+                              : 'bd-hud-plate border-white/[0.08] text-slate-200 hover:text-white hover:bg-white/[0.10] hover:border-white/[0.16]'
+                          }`
+                    }
                     aria-label={isMuted ? "Activer le son" : "Couper le son"}
                   >
                     {isMuted ? <VolumeX className="w-3.5 h-3.5 shrink-0" /> : <Volume2 className="w-3.5 h-3.5 shrink-0" />}
@@ -974,6 +1013,39 @@ export default function HUD({
                   </button>
                 </HudTooltip>
               </motion.div>
+
+              {canFullscreen && (
+                <motion.div
+                  initial={level === 0 ? { opacity: 0, y: -8 } : false}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.45, delay: level === 0 ? 0.4 : 0, ease: EASE_OUT_EXPO }}
+                  className={`relative ${(level > 0 && level < OUTRO_LEVEL && lives > 0) ? 'hidden md:block' : 'block'}`}
+                >
+                  <HudTooltip
+                    content={isFullscreen ? "Quitter le plein écran" : "Mode plein écran"}
+                    hideOnMobile
+                    contentClassName="px-2"
+                  >
+                    <button
+                      type="button"
+                      onClick={toggleFullscreen}
+                      className={
+                        level === 0
+                          ? 'flex items-center justify-center w-8 h-8 rounded-full transition-colors cursor-pointer text-slate-200/80 hover:text-white hover:bg-white/[0.08] drop-shadow-[0_1px_8px_rgba(0,0,0,0.85)]'
+                          : 'flex items-center justify-center w-8 h-8 rounded-lg border transition-colors cursor-pointer bd-hud-plate border-white/[0.08] text-slate-200 hover:text-white hover:bg-white/[0.10] hover:border-white/[0.16]'
+                      }
+                      aria-label={isFullscreen ? "Quitter le plein écran" : "Passer en plein écran"}
+                      aria-pressed={isFullscreen}
+                    >
+                      {isFullscreen ? (
+                        <Minimize2 className="w-3.5 h-3.5 shrink-0" />
+                      ) : (
+                        <Maximize2 className="w-3.5 h-3.5 shrink-0" />
+                      )}
+                    </button>
+                  </HudTooltip>
+                </motion.div>
+              )}
             </>
           )}
         </div>
@@ -1014,6 +1086,23 @@ export default function HUD({
             <Home className="w-3.5 h-3.5 text-slate-400 shrink-0" />
             <span>Accueil</span>
           </button>
+
+          {canFullscreen && (
+            <button
+              type="button"
+              onClick={() => { toggleFullscreen(); setIsMobileMenuOpen(false); }}
+              aria-label={isFullscreen ? "Quitter le plein écran" : "Passer en plein écran"}
+              aria-pressed={isFullscreen}
+              className={`col-span-2 flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-medium ${UI_SURFACES.subtleButton}`}
+            >
+              {isFullscreen ? (
+                <Minimize2 className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+              ) : (
+                <Maximize2 className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+              )}
+              <span>{isFullscreen ? 'Quitter le plein écran' : 'Mode plein écran'}</span>
+            </button>
+          )}
         </div>
       </Collapsible>
     </header>

@@ -18,6 +18,8 @@ import { useNaiaSpeech } from '../../utils/useNaiaSpeech';
 import SpeechListenButton, { getSpeechToneForEmotion } from '../../components/SpeechListenButton';
 import { NaiaAvatar } from '../../components/NaiaAvatar';
 import { getNaiaEmotionTheme } from '../../utils/naiaTheme';
+import { BACK_PRIORITY } from '../../utils/keyboardShortcuts';
+import { useBackShortcut } from '../../utils/useBackShortcut';
 import {
   UI_SURFACES,
   UI_BUTTONS,
@@ -183,6 +185,20 @@ export default function DiegeticStationModal({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose, openPopover]);
+
+  useBackShortcut(
+    () => setOpenPopover(null),
+    openPopover !== null,
+    BACK_PRIORITY.STATION_POPOVER
+  );
+  useBackShortcut(
+    () => {
+      soundManager.playClick();
+      onClose();
+    },
+    true,
+    BACK_PRIORITY.STATION
+  );
 
   useEffect(() => {
     if (!openPopover) return;
@@ -442,6 +458,7 @@ export default function DiegeticStationModal({
               data-testid="station-return-room-btn"
               data-solved={isSolved ? 'true' : 'false'}
               aria-label={isSolved ? 'Revenir dans la salle (poste stabilisé)' : 'Revenir dans la salle'}
+              title={isSolved ? 'Revenir dans la salle (Échap ou Retour arrière)' : 'Retour salle (Échap ou Retour arrière)'}
               animate={!prefersReducedMotion && isSolved ? { scale: [1, 1.04, 1] } : { scale: 1 }}
               transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
               onClick={(e) => {

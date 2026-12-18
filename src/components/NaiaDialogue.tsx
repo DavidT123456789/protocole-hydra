@@ -533,7 +533,7 @@ export default function NaiaDialogue({
 
           <div className="flex-1 min-w-0">
             <div
-              className={`relative rounded-2xl bg-[#10141c]/88 bd-chassis border ${currentTheme.deckBorder} overflow-hidden transition-colors duration-300`}
+              className={`relative rounded-2xl bg-[#0c1018]/72 bd-chassis border ${currentTheme.deckBorder} overflow-hidden transition-colors duration-300`}
             >
               {/* Top specular hairline */}
               <div
@@ -567,7 +567,7 @@ export default function NaiaDialogue({
                 {/* Right Integrated Action Zone (Lives / Status + Primary Tactical CTA) */}
                 {deckActionSlot && (
                   <div
-                    className={`shrink-0 lg:w-[276px] xl:w-[296px] flex flex-col justify-center gap-2 px-4 py-3 sm:px-5 lg:py-3.5 border-t lg:border-t-0 lg:border-l ${currentTheme.deckDivider} bg-slate-900/35`}
+                    className={`shrink-0 lg:w-[276px] xl:w-[296px] flex flex-col justify-center gap-2 px-4 py-3 sm:px-5 lg:py-3.5 border-t lg:border-t-0 lg:border-l ${currentTheme.deckDivider} bg-white/[0.015]`}
                   >
                     {deckActionSlot}
                   </div>
@@ -576,7 +576,7 @@ export default function NaiaDialogue({
 
               {/* Optional integrated footer strip (e.g. "Le saviez-vous ?" on Actes II & III) */}
               {deckFooterSlot && (
-                <div className="relative z-10 border-t border-white/[0.07] bg-slate-950/50 px-4 py-2 sm:px-5">
+                <div className="relative z-10 border-t border-white/[0.07] bg-white/[0.02] px-4 py-2.5 sm:px-5">
                   {deckFooterSlot}
                 </div>
               )}

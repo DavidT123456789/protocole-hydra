@@ -1,14 +1,17 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
-import { ChevronLeft, ChevronRight, FastForward, ArrowRight, Volume2, VolumeX, ArrowLeft } from 'lucide-react';
+import { Volume2, VolumeX, ArrowLeft, Maximize2, Minimize2 } from 'lucide-react';
 import type { CinematicSlide, RoomAmbienceMode } from '../types';
 import { NaiaAvatar } from '../../components/NaiaAvatar';
 import SpeechListenButton, { getSpeechToneForEmotion } from '../../components/SpeechListenButton';
 import { soundManager } from '../../utils/soundManager';
 import { getNaiaEmotionTheme } from '../../utils/naiaTheme';
 import { useNaiaSpeech } from '../../utils/useNaiaSpeech';
+import { useFullscreen } from '../../utils/useFullscreen';
 import { EASE_OUT_EXPO } from '../../utils/motion';
-import { UI_BUTTONS } from '../../utils/uiTheme';
+import { personalizeAgentText } from '../../utils/agentName';
+import { BACK_PRIORITY } from '../../utils/keyboardShortcuts';
+import { useBackShortcut } from '../../utils/useBackShortcut';
 import {
   getCinematicAssetUrls,
   isImageDecoded,
@@ -26,6 +29,7 @@ import {
 interface CinematicPlayerProps {
   title: string;
   subtitle?: string;
+  agentName?: string;
   slides: CinematicSlide[];
   /** Optional entry-phase assets of the destination room warmed while the user reads the cinematic */
   nextRoomAssets?: string[];
@@ -59,6 +63,7 @@ const CAMERA_ANIMATIONS = {
 export default function CinematicPlayer({
   title,
   subtitle,
+  agentName,
   slides,
   nextRoomAssets,
   finalCtaLabel,
@@ -79,6 +84,7 @@ export default function CinematicPlayer({
     slides[0] ? { baseSlideId: slides[0].id, incomingSlideId: null } : null
   );
   const { speechAvailable, isSpeaking, stopSpeech, toggleSpeech } = useNaiaSpeech(isMuted);
+  const { isFullscreen, canFullscreen, toggleFullscreen } = useFullscreen();
   const [isTabHidden, setIsTabHidden] = useState(
     () => typeof document !== 'undefined' && document.hidden
   );
@@ -88,6 +94,9 @@ export default function CinematicPlayer({
   indexRef.current = safeIndex >= 0 ? safeIndex : 0;
 
   const currentSlide = safeIndex >= 0 ? slides[safeIndex] : undefined;
+  const currentSlideText = currentSlide
+    ? personalizeAgentText(currentSlide.text, agentName)
+    : '';
   const isLast = safeIndex >= slides.length - 1;
 
   const slidesById = useMemo(() => {
@@ -181,7 +190,7 @@ export default function CinematicPlayer({
       if (currentSlide.speaker === 'hydra') {
         toggleSpeech({
           id: currentSlide.id,
-          blocks: [currentSlide.text],
+          blocks: [currentSlideText],
           emotion: currentSlide.hydraTone === 'synced' ? 'happy' : 'alert',
           persona: 'hydra',
         });
@@ -189,12 +198,12 @@ export default function CinematicPlayer({
       }
       toggleSpeech({
         id: currentSlide.id,
-        blocks: [currentSlide.text],
+        blocks: [currentSlideText],
         emotion: currentSlide.emotion ?? 'neutral',
         persona: 'naia',
       });
     },
-    [currentSlide, toggleSpeech]
+    [currentSlide, currentSlideText, toggleSpeech]
   );
 
   const triggerComplete = useCallback(() => {
@@ -310,6 +319,20 @@ export default function CinematicPlayer({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [handlePrev, handleNext, handleSkip]);
 
+  useBackShortcut(
+    () => {
+      if (onBack) {
+        soundManager.playClick();
+        onBack();
+      } else if (safeIndex > 0) {
+        handlePrev();
+      }
+      // Consume while fullscreen cinematic is open so underlying views never react
+    },
+    true,
+    BACK_PRIORITY.STATION
+  );
+
   const effectiveStack =
     resolveCinematicStackTarget(slideStack, currentSlide?.id ?? null, validSlideIds);
   const incomingSlideObj = effectiveStack?.incomingSlideId
@@ -346,9 +369,9 @@ export default function CinematicPlayer({
   const naiaTheme = getNaiaEmotionTheme(naiaEmotion);
 
   const cardSurfaceClass = isHydraSynced
-    ? 'bg-[#101916]/90 bd-chassis border-emerald-400/40'
+    ? 'bg-[#0e1513]/74 bd-chassis border-emerald-400/20'
     : isHydra
-    ? 'bg-[#1a1014]/90 bd-chassis border-rose-500/40'
+    ? 'bg-[#160e12]/76 bd-chassis border-rose-500/22'
     : naiaTheme.cinematicSurface;
 
   const cardTopLineClass = isHydraSynced
@@ -362,6 +385,18 @@ export default function CinematicPlayer({
     : isHydra
     ? 'text-rose-300'
     : naiaTheme.tag;
+
+  const activeDotClass = isHydraSynced
+    ? 'bg-emerald-300/85'
+    : isHydra
+    ? 'bg-rose-400/85'
+    : naiaEmotion === 'alert'
+    ? 'bg-amber-300/80'
+    : naiaEmotion === 'happy'
+    ? 'bg-emerald-300/80'
+    : naiaEmotion === 'thinking'
+    ? 'bg-indigo-300/80'
+    : 'bg-cyan-300/80';
 
   return (
     <motion.div
@@ -501,7 +536,7 @@ export default function CinematicPlayer({
       </div>
 
       {/* Top Bar */}
-      <header className="relative z-20 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-4 sm:pt-5 flex items-center justify-between gap-3">
+      <header className="relative z-20 w-full px-3 py-2.5 md:px-5 md:py-3 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           {onBack && (
             <button
@@ -510,7 +545,8 @@ export default function CinematicPlayer({
                 soundManager.playClick();
                 onBack();
               }}
-              className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-medium text-slate-200 hover:text-white bg-[#05070b]/55 hover:bg-[#05070b]/80 border border-white/[0.12] hover:border-white/[0.22] backdrop-blur-md transition-colors cursor-pointer"
+              title="Retour (Retour arrière / Suppr)"
+              className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full text-xs font-medium text-slate-200/80 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer drop-shadow-[0_1px_8px_rgba(0,0,0,0.85)]"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Retour</span>
@@ -526,29 +562,14 @@ export default function CinematicPlayer({
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          {/* Slide Progress Indicators (clickable to revisit any slide) */}
-          <div className="hidden sm:flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-[#05070b]/55 border border-white/[0.12] backdrop-blur-md">
-            {slides.map((s, idx) => (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => handleGoTo(idx)}
-                aria-label={`Aller à la scène ${idx + 1} sur ${slides.length}`}
-                aria-current={idx === safeIndex ? 'step' : undefined}
-                className={`h-1 rounded-full transition-all duration-300 cursor-pointer ${
-                  idx === safeIndex
-                    ? 'w-5 bg-cyan-400'
-                    : idx < safeIndex
-                    ? 'w-2 bg-emerald-400/75 hover:bg-emerald-300'
-                    : 'w-2 bg-white/25 hover:bg-white/45'
-                }`}
-              />
-            ))}
-            <span className="ml-1 text-[11px] font-mono text-slate-300 tabular-nums">
-              {safeIndex + 1}/{slides.length}
-            </span>
-          </div>
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={handleSkip}
+            className="inline-flex items-center h-8 px-3 rounded-full text-xs font-normal tracking-[0.02em] text-slate-200/80 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer drop-shadow-[0_1px_8px_rgba(0,0,0,0.85)]"
+          >
+            Passer
+          </button>
 
           {onToggleMute && (
             <button
@@ -558,25 +579,33 @@ export default function CinematicPlayer({
                 onToggleMute();
               }}
               aria-label={isMuted ? 'Activer le son' : 'Couper le son'}
-              className="w-8 h-8 inline-flex items-center justify-center rounded-lg bg-[#05070b]/55 hover:bg-[#05070b]/80 text-slate-200 hover:text-white border border-white/[0.12] hover:border-white/[0.22] backdrop-blur-md transition-colors cursor-pointer"
+              className={`w-8 h-8 inline-flex items-center justify-center rounded-full transition-colors cursor-pointer drop-shadow-[0_1px_8px_rgba(0,0,0,0.85)] ${
+                isMuted
+                  ? 'text-rose-300/90 hover:text-rose-200 bg-rose-950/35 hover:bg-rose-950/55'
+                  : 'text-slate-200/80 hover:text-white hover:bg-white/[0.08]'
+              }`}
             >
               {isMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={handleSkip}
-            className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-medium text-slate-200 hover:text-white bg-[#05070b]/55 hover:bg-[#05070b]/80 border border-white/[0.12] hover:border-white/[0.22] backdrop-blur-md transition-colors cursor-pointer"
-          >
-            <span>Passer</span>
-            <FastForward className="w-3 h-3 text-slate-300" />
-          </button>
+          {canFullscreen && (
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              aria-label={isFullscreen ? 'Quitter le plein écran' : 'Passer en plein écran'}
+              aria-pressed={isFullscreen}
+              title={isFullscreen ? 'Quitter le plein écran' : 'Mode plein écran'}
+              className="w-8 h-8 inline-flex items-center justify-center rounded-full text-slate-200/80 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer drop-shadow-[0_1px_8px_rgba(0,0,0,0.85)]"
+            >
+              {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            </button>
+          )}
         </div>
       </header>
 
-      {/* Bottom Narration Deck */}
-      <footer className="relative z-20 w-full max-w-4xl mx-auto px-4 sm:px-6 pb-5 sm:pb-7">
+      {/* Bottom Narration Deck (unified with Scene 0 opening dialogue) */}
+      <footer className="relative z-20 w-full max-w-3xl mx-auto px-4 sm:px-6 pb-5 sm:pb-7">
         <div className="relative flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4">
           {/* Free-floating NAÏA outside her dialogue bubble (vanishes when HYDRA takes over) */}
           <AnimatePresence mode="popLayout">
@@ -611,7 +640,7 @@ export default function CinematicPlayer({
 
           <div className="flex-1 min-w-0">
             <div
-              className={`relative overflow-hidden rounded-2xl p-4 sm:p-5 border flex flex-col sm:flex-row items-start sm:items-center gap-4 transition-colors duration-300 ${cardSurfaceClass}`}
+              className={`relative overflow-hidden rounded-2xl border transition-colors duration-300 ${cardSurfaceClass}`}
             >
               {/* Top specular hairline */}
               <div
@@ -619,7 +648,8 @@ export default function CinematicPlayer({
                 className={`pointer-events-none absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent ${cardTopLineClass} to-transparent`}
               />
 
-              <div className="relative z-10 flex-1 min-w-0 w-full">
+              {/* Upper Dialogue Body */}
+              <div className="relative z-10 px-4 py-3.5 sm:px-5 sm:py-4">
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.div
                     key={currentSlide.id}
@@ -687,50 +717,66 @@ export default function CinematicPlayer({
                             />
                           </>
                         )}
-                        <span className="sm:hidden text-[11px] font-mono text-slate-400 ml-auto tabular-nums">
-                          {safeIndex + 1}/{slides.length}
-                        </span>
                       </div>
                       <p className="text-sm sm:text-[15px] text-slate-100/95 leading-relaxed font-sans">
-                        {currentSlide.text}
+                        {currentSlideText}
                       </p>
                     </div>
                   </motion.div>
                 </AnimatePresence>
               </div>
 
-              {/* Action Buttons (always mounted so rapid clicks never hit a frozen exiting button or drop focus) */}
-              <div className="relative z-10 w-full sm:w-auto shrink-0 flex items-center gap-1.5">
-                {safeIndex > 0 && (
+              {/* Integrated Footer Strip (progress dots left, Précédent + Continuer right) */}
+              <div className="relative z-10 border-t border-white/[0.07] bg-white/[0.02] px-4 py-2.5 sm:px-5 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-1.5" role="group" aria-label="Progression de la scène">
+                  {slides.map((s, idx) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => handleGoTo(idx)}
+                      aria-label={`Aller à la scène ${idx + 1} sur ${slides.length}`}
+                      aria-current={idx === safeIndex ? 'step' : undefined}
+                      className={`h-1 rounded-full transition-all duration-300 cursor-pointer ${
+                        idx === safeIndex
+                          ? `w-4 ${activeDotClass}`
+                          : idx < safeIndex
+                          ? 'w-1.5 bg-white/40 hover:bg-white/60'
+                          : 'w-1.5 bg-white/20 hover:bg-white/45'
+                      }`}
+                    />
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  {safeIndex > 0 && (
+                    <button
+                      type="button"
+                      onClick={handlePrev}
+                      aria-label="Scène précédente"
+                      title="Scène précédente (flèche gauche)"
+                      className="text-xs font-normal tracking-[0.02em] text-slate-300/70 hover:text-white px-3 py-1.5 rounded-full hover:bg-white/[0.06] transition-colors cursor-pointer"
+                    >
+                      Précédent
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={handlePrev}
-                    aria-label="Scène précédente"
-                    title="Scène précédente (flèche gauche)"
-                    className={`${UI_BUTTONS.base} ${UI_BUTTONS.ghost} shrink-0 w-9 h-9 p-0`}
+                    onClick={handleNext}
+                    className={
+                      isLast
+                        ? 'group relative inline-flex items-center justify-center h-8.5 px-5 rounded-full font-medium text-[13px] tracking-[0.02em] text-white/95 hover:text-white bg-emerald-400/[0.14] hover:bg-emerald-400/[0.22] active:bg-emerald-400/[0.11] border border-emerald-300/35 hover:border-emerald-300/55 transition-all duration-200 cursor-pointer whitespace-nowrap select-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-emerald-300/60'
+                        : 'group relative inline-flex items-center justify-center px-4 py-1.5 rounded-full font-medium text-[13px] tracking-[0.03em] text-white/95 hover:text-white bg-transparent hover:bg-white/[0.06] transition-all duration-200 cursor-pointer whitespace-nowrap select-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-300/60'
+                    }
                   >
-                    <ChevronLeft className="w-4 h-4 transition-transform duration-150 group-hover:-translate-x-0.5" />
+                    <span>{isLast ? finalCtaLabel : 'Continuer'}</span>
+                    {!isLast && (
+                      <span
+                        aria-hidden="true"
+                        className={`pointer-events-none absolute inset-x-3 bottom-0.5 h-px bg-gradient-to-r from-transparent ${cardTopLineClass} to-transparent transition-all duration-200`}
+                      />
+                    )}
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={handleNext}
-                  className={`${UI_BUTTONS.base} flex-1 sm:flex-initial shrink-0 h-9.5 sm:h-9 px-3.5 text-[13px] ${
-                    isLast ? UI_BUTTONS.primary : UI_BUTTONS.glassPrimary
-                  }`}
-                >
-                  {isLast ? (
-                    <>
-                      <span>{finalCtaLabel}</span>
-                      <ArrowRight className="w-3.5 h-3.5 text-emerald-300 transition-transform duration-150 group-hover:translate-x-0.5" />
-                    </>
-                  ) : (
-                    <>
-                      <span>Suivant</span>
-                      <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-white transition-transform duration-150 group-hover:translate-x-0.5" />
-                    </>
-                  )}
-                </button>
+                </div>
               </div>
             </div>
           </div>

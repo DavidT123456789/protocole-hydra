@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import { EASE_OUT_EXPO } from '../../utils/motion';
 import { soundManager } from '../../utils/soundManager';
+import { BACK_PRIORITY } from '../../utils/keyboardShortcuts';
+import { useBackShortcut } from '../../utils/useBackShortcut';
 import {
   LEVEL3_HOLO_MAP_SRC,
   LEVEL3_LEAK_SENSOR_ID,
@@ -92,6 +94,12 @@ export default function HoloCityLeakMap({
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [isLedgerOpen]);
+
+  useBackShortcut(
+    () => setIsLedgerOpen(false),
+    isLedgerOpen,
+    BACK_PRIORITY.STATION_POPOVER
+  );
 
   const toggleLedger = () => {
     soundManager.playClick();

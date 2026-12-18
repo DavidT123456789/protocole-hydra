@@ -130,10 +130,10 @@
   }
 
   .bd-hud-plate {
-    background-color: rgba(11, 15, 22, 0.8);
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34);
+    background-color: rgba(11, 15, 22, 0.62);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
   }
 
   .bd-header-strip {
@@ -404,7 +404,7 @@
 .room-vfx-steam-puff {
   animation-name: room-vfx-steam-puff;
   animation-timing-function: ease-out;
-  filter: brightness(0.88) saturate(0.9);
+  filter: grayscale(1) brightness(1.42) contrast(0.85) blur(3.5px);
 }
 
 .room-vfx-water-spray {
@@ -698,6 +698,89 @@
     transform: translate(var(--ax), var(--ay))
       rotate(var(--r0))
       scale(calc(var(--s2) * var(--fx)), var(--s2));
+    opacity: 0;
+  }
+}
+
+.room-dust-layer {
+  container-type: size;
+  contain: layout style;
+}
+
+.room-dust-mote {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  user-select: none;
+  will-change: transform, opacity;
+  animation-name: room-dust-float;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  transition: color 1000ms ease-out;
+}
+
+.room-dust-mote-crisp {
+  background: radial-gradient(
+    circle,
+    currentColor 0%,
+    currentColor 34%,
+    color-mix(in srgb, currentColor 38%, transparent) 64%,
+    transparent 100%
+  );
+}
+
+.room-dust-mote-soft {
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, currentColor 88%, transparent) 0%,
+    color-mix(in srgb, currentColor 34%, transparent) 46%,
+    transparent 100%
+  );
+}
+
+@keyframes room-dust-float {
+  0% {
+    transform: translate3d(-50%, -50%, 0) rotate(var(--r0)) scale(var(--s0));
+    opacity: 0;
+  }
+  18% {
+    transform: translate3d(
+        calc(-50% + var(--dx1)),
+        calc(-50% + var(--dy1)),
+        0
+      )
+      rotate(calc(var(--r0) + var(--dr) * 0.22))
+      scale(var(--s1));
+    opacity: calc(var(--op) * var(--tw1));
+  }
+  50% {
+    transform: translate3d(
+        calc(-50% + var(--dx2)),
+        calc(-50% + var(--dy2)),
+        0
+      )
+      rotate(calc(var(--r0) + var(--dr) * 0.55))
+      scale(var(--s2));
+    opacity: var(--op);
+  }
+  80% {
+    transform: translate3d(
+        calc(-50% + var(--dx3)),
+        calc(-50% + var(--dy3)),
+        0
+      )
+      rotate(calc(var(--r0) + var(--dr) * 0.82))
+      scale(var(--s1));
+    opacity: calc(var(--op) * var(--tw2));
+  }
+  100% {
+    transform: translate3d(
+        calc(-50% + var(--dx4)),
+        calc(-50% + var(--dy4)),
+        0
+      )
+      rotate(calc(var(--r0) + var(--dr)))
+      scale(var(--s0));
     opacity: 0;
   }
 }

@@ -6,6 +6,8 @@ import GlossaryModal from './components/GlossaryModal';
 import TeacherAccessModal from './components/TeacherAccessModal';
 import { NaiaHintContext } from './components/NaiaContext';
 import { soundManager } from './utils/soundManager';
+import { BACK_PRIORITY } from './utils/keyboardShortcuts';
+import { useBackShortcut } from './utils/useBackShortcut';
 import { safeGetItem, safeSetItem, safeRemoveItem } from './utils/safeStorage';
 import { EASE_OUT_EXPO } from './utils/motion';
 import {
@@ -690,6 +692,7 @@ export default function App() {
   const [showDevModal, setShowDevModal] = useState(false);
   const [showTeacherKit, setShowTeacherKit] = useState(false);
   const [skipTitleSplash, setSkipTitleSplash] = useState(false);
+  const [introReturnToken, setIntroReturnToken] = useState(0);
   const footerClickTimesRef = useRef<number[]>([]);
 
   const handleFooterCreditClick = () => {
@@ -799,6 +802,11 @@ export default function App() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [showHint, showGlossary, showDevModal, showTeacherKit]);
+
+  useBackShortcut(() => setShowHint(false), showHint, BACK_PRIORITY.HINT);
+  useBackShortcut(() => setShowGlossary(false), showGlossary, BACK_PRIORITY.GLOSSARY);
+  useBackShortcut(() => setShowDevModal(false), showDevModal, BACK_PRIORITY.DEV_MODAL);
+  useBackShortcut(() => setShowTeacherKit(false), showTeacherKit, BACK_PRIORITY.TEACHER_KIT);
 
   const startGame = (name: string) => {
     lastMistakeAtRef.current = 0;
@@ -1162,6 +1170,11 @@ export default function App() {
   const noopPuzzleComplete = useCallback(() => {}, []);
 
   const handleGoHome = useCallback(() => {
+    if (progressSnapshotRef.current.level === 0) {
+      setSkipTitleSplash(false);
+      setIntroReturnToken((t) => t + 1);
+      return;
+    }
     if (persistProgress()) {
       const snap = progressSnapshotRef.current;
       setHasSavedGame(true);
@@ -1183,7 +1196,7 @@ export default function App() {
       livesRef.current = 3;
       setLives(3);
     }
-    setSkipTitleSplash(true);
+    setSkipTitleSplash(false);
     setLevel(0);
   }, [persistProgress]);
 
@@ -1343,9 +1356,10 @@ export default function App() {
       objectiveText: activeObjectiveText,
       setObjectiveText,
       isMuted,
+      nickname,
       discoveredTermsSet,
     }),
-    [level, showHint, activeObjectiveText, setObjectiveText, isMuted, discoveredTermsSet]
+    [level, showHint, activeObjectiveText, setObjectiveText, isMuted, nickname, discoveredTermsSet]
   );
 
   const activeRoom = useMemo(() => getRoomForLevel(level), [level]);
@@ -1474,6 +1488,7 @@ export default function App() {
         onGoHome={handleGoHome}
         onToggleMute={() => setIsMuted(m => !m)}
         hideHeader={level === 0 && (isBriefingOpen || isTitleSplash)}
+        showSplashFullscreen={level === 0 && isTitleSplash && !isBriefingOpen}
         immersiveRoom={isViewingRoom25D}
         roomLabel={displayedRoomConfig?.hudLabel}
         completedCountOverride={completedCountOverride}
@@ -1524,6 +1539,7 @@ export default function App() {
       {/* V2 Transition Cinematics */}
       <TransitionCinematics
         activeCinematic={activeCinematic}
+        nickname={nickname}
         isMuted={isMuted}
         onToggleMute={() => setIsMuted((m) => !m)}
         onComplete={handleCompleteCinematic}
@@ -1571,6 +1587,7 @@ export default function App() {
               onBriefingOpenChange={setIsBriefingOpen}
               onSplashActiveChange={setIsTitleSplash}
               skipSplash={skipTitleSplash}
+              returnToMenuToken={introReturnToken}
             />
           ) : visitingRoom !== null ? (
             <MissionRoom25D

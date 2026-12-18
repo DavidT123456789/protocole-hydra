@@ -4,6 +4,8 @@ import { BookOpen, ChevronLeft, ChevronRight, Lock, X } from 'lucide-react';
 import { TERM_DISCOVERY_POINTS, TOTAL_PLAYABLE_LEVELS } from '../constants';
 import { MODAL_BACKDROP_MOTION, MODAL_PANEL_MOTION, EASE_OUT_EXPO } from '../utils/motion';
 import { soundManager } from '../utils/soundManager';
+import { BACK_PRIORITY } from '../utils/keyboardShortcuts';
+import { useBackShortcut } from '../utils/useBackShortcut';
 import { useNaiaSpeech } from '../utils/useNaiaSpeech';
 import SpeechListenButton from './SpeechListenButton';
 import { UI_SURFACES } from '../utils/uiTheme';
@@ -101,6 +103,12 @@ export default function GlossaryModal({
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [zoomedEntry, discoveredTermKeys]);
+
+  useBackShortcut(
+    () => setZoomedTerm(null),
+    Boolean(zoomedEntry),
+    BACK_PRIORITY.ZOOM_OVERLAY
+  );
 
   const handleStepZoom = (direction: -1 | 1) => {
     if (!zoomedEntry) return;

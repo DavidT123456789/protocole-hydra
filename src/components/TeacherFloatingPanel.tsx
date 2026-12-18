@@ -67,7 +67,11 @@ export default function TeacherFloatingPanel({
             animate={{ opacity: 1, scale: 1, y: 0, transition: { duration: 0.2, ease: EASE_OUT_EXPO } }}
             exit={{ opacity: 0, scale: 0.92, y: 4, transition: { duration: 0.13, ease: EASE_IN_OUT } }}
             onClick={() => setIsCollapsed(false)}
-            className={`flex items-center gap-2 px-3 py-2 rounded-xl ${UI_SURFACES.popover} text-slate-200 hover:text-white hover:border-white/20 text-xs font-medium transition-colors cursor-pointer origin-bottom-right`}
+            className={
+              level === 0
+                ? 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-slate-300/75 hover:text-white hover:bg-white/[0.08] text-xs font-medium transition-colors cursor-pointer origin-bottom-right drop-shadow-[0_1px_8px_rgba(0,0,0,0.9)]'
+                : 'flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#0c1018]/65 backdrop-blur-md border border-white/[0.10] hover:border-white/20 text-slate-200 hover:text-white text-xs font-medium transition-colors cursor-pointer origin-bottom-right'
+            }
             title="Déplier le menu enseignant"
           >
             <GraduationCap className="w-3.5 h-3.5 text-indigo-300 shrink-0" aria-hidden="true" />

@@ -18,6 +18,8 @@ import type { InventoryItem } from '../types';
 import { EASE_IN_OUT, EASE_OUT_EXPO } from '../../utils/motion';
 import { soundManager } from '../../utils/soundManager';
 import { useNaiaSpeech } from '../../utils/useNaiaSpeech';
+import { BACK_PRIORITY } from '../../utils/keyboardShortcuts';
+import { useBackShortcut } from '../../utils/useBackShortcut';
 import SpeechListenButton, { type SpeechButtonTone } from '../../components/SpeechListenButton';
 import type { RectBounds } from '../utils/pickupChoreography';
 import { linkGlossaryTermsInText } from '../utils/inlineGlossary';
@@ -319,6 +321,8 @@ export default function ItemInspectionShowcase({
     return () => document.removeEventListener('keydown', handleEsc);
   }, [item]);
 
+  useBackShortcut(() => triggerCloseRef.current(), Boolean(item), BACK_PRIORITY.SHOWCASE);
+
   if (typeof document === 'undefined') return null;
 
   return createPortal(
@@ -468,10 +472,6 @@ export default function ItemInspectionShowcase({
                       <span>Fermer</span>
                     )}
                   </button>
-
-                  <span className="hidden sm:inline font-mono text-[11px] text-slate-500 select-none">
-                    Échap
-                  </span>
                 </div>
               </motion.div>
             </div>

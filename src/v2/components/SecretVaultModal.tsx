@@ -26,6 +26,8 @@ import {
   STEP_PANEL_MOTION,
 } from '../../utils/motion';
 import { UI_SURFACES } from '../../utils/uiTheme';
+import { BACK_PRIORITY } from '../../utils/keyboardShortcuts';
+import { useBackShortcut } from '../../utils/useBackShortcut';
 import {
   validateVaultCode,
   type SecretVaultConfig,
@@ -161,10 +163,11 @@ export default function SecretVaultModal({
 
   const handleBackspace = useCallback(() => {
     if (!vault || isUnlocked || openingReveal) return;
+    setWrongCodeFeedback(false);
+    if (codeInput.length === 0) return;
     soundManager.playClick();
     setCodeInput((prev) => prev.slice(0, -1));
-    setWrongCodeFeedback(false);
-  }, [vault, isUnlocked, openingReveal]);
+  }, [vault, isUnlocked, openingReveal, codeInput.length]);
 
   // Keyboard shortcuts: Escape closes, digits type into keypad when locked
   useEffect(() => {
@@ -179,9 +182,6 @@ export default function SecretVaultModal({
         if (/^[0-9]$/.test(e.key)) {
           e.preventDefault();
           handleDigitPress(e.key);
-        } else if (e.key === 'Backspace') {
-          e.preventDefault();
-          handleBackspace();
         } else if (e.key === 'Enter' && codeInput.length === vault.code.length) {
           e.preventDefault();
           submitCode(codeInput);
@@ -198,9 +198,25 @@ export default function SecretVaultModal({
     codeInput,
     onClose,
     handleDigitPress,
-    handleBackspace,
     submitCode,
   ]);
+
+  useBackShortcut(
+    () => {
+      if (!isUnlocked) {
+        if (!wrongCodeShake && !openingReveal) {
+          handleBackspace();
+        }
+        return;
+      }
+      if (!openingReveal) {
+        soundManager.playClick();
+        onClose();
+      }
+    },
+    Boolean(vault),
+    BACK_PRIORITY.VAULT
+  );
 
   const primaryRewardText = 'Cœurs restaurés + 1 cœur bonus';
   const secondaryRewardText = `+${vault?.rewardPoints ?? 250} pts · Badge Élite`;

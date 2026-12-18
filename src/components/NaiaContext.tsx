@@ -7,6 +7,7 @@ export interface NaiaHintContextValue {
   objectiveText: string;
   setObjectiveText: (text: string) => void;
   isMuted?: boolean;
+  nickname?: string;
   discoveredTermsSet?: ReadonlySet<string>;
 }
 

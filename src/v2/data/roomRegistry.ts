@@ -61,6 +61,7 @@ export interface RoomConfig {
   stabilizedImageUrl: string;
   parallaxPlanes?: RoomDepthPlane[];
   interactiveContainers?: RoomInteractiveContainer[];
+  entryDolly?: boolean;
   ambienceMode: RoomAmbienceMode;
   items: InventoryItem[];
   hotspots: RoomHotspot[];
@@ -99,6 +100,7 @@ export const ROOM_CONFIGS: Record<RoomId, RoomConfig> = {
     stabilizedImageUrl: '/v2/rooms/salle1/far-stabilized.webp?v=5',
     parallaxPlanes: ACT1_PARALLAX_PLANES,
     interactiveContainers: ACT1_INTERACTIVE_CONTAINERS,
+    entryDolly: true,
     ambienceMode: 'pumping',
     items: ACT1_ITEMS,
     hotspots: ACT1_HOTSPOTS,
@@ -144,6 +146,7 @@ export const ROOM_CONFIGS: Record<RoomId, RoomConfig> = {
     alertImageUrl: '/v2/rooms/salle2/far-alert.webp',
     stabilizedImageUrl: '/v2/rooms/salle2/far-stabilized.webp',
     parallaxPlanes: SALLE2_PARALLAX_PLANES,
+    entryDolly: true,
     ambienceMode: 'datacenter',
     items: SALLE2_ITEMS,
     hotspots: SALLE2_HOTSPOTS,
@@ -166,6 +169,7 @@ export const ROOM_CONFIGS: Record<RoomId, RoomConfig> = {
     alertImageUrl: '/v2/rooms/salle3/far-alert.webp',
     stabilizedImageUrl: '/v2/rooms/salle3/far-stabilized.webp',
     parallaxPlanes: SALLE3_PARALLAX_PLANES,
+    entryDolly: true,
     ambienceMode: 'governance',
     items: SALLE3_ITEMS,
     hotspots: SALLE3_HOTSPOTS,
@@ -188,6 +192,7 @@ export const ROOM_CONFIGS: Record<RoomId, RoomConfig> = {
     alertImageUrl: '/v2/rooms/salle4/far-alert.webp',
     stabilizedImageUrl: '/v2/rooms/salle4/far-stabilized.webp',
     parallaxPlanes: SALLE4_PARALLAX_PLANES,
+    entryDolly: true,
     ambienceMode: 'symbiose',
     items: SALLE4_ITEMS,
     hotspots: SALLE4_HOTSPOTS,

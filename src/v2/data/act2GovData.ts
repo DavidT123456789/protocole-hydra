@@ -29,6 +29,12 @@ export const SALLE3_PARALLAX_PLANES: RoomDepthPlane[] = [
     alertSrc: '/v2/rooms/salle3/near-alert.webp',
     stabilizedSrc: '/v2/rooms/salle3/near-stabilized.webp',
   },
+  {
+    id: 'fore',
+    depth: 1.55,
+    alertSrc: '/v2/rooms/salle3/fore-alert.svg',
+    stabilizedSrc: '/v2/rooms/salle3/fore-stabilized.svg',
+  },
 ];
 
 export const ACT2_TO_3_CINEMATIC: CinematicSlide[] = [

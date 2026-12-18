@@ -17,6 +17,8 @@ import type { InventoryItem, PlayableLevel } from '../types';
 import { soundManager } from '../../utils/soundManager';
 import { SPRING_SNAPPY } from '../../utils/motion';
 import { UI_SURFACES, getActMaterialTheme } from '../../utils/uiTheme';
+import { BACK_PRIORITY } from '../../utils/keyboardShortcuts';
+import { useBackShortcut } from '../../utils/useBackShortcut';
 import { computeViewportClampedTooltip } from '../utils/tooltipPosition';
 import {
   resolveInventoryItemStatus,
@@ -620,6 +622,12 @@ export default function InventoryDock({
     };
   }, [pinnedClueId]);
 
+  useBackShortcut(
+    () => setPinnedClueId(null),
+    Boolean(pinnedClueId),
+    BACK_PRIORITY.POPOVER
+  );
+
   useEffect(() => {
     if (scannerActive || scannerCostPoints <= 0) {
       if (controlledPopoverOpen === undefined) {
@@ -643,7 +651,7 @@ export default function InventoryDock({
         onClick={(e) => e.stopPropagation()}
         role="region"
         aria-label={`Inventaire d'exploration (${collectedItems.length} sur ${items.length}) et scanner`}
-        className={`inline-flex items-center gap-1.5 px-2 py-1.5 rounded-xl bd-hud-plate border ${actTheme.dockBorderClass} max-w-full`}
+        className={`inline-flex items-center gap-1.5 px-2 py-1.5 rounded-2xl bd-hud-plate border ${actTheme.dockBorderClass} max-w-full`}
       >
         <div className="flex items-center gap-1.5">
           {items.map((item) => {

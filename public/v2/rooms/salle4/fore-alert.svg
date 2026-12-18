@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="s4a-wood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3c2b21"/>
+      <stop offset="72%" stop-color="#584031"/>
+      <stop offset="100%" stop-color="#6e5340"/>
+    </linearGradient>
+    <linearGradient id="s4a-brass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#9c804e"/>
+      <stop offset="100%" stop-color="#6a5430"/>
+    </linearGradient>
+    <linearGradient id="s4a-leaf" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#223b31"/>
+      <stop offset="100%" stop-color="#3a604b"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Upper-left curved conservatory timber arch & brass bracket -->
+  <g>
+    <path d="M-24 -18 L442 -18 C320 16 140 82 -24 186 Z" fill="url(#s4a-wood)" stroke="#1b130e" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M-16 164 C132 68 308 12 422 -14" fill="none" stroke="#c8b08a" stroke-opacity="0.32" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M84 56 L138 30 L152 62 L98 92 Z" fill="url(#s4a-brass)" stroke="#1b130e" stroke-width="2.2" stroke-linejoin="round"/>
+    <circle cx="110" cy="64" r="2.8" fill="#2c221a"/>
+    <circle cx="132" cy="52" r="2.8" fill="#2c221a"/>
+  </g>
+
+  <!-- Upper-right curved conservatory timber arch & brass bracket -->
+  <g>
+    <path d="M1944 -18 L1478 -18 C1600 16 1780 82 1944 186 Z" fill="url(#s4a-wood)" stroke="#1b130e" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M1936 164 C1788 68 1612 12 1498 -14" fill="none" stroke="#c8b08a" stroke-opacity="0.32" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M1836 56 L1782 30 L1768 62 L1822 92 Z" fill="url(#s4a-brass)" stroke="#1b130e" stroke-width="2.2" stroke-linejoin="round"/>
+    <circle cx="1810" cy="64" r="2.8" fill="#2c221a"/>
+    <circle cx="1788" cy="52" r="2.8" fill="#2c221a"/>
+  </g>
+
+  <!-- Delicate hanging greenhouse vines — left corner only -->
+  <g fill="none" stroke="#182720" stroke-width="3" stroke-linecap="round">
+    <path d="M158 58 C162 114 148 168 164 218"/>
+    <path d="M262 28 C256 82 268 128 258 172"/>
+  </g>
+  <g fill="url(#s4a-leaf)" stroke="#14201a" stroke-width="2.2" stroke-linejoin="round">
+    <path d="M158 96 C134 90 120 108 138 122 C152 118 158 106 158 96 Z"/>
+    <path d="M158 134 C180 126 196 144 178 158 C164 156 158 144 158 134 Z"/>
+    <path d="M156 178 C134 174 122 192 140 206 C152 200 156 188 156 178 Z"/>
+    <path d="M164 212 C154 226 164 244 174 232 C176 220 170 214 164 212 Z"/>
+
+    <path d="M262 72 C240 66 228 84 244 96 C256 92 262 82 262 72 Z"/>
+    <path d="M262 112 C284 108 294 126 278 138 C266 134 262 122 262 112 Z"/>
+    <path d="M258 156 C244 166 250 184 264 174 C268 166 264 158 258 156 Z"/>
+  </g>
+
+  <!-- Delicate hanging greenhouse vines — right corner only -->
+  <g fill="none" stroke="#182720" stroke-width="3" stroke-linecap="round">
+    <path d="M1744 58 C1738 118 1756 174 1740 232"/>
+    <path d="M1642 30 C1648 80 1636 124 1646 166"/>
+  </g>
+  <g fill="url(#s4a-leaf)" stroke="#14201a" stroke-width="2.2" stroke-linejoin="round">
+    <path d="M1744 98 C1768 92 1782 110 1764 124 C1750 120 1744 108 1744 98 Z"/>
+    <path d="M1744 142 C1722 134 1706 152 1724 166 C1738 164 1744 152 1744 142 Z"/>
+    <path d="M1748 188 C1770 184 1780 202 1762 214 C1750 210 1748 198 1748 188 Z"/>
+    <path d="M1740 226 C1732 240 1744 256 1752 242 C1752 232 1746 226 1740 226 Z"/>
+
+    <path d="M1642 74 C1664 68 1676 86 1660 98 C1648 94 1642 84 1642 74 Z"/>
+    <path d="M1644 118 C1622 114 1612 132 1628 144 C1640 140 1644 128 1644 118 Z"/>
+  </g>
+</svg>
