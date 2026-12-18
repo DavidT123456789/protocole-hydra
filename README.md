@@ -12,7 +12,7 @@ Un escape game éducatif sur l'intelligence artificielle et la consommation d'ea
 
 - **Chronomètre de mission (indicatif, sans limite bloquante)** : mesure le temps actif sur les **Niveaux 1 à 12** hors écrans de transition (pause automatique lorsque l'onglet est inactif, pendant les bilans d'étape et tout le Niveau 13).
 - **Durée réelle du parcours complet** : compter **55 à 75 minutes** en incluant les lectures, les 12 écrans de transition, l'Innovation Lab (Niveau 13), les 2 défis bonus de fin et l'export du dossier A4, soit idéalement **2 séances de 55 min** (progression sauvegardée automatiquement sur le poste).
-- **Kit Enseignant intégré (sans corrigés)** : déroulé 1 h / 2 h, ancrage **Technologie (Cycle 4) & Pix** (avec passerelles EPI Maths, SVT, EMI, SNT) et pistes de débat oral sur les biais et le greenwashing, consultable dans [KIT_ENSEIGNANT.md](./KIT_ENSEIGNANT.md) ou directement dans l'application via `Alt+Shift+P` (ou double-clic sur le pied de page) et le **Menu Enseignant** (avec export **Imprimer / PDF A4**).
+- **Kit Enseignant intégré (sans corrigés)** : déroulé 1 h / 2 h, ancrage **Technologie (Cycle 4) & Pix** (avec passerelles EPI Maths, SVT, EMI, SNT) et pistes de débat oral sur les biais et le greenwashing, consultable dans [KIT_ENSEIGNANT.md](./KIT_ENSEIGNANT.md) ou directement dans l'application via un clic sur le pied de page → **« Kit enseignant »** (sans mot de passe, export **Imprimer / PDF A4**), ou via `Alt+Shift+P` et le **Mode enseignant**.
 
 ## 🚀 Lancer en local
 
@@ -39,7 +39,7 @@ Un escape game éducatif sur l'intelligence artificielle et la consommation d'ea
    GEMINI_API_KEY=votre_clé_api_ici
    DEV_PASSWORD=votre_mot_de_passe_enseignant
    ```
-   *(Optionnel : si `DEV_PASSWORD` est omis, le mot de passe par défaut côté serveur est utilisé. Pour ouvrir la fenêtre enseignant dans l'application : double-clic sur le crédit en pied de page ou raccourci `Alt+Shift+P`.)*
+   *(Optionnel : si `DEV_PASSWORD` est omis, le mot de passe par défaut côté serveur est utilisé. Pour ouvrir la fenêtre enseignant dans l'application : clic sur le crédit en pied de page puis « Mode enseignant », ou raccourci `Alt+Shift+P`.)*
 
 4. **Lancer l'application :**
    ```bash

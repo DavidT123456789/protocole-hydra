@@ -255,7 +255,7 @@ export const CLASSROOM_GUIDES: ClassroomGuide[] = [
       'En format 2 séances, replacer chaque binôme sur le même ordinateur (sauvegarde dans le navigateur du poste).',
       'Niveau 13 (Innovation Lab) : chrono automatiquement en pause ; fonctionne avec évaluation locale de secours et visuel SVG sobre si la génération IA est indisponible.',
       'Attestation / dossier final : export PNG au format A4 disponible en mode sombre ou en mode clair « éco-encre » pour l’impression.',
-      'Raccourcis enseignant : Alt+Shift+P ou double-clic sur le crédit en pied de page (ce kit reste accessible sans mot de passe).',
+      'Raccourcis enseignant : clic sur le crédit en pied de page (accès direct à ce kit sans mot de passe) ou Alt+Shift+P pour le Mode Enseignant.',
     ],
   },
 ];
@@ -628,7 +628,7 @@ export function buildPrintableHtml(): string {
 
   <footer>
     <span>Protocole Hydra · Escape game éducatif IA &amp; Eau</span>
-    <span>Fiche sans corrigés : réponses protégées dans le Mode Enseignant (Alt+Shift+P ou double-clic en pied de page).</span>
+    <span>Fiche sans corrigés : réponses protégées dans le Mode Enseignant (Alt+Shift+P ou clic sur le crédit en pied de page).</span>
   </footer>
 </body>
 </html>`;

@@ -3,6 +3,7 @@ import { motion, AnimatePresence, MotionConfig, useReducedMotion } from 'motion/
 import confetti from 'canvas-confetti';
 import HUD from './components/HUD';
 import GlossaryModal from './components/GlossaryModal';
+import CreditsModal from './components/CreditsModal';
 import TeacherAccessModal from './components/TeacherAccessModal';
 import { NaiaHintContext } from './components/NaiaContext';
 import { soundManager } from './utils/soundManager';
@@ -689,27 +690,21 @@ export default function App() {
     },
     []
   );
+  const [showCreditsModal, setShowCreditsModal] = useState(false);
   const [showDevModal, setShowDevModal] = useState(false);
   const [showTeacherKit, setShowTeacherKit] = useState(false);
   const [skipTitleSplash, setSkipTitleSplash] = useState(false);
   const [introReturnToken, setIntroReturnToken] = useState(0);
-  const footerClickTimesRef = useRef<number[]>([]);
 
   const handleFooterCreditClick = () => {
-    const now = Date.now();
-    const recent = footerClickTimesRef.current.filter((t) => now - t < 1000);
-    recent.push(now);
-    footerClickTimesRef.current = recent;
-    if (recent.length >= 2) {
-      footerClickTimesRef.current = [];
-      setShowDevModal(true);
-    }
+    setShowCreditsModal(true);
   };
 
   useEffect(() => {
     const handleTeacherShortcut = (e: KeyboardEvent) => {
       if (e.altKey && e.shiftKey && e.key.toLowerCase() === 'p') {
         e.preventDefault();
+        setShowCreditsModal(false);
         setShowDevModal(true);
       }
     };
@@ -765,7 +760,7 @@ export default function App() {
   }, []);
 
   const isBlockingOverlayOpen =
-    showTeacherKit || showGlossary || showDevModal;
+    showTeacherKit || showGlossary || showCreditsModal || showDevModal;
 
   useEffect(() => {
     if (!isBlockingOverlayOpen) return;
@@ -790,21 +785,23 @@ export default function App() {
 
   // Close modals on Escape key
   useEffect(() => {
-    if (!showHint && !showGlossary && !showDevModal && !showTeacherKit) return;
+    if (!showHint && !showGlossary && !showCreditsModal && !showDevModal && !showTeacherKit) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setShowHint(false);
         setShowGlossary(false);
+        setShowCreditsModal(false);
         setShowDevModal(false);
         setShowTeacherKit(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showHint, showGlossary, showDevModal, showTeacherKit]);
+  }, [showHint, showGlossary, showCreditsModal, showDevModal, showTeacherKit]);
 
   useBackShortcut(() => setShowHint(false), showHint, BACK_PRIORITY.HINT);
   useBackShortcut(() => setShowGlossary(false), showGlossary, BACK_PRIORITY.GLOSSARY);
+  useBackShortcut(() => setShowCreditsModal(false), showCreditsModal, BACK_PRIORITY.CREDITS_MODAL);
   useBackShortcut(() => setShowDevModal(false), showDevModal, BACK_PRIORITY.DEV_MODAL);
   useBackShortcut(() => setShowTeacherKit(false), showTeacherKit, BACK_PRIORITY.TEACHER_KIT);
 
@@ -1513,6 +1510,19 @@ export default function App() {
         )}
       </AnimatePresence>
 
+      {/* Credits Modal (Constellation Echo) */}
+      <AnimatePresence>
+        {showCreditsModal && (
+          <CreditsModal
+            key="credits-modal"
+            isDevMode={isDevMode}
+            onOpenTeacherKit={() => setShowTeacherKit(true)}
+            onOpenTeacherAccess={() => setShowDevModal(true)}
+            onClose={() => setShowCreditsModal(false)}
+          />
+        )}
+      </AnimatePresence>
+
       {/* Teacher Access Modal */}
       <AnimatePresence>
         {showDevModal && (
@@ -1521,7 +1531,6 @@ export default function App() {
             isDevMode={isDevMode}
             onAuthenticated={handleTeacherAuthenticated}
             onDisableDevMode={() => setIsDevMode(false)}
-            onOpenTeacherKit={() => setShowTeacherKit(true)}
             onClose={() => setShowDevModal(false)}
           />
         )}
@@ -1687,12 +1696,14 @@ export default function App() {
             transition={{ duration: 0.45, ease: EASE_OUT_EXPO }}
             className="fixed bottom-5 left-1/2 -translate-x-1/2 z-20 pointer-events-none"
           >
-            <span
+            <button
+              type="button"
               onClick={handleFooterCreditClick}
-              className="pointer-events-auto text-[11px] font-sans text-slate-400/60 hover:text-slate-200/85 px-3 py-1 rounded-md cursor-default select-none transition-colors"
+              aria-label="Crédits de l’équipe Constellation Echo et accès enseignant"
+              className="pointer-events-auto text-[11px] font-sans text-slate-400/60 hover:text-slate-200/85 px-3 py-1 rounded-md cursor-pointer select-none transition-colors"
             >
               Réalisé par la constellation Echo
-            </span>
+            </button>
           </motion.footer>
         ) : (
           <motion.footer
@@ -1703,12 +1714,14 @@ export default function App() {
               level === 0 ? 'pt-0 pb-2' : 'pt-2'
             }`}
           >
-            <span
+            <button
+              type="button"
               onClick={handleFooterCreditClick}
-              className="text-[11px] font-sans text-slate-500/75 hover:text-slate-300/90 px-3 py-1.5 rounded-md cursor-default select-none transition-colors"
+              aria-label="Crédits de l’équipe Constellation Echo et accès enseignant"
+              className="text-[11px] font-sans text-slate-500/75 hover:text-slate-300/90 px-3 py-1.5 rounded-md cursor-pointer select-none transition-colors"
             >
               Réalisé par la constellation Echo
-            </span>
+            </button>
           </motion.footer>
         ))}
     </div>

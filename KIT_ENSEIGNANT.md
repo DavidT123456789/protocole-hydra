@@ -2,7 +2,7 @@
 
 Fiche synthétique **sans corrigés** pour préparer, animer et débriefer **Protocole Hydra** en **Technologie 4e–3e** *(projet de programme Cycle 4 · juin 2025)* et **Pix / CRCN** (avec passerelles EPI / Seconde SNT).
 
-> **Accès intégré dans l'application :** ouvrez la fenêtre enseignant (`Alt+Shift+P` ou double-clic sur le crédit en pied de page) puis cliquez sur **« Kit Enseignant »** (accessible sans mot de passe, avec export **Imprimer / PDF A4**). Les réponses aux énigmes restent protégées par mot de passe dans le **Menu Enseignant**.
+> **Accès intégré dans l'application :** clic sur le crédit en pied de page puis **« Kit enseignant »** (accès direct sans mot de passe, avec export **Imprimer / PDF A4**), ou `Alt+Shift+P` pour ouvrir la fenêtre du **Mode Enseignant** (les réponses aux énigmes restent protégées par mot de passe).
 
 ---
 

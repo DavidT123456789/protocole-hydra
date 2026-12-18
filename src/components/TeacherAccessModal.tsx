@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { FileText, GraduationCap, X } from 'lucide-react';
+import { GraduationCap, X } from 'lucide-react';
 import { MODAL_BACKDROP_MOTION, MODAL_PANEL_MOTION } from '../utils/motion';
 import { soundManager } from '../utils/soundManager';
 import { UI_SURFACES } from '../utils/uiTheme';
@@ -9,7 +9,6 @@ interface TeacherAccessModalProps {
   isDevMode: boolean;
   onAuthenticated: (answers: Record<number, string>, token?: string) => void;
   onDisableDevMode: () => void;
-  onOpenTeacherKit: () => void;
   onClose: () => void;
 }
 
@@ -17,7 +16,6 @@ export default function TeacherAccessModal({
   isDevMode,
   onAuthenticated,
   onDisableDevMode,
-  onOpenTeacherKit,
   onClose,
 }: TeacherAccessModalProps) {
   const [password, setPassword] = useState('');
@@ -178,17 +176,6 @@ export default function TeacherAccessModal({
             <button
               type="button"
               onClick={() => {
-                onClose();
-                onOpenTeacherKit();
-              }}
-              className={`w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-medium ${UI_SURFACES.subtleButton}`}
-            >
-              <FileText className="w-3.5 h-3.5 text-indigo-300" />
-              <span>Ouvrir le Kit enseignant</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
                 onDisableDevMode();
                 onClose();
               }}
@@ -278,19 +265,6 @@ export default function TeacherAccessModal({
                 </button>
               </form>
             )}
-            <div className="mt-4 pt-3.5 border-t border-white/[0.08]">
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenTeacherKit();
-                }}
-                className={`w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-medium ${UI_SURFACES.subtleButton}`}
-              >
-                <FileText className="w-3.5 h-3.5 text-indigo-300/90 shrink-0" />
-                <span>Kit enseignant (déroulé, programmes, débat)</span>
-              </button>
-            </div>
           </div>
         )}
       </motion.div>
