@@ -222,6 +222,7 @@ export default function Level3({
         solved={diegeticMode && isSuccess}
         className={diegeticMode ? 'lg:flex-1 lg:flex lg:flex-col' : ''}
         bodyClassName={diegeticMode ? 'lg:flex-1 lg:flex lg:flex-col' : ''}
+        objectiveClassName={diegeticMode ? 'lg:px-10 lg:border-b-0 lg:mb-1.5 lg:pb-1' : ''}
         hydra={
           diegeticMode
             ? null
@@ -252,7 +253,7 @@ export default function Level3({
             <div
               className={
                 diegeticMode
-                  ? 'flex flex-col flex-1 min-h-0 rounded-lg border border-cyan-400/22 bg-[#050f19] overflow-hidden shadow-[inset_0_0_36px_rgba(6,182,212,0.09)]'
+                  ? 'flex flex-col flex-1 min-h-0 rounded-lg border border-cyan-400/22 lg:-mx-5 lg:rounded-none lg:border-x-0 lg:border-y lg:border-cyan-400/20 bg-[#050f19] overflow-hidden shadow-[inset_0_0_36px_rgba(6,182,212,0.09)]'
                   : 'flex flex-col flex-1 min-h-0'
               }
             >
@@ -275,7 +276,7 @@ export default function Level3({
             <div
               className={
                 diegeticMode
-                  ? 'shrink-0 pt-2.5 pb-0.5 px-1 sm:px-2 lg:px-6'
+                  ? 'shrink-0 pt-2.5 pb-2 px-1 sm:px-2 lg:px-[88px]'
                   : 'shrink-0 border-t border-cyan-500/20 bg-[#06121e]/96 px-4 lg:px-5 py-2.5'
               }
             >

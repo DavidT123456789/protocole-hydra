@@ -7,7 +7,7 @@ import {
   VERSIONED_PUBLIC_PREFIXES,
   createPublicAssetHasher,
   rewritePublicAssetUrls,
-} from './shared/publicAssetVersioning';
+} from './shared/publicAssetVersioning.ts';
 
 function versionPublicAssetsPlugin(publicDir: string) {
   const hasher = createPublicAssetHasher(publicDir);
@@ -76,7 +76,7 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
-      versionPublicAssetsPlugin(path.resolve(__dirname, 'public')),
+      versionPublicAssetsPlugin(path.resolve(import.meta.dirname, 'public')),
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.
@@ -87,8 +87,8 @@ export default defineConfig(() => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
+          const distDir = path.resolve(import.meta.dirname, 'dist');
+          const srcAssets = path.resolve(import.meta.dirname, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
@@ -103,7 +103,37 @@ export default defineConfig(() => {
     ],
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(import.meta.dirname, '.'),
+      },
+    },
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'vendor-react',
+                test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+                priority: 30,
+              },
+              {
+                name: 'vendor-motion',
+                test: /[\\/]node_modules[\\/](motion|framer-motion|motion-dom|motion-utils)[\\/]/,
+                priority: 20,
+              },
+              {
+                name: 'vendor-icons',
+                test: /[\\/]node_modules[\\/]lucide-react[\\/]/,
+                priority: 10,
+              },
+              {
+                name: 'audio-engine',
+                test: /[\\/]src[\\/]utils[\\/](roomAmbienceEngine|soundManager|naiaSpeech)\.ts$/,
+                priority: 5,
+              },
+            ],
+          },
+        },
       },
     },
     server: {

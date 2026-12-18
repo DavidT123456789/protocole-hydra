@@ -37,20 +37,19 @@ test('getRoomAssetUrls includes all far/mid/near planes and item sprites without
 
 test('getRoomAssetUrls phase filtering isolates alert vs stabilized planes cleanly', () => {
   const alertOnly = getRoomAssetUrls(ROOM_CONFIGS.salle1, 'alert');
-  assert.ok(alertOnly.includes('/v2/rooms/salle1/far-alert.webp?v=5'));
+  assert.ok(alertOnly.includes('/v2/rooms/salle1/far-alert.webp?v=6'));
   assert.ok(!alertOnly.includes('/v2/rooms/salle1/far-alert.webp'));
-  assert.ok(alertOnly.includes('/v2/rooms/salle1/mid-alert.webp'));
-  assert.ok(alertOnly.includes('/v2/rooms/salle1/near-alert.webp?v=3'));
-  assert.ok(alertOnly.includes('/v2/rooms/salle1/drawer-desk-front.webp?v=3'));
-  assert.ok(alertOnly.includes('/v2/rooms/salle1/drawer-desk-open.webp?v=3'));
-  assert.ok(alertOnly.includes('/v2/rooms/salle1/tablet-off.webp?v=18'));
-  assert.ok(alertOnly.includes('/v2/rooms/salle1/tablet-alert.webp?v=18'));
-  assert.ok(alertOnly.includes('/v2/rooms/salle1/tablet-cyan.webp?v=18'));
-  assert.ok(alertOnly.includes('/v2/rooms/salle1/tablet-tactical.webp?v=18'));
+  assert.ok(alertOnly.includes('/v2/rooms/salle1/mid-alert.webp?v=2'));
+  assert.ok(alertOnly.includes('/v2/rooms/salle1/near-alert.webp?v=7'));
+  assert.ok(alertOnly.includes('/v2/rooms/salle1/drawer-desk-open.webp?v=6'));
+  assert.ok(alertOnly.includes('/v2/rooms/salle1/tablet-off.webp?v=23'));
+  assert.ok(alertOnly.includes('/v2/rooms/salle1/tablet-alert.webp?v=23'));
+  assert.ok(alertOnly.includes('/v2/rooms/salle1/tablet-cyan.webp?v=23'));
+  assert.ok(alertOnly.includes('/v2/rooms/salle1/tablet-tactical.webp?v=23'));
   assert.ok(alertOnly.includes('/v2/rooms/salle1/prop-badge-clara.webp?v=2'));
   assert.ok(alertOnly.includes('/v2/items/badge-clara.webp?v=2'));
-  assert.ok(!alertOnly.includes('/v2/rooms/salle1/far-stabilized.webp?v=5'));
-  assert.ok(!alertOnly.includes('/v2/rooms/salle1/near-stabilized.webp?v=3'));
+  assert.ok(!alertOnly.includes('/v2/rooms/salle1/far-stabilized.webp?v=6'));
+  assert.ok(!alertOnly.includes('/v2/rooms/salle1/near-stabilized.webp?v=7'));
 
   const stabOnly = getRoomAssetUrls(ROOM_CONFIGS.salle2, 'stabilized');
   assert.ok(stabOnly.includes('/v2/rooms/salle2/far-stabilized.webp'));
@@ -62,13 +61,13 @@ test('getStagedRoomPreloadPlan prioritizes visible phase and bounds speculative 
   const plan = getStagedRoomPreloadPlan('salle1', ROOM_CONFIGS, CINEMATICS);
 
   // Critical: current room alert planes + props + sprites
-  assert.ok(plan.critical.includes('/v2/rooms/salle1/far-alert.webp?v=5'));
-  assert.ok(plan.critical.includes('/v2/rooms/salle1/near-alert.webp?v=3'));
-  assert.ok(!plan.critical.includes('/v2/rooms/salle1/far-stabilized.webp?v=5'));
+  assert.ok(plan.critical.includes('/v2/rooms/salle1/far-alert.webp?v=6'));
+  assert.ok(plan.critical.includes('/v2/rooms/salle1/near-alert.webp?v=7'));
+  assert.ok(!plan.critical.includes('/v2/rooms/salle1/far-stabilized.webp?v=6'));
 
   // Deferred: current room stabilized planes
-  assert.ok(plan.deferred.includes('/v2/rooms/salle1/far-stabilized.webp?v=5'));
-  assert.ok(plan.deferred.includes('/v2/rooms/salle1/near-stabilized.webp?v=3'));
+  assert.ok(plan.deferred.includes('/v2/rooms/salle1/far-stabilized.webp?v=6'));
+  assert.ok(plan.deferred.includes('/v2/rooms/salle1/near-stabilized.webp?v=7'));
 
   // Next: next cinematic + HYDRA portrait + next room alert planes ONLY (never next room stabilized!)
   assert.ok(plan.next.includes('/v2/cinematics/act1-to-2-1.webp'));
@@ -97,7 +96,7 @@ test('getCinematicAssetUrls includes speaker portraits automatically', () => {
 
 test('getRoomPreloadPlan remains backward compatible and salle4 has no next preload', () => {
   const plan1 = getRoomPreloadPlan('salle1', ROOM_CONFIGS, CINEMATICS);
-  assert.ok(plan1.eager.includes('/v2/rooms/salle1/near-stabilized.webp?v=3'));
+  assert.ok(plan1.eager.includes('/v2/rooms/salle1/near-stabilized.webp?v=7'));
   assert.ok(plan1.background.includes('/v2/cinematics/act1-to-2-1.webp'));
   assert.ok(plan1.background.includes('/v2/rooms/salle2/far-alert.webp'));
 
@@ -172,14 +171,15 @@ test('getRoomAssetUrls preloads all physical instrument WebPs in salle1 and sall
 
   const expectedSalle1Instruments = [
     '/v2/instruments/console-tablet-frame.webp?v=5',
+    '/v2/instruments/console-valves-frame.webp',
     '/v2/instruments/console-holotable-slate-4x3.webp',
     '/v2/instruments/holo-city-map.webp',
     '/v2/instruments/flowmeter-inline.webp',
     '/v2/instruments/pipe-elbow.webp',
     '/v2/instruments/pipe-endcap.webp',
-    '/v2/instruments/pipe-flange.webp',
     '/v2/instruments/pipe-glass-h.webp',
     '/v2/instruments/pipe-glass-v.webp',
+    '/v2/instruments/pipe-tee.webp',
     '/v2/instruments/valve-wheel.webp',
     '/v2/instruments/water-column.webp',
   ];
@@ -221,8 +221,8 @@ test('4K backdrop guardrail: Salle 1 far planes stay native 4K and Title HD laye
   const expectedMinDimensions: Array<{ relPath: string; minWidth: number; minHeight: number }> = [
     { relPath: 'v2/rooms/salle1/far-alert.webp', minWidth: 3774, minHeight: 2160 },
     { relPath: 'v2/rooms/salle1/far-stabilized.webp', minWidth: 3774, minHeight: 2160 },
-    { relPath: 'v2/title/hd-layer-3-hydra.webp', minWidth: 2805, minHeight: 1440 },
-    { relPath: 'v2/title/hd-layer-5-window.webp', minWidth: 2805, minHeight: 1440 },
+    { relPath: 'v2/title/hd-layer-3-hydra.webp', minWidth: 3840, minHeight: 2160 },
+    { relPath: 'v2/title/hd-layer-5-window.webp', minWidth: 3840, minHeight: 2160 },
   ];
 
   for (const spec of expectedMinDimensions) {

@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clampSlideIndex, resolveCinematicStep } from './cinematicNavigation';
+import {
+  clampSlideIndex,
+  resolveCinematicStackTarget,
+  resolveCinematicStep,
+  settleCinematicStack,
+} from './cinematicNavigation';
 
 test('clampSlideIndex stays within [0, slideCount - 1] and handles empty or invalid inputs', () => {
   assert.equal(clampSlideIndex(0, 4), 0);
@@ -78,4 +83,38 @@ test('resolveCinematicStep clamps goto targets and handles single-slide cinemati
     shouldComplete: true,
     changed: false,
   });
+});
+
+test('cinematic slide stack keeps previous slide opaque underneath until incoming slide settles', () => {
+  const validIds = new Set(['s1', 's2', 's3']);
+
+  // Initial mount on s1
+  const initial = resolveCinematicStackTarget(null, 's1', validIds);
+  assert.deepEqual(initial, { baseSlideId: 's1', incomingSlideId: null });
+
+  // Advance s1 -> s2: s1 remains opaque base, s2 fades in on top
+  const toS2 = resolveCinematicStackTarget(initial, 's2', validIds);
+  assert.deepEqual(toS2, { baseSlideId: 's1', incomingSlideId: 's2' });
+
+  // Once s2 finishes fading in, s2 becomes the new base
+  const settledS2 = settleCinematicStack(toS2, 's2');
+  assert.deepEqual(settledS2, { baseSlideId: 's2', incomingSlideId: null });
+
+  // Rapid click s2 -> s3 -> s1 before s3 settles: base stays s2 while s3 is incoming,
+  // then navigating to s1 keeps s2 as opaque base and swaps incoming to s1
+  const toS3 = resolveCinematicStackTarget(settledS2, 's3', validIds);
+  const rapidToS1 = resolveCinematicStackTarget(toS3, 's1', validIds);
+  assert.deepEqual(rapidToS1, { baseSlideId: 's2', incomingSlideId: 's1' });
+
+  // Stale settle event from superseded s3 is ignored
+  assert.deepEqual(settleCinematicStack(rapidToS1, 's3'), rapidToS1);
+
+  // Returning to current base slide cancels incoming cleanly without remounting base
+  const backToBase = resolveCinematicStackTarget(rapidToS1, 's2', validIds);
+  assert.deepEqual(backToBase, { baseSlideId: 's2', incomingSlideId: null });
+
+  // Switching to a different cinematic resets base cleanly when old base is not in new slide set
+  const newCinematicIds = new Set(['act2-1', 'act2-2']);
+  const reset = resolveCinematicStackTarget(backToBase, 'act2-1', newCinematicIds);
+  assert.deepEqual(reset, { baseSlideId: 'act2-1', incomingSlideId: null });
 });

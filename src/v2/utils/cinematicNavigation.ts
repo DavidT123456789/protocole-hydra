@@ -82,3 +82,47 @@ export function resolveCinematicStep(
     changed: clampedTarget !== safeCurrent,
   };
 }
+
+export interface CinematicSlideStack {
+  /** Base slide kept fully opaque underneath during transitions so the backdrop never flashes through */
+  baseSlideId: string;
+  /** Incoming slide fading in on top once its image is decoded, or null when settled */
+  incomingSlideId: string | null;
+}
+
+/**
+ * Updates the two-slot cinematic slide stack when navigating to `targetSlideId`.
+ * Keeps `baseSlideId` intact and opaque underneath until the incoming slide finishes fading in.
+ */
+export function resolveCinematicStackTarget(
+  stack: CinematicSlideStack | null,
+  targetSlideId: string | null,
+  validSlideIds?: ReadonlySet<string>
+): CinematicSlideStack | null {
+  if (!targetSlideId) return null;
+  if (!stack || (validSlideIds && !validSlideIds.has(stack.baseSlideId))) {
+    return { baseSlideId: targetSlideId, incomingSlideId: null };
+  }
+  if (stack.baseSlideId === targetSlideId) {
+    return { baseSlideId: targetSlideId, incomingSlideId: null };
+  }
+  if (stack.incomingSlideId === targetSlideId) {
+    return stack;
+  }
+  return { baseSlideId: stack.baseSlideId, incomingSlideId: targetSlideId };
+}
+
+/**
+ * Promotes `settledSlideId` to the opaque base layer once its fade-in completes.
+ * Ignores stale completion events from superseded slides during rapid clicking.
+ */
+export function settleCinematicStack(
+  stack: CinematicSlideStack | null,
+  settledSlideId: string
+): CinematicSlideStack | null {
+  if (!stack) return null;
+  if (stack.incomingSlideId === settledSlideId) {
+    return { baseSlideId: settledSlideId, incomingSlideId: null };
+  }
+  return stack;
+}

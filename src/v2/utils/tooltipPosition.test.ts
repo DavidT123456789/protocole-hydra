@@ -37,7 +37,7 @@ describe('tooltipPosition', () => {
     const s1 = new Map(ROOM_CONFIGS.salle1.hotspots.map((h) => [h.id, h]));
     const coffretAnchor = getHotspotTooltipAnchor(s1.get('note-vannes')!);
     assert.equal(coffretAnchor.placement, 'top');
-    assert.ok(coffretAnchor.className.includes('left-0'));
+    assert.ok(coffretAnchor.className.includes('left-1/2'));
 
     const tabletAnchor = getHotspotTooltipAnchor(s1.get('station-n1')!);
     assert.equal(tabletAnchor.placement, 'top');

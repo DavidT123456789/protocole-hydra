@@ -2,9 +2,9 @@ import type { ActId } from '../constants';
 import type { StationThemeVariant } from '../v2/types';
 
 /**
- * Single source of truth for Protocole Hydra's unified "BD 2.5D Eco-Industrial" UI chrome.
- * Uses matte cast-iron / brushed-steel surfaces, crisp dark ink outlines (#05070b),
- * and subtle brass/copper/emerald metallic trims matched to each Act's room materials.
+ * Single source of truth for Protocole Hydra's unified DA 2 ("Illustration Cinéma Peinte Contemporaine") UI chrome.
+ * Uses brushed stainless steel / dark slate surfaces and cool cyan / aluminum / emerald trims
+ * matched to each Act's room materials.
  */
 export const UI_SURFACES = {
   /** Minimalist floating HUD cluster (clean dark charcoal, whisper-quiet hairline) */
@@ -50,28 +50,28 @@ export interface ActMaterialTheme {
 export const ACT_MATERIAL_THEMES: Record<ActId, ActMaterialTheme> = {
   1: {
     actId: 1,
-    materialName: 'Fonte & Cuivre patiné',
+    materialName: 'Acier inox & Béton hydro',
     hudBorderClass: 'border-white/[0.08]',
     dockBorderClass: 'border-white/[0.08]',
-    accentLineHex: '#cf9757',
+    accentLineHex: '#67b7d8',
   },
   2: {
     actId: 2,
-    materialName: 'Acier froid & Laiton technique',
+    materialName: 'Acier froid & Verre technique',
     hudBorderClass: 'border-white/[0.08]',
     dockBorderClass: 'border-white/[0.08]',
     accentLineHex: '#67b7d8',
   },
   3: {
     actId: 3,
-    materialName: 'Ardoise, Noyer & Laiton brossé',
+    materialName: 'Ardoise, Noyer & Aluminium brossé',
     hudBorderClass: 'border-white/[0.08]',
     dockBorderClass: 'border-white/[0.08]',
-    accentLineHex: '#d4af64',
+    accentLineHex: '#94a3b8',
   },
   4: {
     actId: 4,
-    materialName: 'Bois clair, Bronze & Solarpunk',
+    materialName: 'Bois clair, Acier & Émeraude',
     hudBorderClass: 'border-white/[0.08]',
     dockBorderClass: 'border-white/[0.08]',
     accentLineHex: '#64c79c',
@@ -118,14 +118,24 @@ const TABLET_BEZEL: StationIllustratedBezel = {
   naiaLeftOffsetClass: 'lg:mt-[clamp(56px,8.5dvh,80px)]',
 };
 
+const VALVES_BEZEL: StationIllustratedBezel = {
+  src: '/v2/instruments/console-valves-frame.webp',
+  frameClass: 'bd-bezel-valves',
+  bayClass: 'bd-bezel-bay-valves',
+  bayBg: 'lg:bg-[#0d131a]/92',
+  desktopContainerWidth: 'max-w-5xl lg:max-w-[1440px]',
+  naiaDockPlacement: 'left',
+  naiaLeftOffsetClass: 'lg:mt-[clamp(66px,10dvh,92px)]',
+};
+
 const HOLOTABLE_BEZEL: StationIllustratedBezel = {
   src: '/v2/instruments/console-holotable-slate-4x3.webp',
   frameClass: 'bd-bezel-holotable',
   bayClass: 'bd-bezel-bay-holotable',
   bayBg: 'lg:bg-transparent',
-  desktopContainerWidth: 'max-w-5xl lg:max-w-[1360px]',
+  desktopContainerWidth: 'max-w-5xl lg:max-w-[1400px]',
   naiaDockPlacement: 'left',
-  naiaLeftOffsetClass: 'lg:mt-[clamp(68px,10.5dvh,92px)]',
+  naiaLeftOffsetClass: 'lg:mt-[clamp(62px,9.5dvh,88px)]',
 };
 
 const TELEMETRY_CONSOLE_BEZEL: StationIllustratedBezel = {
@@ -159,27 +169,28 @@ const SYMBIOSE_BENCH_BEZEL: StationIllustratedBezel = {
 };
 
 const STATION_VARIANT_MAP: Record<StationThemeVariant, StationChassisTheme> = {
-  // Acte I · Station de Pompage (fonte sombre & cuivre/laiton)
+  // Acte I · Station de Pompage (acier inox & béton hydraulique)
   tablet: {
     actId: 1,
     frameBg: 'bg-[#0d1219]/92',
-    headerBg: 'bg-[#131922]/92 border-[#cf9757]/24',
-    border: 'border-[#cf9757]/38',
-    topTrim: 'via-[#e0ab6c]/65',
-    rivetColor: '#b98952',
+    headerBg: 'bg-[#121922]/92 border-slate-400/20',
+    border: 'border-slate-400/32',
+    topTrim: 'via-sky-300/55',
+    rivetColor: '#8ba3b8',
     maxWidth: 'max-w-5xl',
     naiaDockPlacement: 'left',
     illustratedBezel: TABLET_BEZEL,
   },
   valves: {
     actId: 1,
-    frameBg: 'bg-[#14171c]/90',
-    headerBg: 'bg-[#1c1f25]/90 border-[#d39552]/28',
-    border: 'border-[#d39552]/42',
-    topTrim: 'via-[#e5ab68]/70',
-    rivetColor: '#c78c4b',
+    frameBg: 'bg-[#0d131b]/94',
+    headerBg: 'bg-[#131c27]/92 border-sky-300/18',
+    border: 'border-slate-400/35',
+    topTrim: 'via-sky-300/60',
+    rivetColor: '#8ba3b8',
     maxWidth: 'max-w-5xl',
     naiaDockPlacement: 'left',
+    illustratedBezel: VALVES_BEZEL,
   },
   holotable: {
     actId: 1,
@@ -191,7 +202,7 @@ const STATION_VARIANT_MAP: Record<StationThemeVariant, StationChassisTheme> = {
     maxWidth: 'max-w-5xl',
     illustratedBezel: HOLOTABLE_BEZEL,
   },
-  // Acte II · Cœur Datacenter HYDRA (acier froid & laiton technique)
+  // Acte II · Cœur Datacenter HYDRA (acier froid & verre technique)
   datacenter: {
     actId: 2,
     frameBg: 'bg-[#10161e]/90',
@@ -205,62 +216,62 @@ const STATION_VARIANT_MAP: Record<StationThemeVariant, StationChassisTheme> = {
   workbench: {
     actId: 2,
     frameBg: 'bg-[#15181d]/90',
-    headerBg: 'bg-[#1d2128]/90 border-[#cfa05b]/28',
-    border: 'border-[#cfa05b]/38',
-    topTrim: 'via-[#e2b46d]/65',
-    rivetColor: '#be9150',
+    headerBg: 'bg-[#161e28]/90 border-sky-300/22',
+    border: 'border-slate-400/32',
+    topTrim: 'via-sky-300/55',
+    rivetColor: '#7ea8bd',
     maxWidth: 'max-w-5xl',
     illustratedBezel: TELEMETRY_CONSOLE_BEZEL,
   },
   thermal: {
     actId: 2,
     frameBg: 'bg-[#16151b]/90',
-    headerBg: 'bg-[#201c22]/90 border-[#d98c54]/28',
-    border: 'border-[#d98c54]/40',
-    topTrim: 'via-[#f59e0b]/60',
-    rivetColor: '#c9804a',
+    headerBg: 'bg-[#1b1920]/90 border-amber-400/24',
+    border: 'border-amber-400/35',
+    topTrim: 'via-amber-400/55',
+    rivetColor: '#94a3b8',
     maxWidth: 'max-w-5xl',
     illustratedBezel: TELEMETRY_CONSOLE_BEZEL,
   },
-  // Acte III · Salle de Gouvernance & Audit (ardoise, noyer & laiton brossé)
+  // Acte III · Salle de Gouvernance & Audit (ardoise, noyer & aluminium brossé)
   governance: {
     actId: 3,
     frameBg: 'bg-[#141720]/90',
-    headerBg: 'bg-[#1b1f2b]/90 border-[#d4af64]/28',
-    border: 'border-[#d4af64]/38',
-    topTrim: 'via-[#e5c47c]/65',
-    rivetColor: '#c2a05a',
+    headerBg: 'bg-[#181d26]/90 border-slate-300/20',
+    border: 'border-slate-300/32',
+    topTrim: 'via-slate-200/55',
+    rivetColor: '#94a3b8',
     maxWidth: 'max-w-5xl',
     illustratedBezel: AUDIT_DESK_BEZEL,
   },
   charter: {
     actId: 3,
     frameBg: 'bg-[#14181e]/90',
-    headerBg: 'bg-[#1b2128]/90 border-[#d4af64]/32',
-    border: 'border-[#d4af64]/42',
-    topTrim: 'via-[#e7c985]/70',
-    rivetColor: '#c9a65e',
+    headerBg: 'bg-[#171c24]/90 border-slate-300/22',
+    border: 'border-slate-300/35',
+    topTrim: 'via-slate-200/60',
+    rivetColor: '#94a3b8',
     maxWidth: 'max-w-5xl',
     illustratedBezel: AUDIT_DESK_BEZEL,
   },
-  // Acte IV · Observatoire Symbiose & Lab (bronze doré & émeraude Solarpunk)
+  // Acte IV · Observatoire Symbiose & Lab (bois clair, acier & émeraude)
   agritech: {
     actId: 4,
     frameBg: 'bg-[#111918]/90',
     headerBg: 'bg-[#172422]/90 border-[#5cc498]/28',
     border: 'border-[#5cc498]/38',
     topTrim: 'via-[#6ee7b7]/60',
-    rivetColor: '#b99d5a',
+    rivetColor: '#7eb59d',
     maxWidth: 'max-w-6xl',
     illustratedBezel: SYMBIOSE_BENCH_BEZEL,
   },
   symbiose: {
     actId: 4,
     frameBg: 'bg-[#111a1b]/90',
-    headerBg: 'bg-[#172526]/90 border-[#d6a955]/30',
-    border: 'border-[#d6a955]/40',
-    topTrim: 'via-[#e6be72]/65',
-    rivetColor: '#c59d52',
+    headerBg: 'bg-[#142222]/90 border-[#5cc498]/26',
+    border: 'border-[#5cc498]/38',
+    topTrim: 'via-[#6ee7b7]/60',
+    rivetColor: '#7eb59d',
     maxWidth: 'max-w-5xl',
     illustratedBezel: SYMBIOSE_BENCH_BEZEL,
   },
@@ -270,7 +281,7 @@ const STATION_VARIANT_MAP: Record<StationThemeVariant, StationChassisTheme> = {
     headerBg: 'bg-[#192523]/90 border-[#64c79c]/32',
     border: 'border-[#64c79c]/42',
     topTrim: 'via-[#6ee7b7]/65',
-    rivetColor: '#c5a059',
+    rivetColor: '#7eb59d',
     maxWidth: 'max-w-6xl',
     illustratedBezel: SYMBIOSE_BENCH_BEZEL,
   },

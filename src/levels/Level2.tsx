@@ -14,27 +14,27 @@ import { useErrorFeedback } from '../utils/useErrorFeedback';
 import { computeFlowmeterState } from '../utils/instrumentMath';
 
 const PIPE_ENDCAP_SRC = '/v2/instruments/pipe-endcap.webp';
-const PIPE_FLANGE_SRC = '/v2/instruments/pipe-flange.webp';
 const PIPE_ELBOW_SRC = '/v2/instruments/pipe-elbow.webp';
+const PIPE_TEE_SRC = '/v2/instruments/pipe-tee.webp';
 const PIPE_GLASS_H_SRC = '/v2/instruments/pipe-glass-h.webp';
 const PIPE_GLASS_V_SRC = '/v2/instruments/pipe-glass-v.webp';
 const VALVE_WHEEL_SRC = '/v2/instruments/valve-wheel.webp';
 
 const VALVES = [
-  { id: 1, flow: 65, pipeClass: 'w-4 sm:w-4.5' },
-  { id: 2, flow: 45, pipeClass: 'w-3.5 sm:w-4' },
-  { id: 3, flow: 75, pipeClass: 'w-4.5 sm:w-5' },
-  { id: 4, flow: 25, pipeClass: 'w-3 sm:w-3.5' },
-  { id: 5, flow: 15, pipeClass: 'w-2.5 sm:w-3' },
+  { id: 1, flow: 65, pipeClass: 'w-3.5 sm:w-4 md:w-[18px]' },
+  { id: 2, flow: 45, pipeClass: 'w-3 sm:w-3.5 md:w-4' },
+  { id: 3, flow: 75, pipeClass: 'w-4 sm:w-[18px] md:w-5' },
+  { id: 4, flow: 25, pipeClass: 'w-2.5 sm:w-3 md:w-3.5' },
+  { id: 5, flow: 15, pipeClass: 'w-2 sm:w-2.5 md:w-3' },
 ];
 
 const TARGET_FLOW = 135;
 const MAX_FLOW = VALVES.reduce((acc, v) => acc + v.flow, 0); // 225 L/s
 
 const FLUID_STREAM_X =
-  'repeating-linear-gradient(90deg, transparent 0px, rgba(165,243,252,0.06) 14px, rgba(165,243,252,0.22) 26px, rgba(224,242,254,0.34) 32px, rgba(165,243,252,0.12) 38px, transparent 44px, transparent 48px)';
+  'repeating-linear-gradient(90deg, transparent 0px, rgba(165,243,252,0.05) 36px, rgba(186,230,253,0.20) 76px, rgba(224,242,254,0.26) 92px, rgba(165,243,252,0.08) 118px, transparent 144px)';
 const FLUID_STREAM_Y =
-  'repeating-linear-gradient(180deg, transparent 0px, rgba(165,243,252,0.06) 8px, rgba(165,243,252,0.22) 18px, rgba(224,242,254,0.36) 22px, rgba(165,243,252,0.12) 26px, transparent 30px, transparent 32px)';
+  'repeating-linear-gradient(180deg, transparent 0px, rgba(165,243,252,0.05) 16px, rgba(186,230,253,0.20) 34px, rgba(224,242,254,0.28) 42px, rgba(165,243,252,0.08) 54px, transparent 64px)';
 
 export default function Level2({
   onComplete,
@@ -197,7 +197,7 @@ export default function Level2({
             className={`relative transition-colors duration-300 ${
               diegeticMode
                 ? 'px-0.5 sm:px-1 pt-0.5'
-                : `rounded-2xl border p-4 sm:p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_14px_34px_rgba(0,0,0,0.45)] ${
+                : `overflow-hidden rounded-2xl border p-4 sm:p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_14px_34px_rgba(0,0,0,0.45)] ${
                     meterState === 'ok'
                       ? 'bg-gradient-to-b from-[#081515] to-[#050a0e] border-emerald-500/35'
                       : meterState === 'over'
@@ -218,23 +218,19 @@ export default function Level2({
                 <ArrowRight className="w-3 h-3 text-sky-400/75 shrink-0" aria-hidden="true" />
               </div>
 
-              {/* Top Supply Manifold Pipe (Open Intake Bulkhead Left -> Borosilicate Glass Pipe -> Closed Endcap Right) */}
-              <div className="relative flex items-center z-20">
-                <img
-                  src={PIPE_FLANGE_SRC}
-                  alt=""
-                  aria-hidden="true"
-                  referrerPolicy="no-referrer"
-                  style={{ clipPath: 'inset(32% 0 0 0)' }}
-                  className="pointer-events-none select-none absolute -left-[6px] sm:-left-[7px] top-1/2 -translate-y-1/2 h-6 sm:h-6.5 w-auto object-contain rotate-90 z-30"
-                />
-                <div className="h-5 sm:h-6 flex-1 ml-[14px] sm:ml-[16px] relative overflow-hidden">
+              {/* Top Supply Manifold Pipe (Full-bleed intake from Left Cabinet Wall -> Borosilicate Glass Pipe -> Closed Endcap Right) */}
+              <div className="relative flex items-center h-4 sm:h-5 md:h-6 z-20">
+                <div
+                  className={`h-full flex-1 relative overflow-hidden ${
+                    diegeticMode ? '-ml-[14px] sm:-ml-[18px] md:-ml-[20px]' : '-ml-4 sm:-ml-5'
+                  }`}
+                >
                   {/* Animated pressurized liquid strictly inside glass bore */}
                   <div className="absolute inset-x-0 inset-y-[11%] bg-[#081520] overflow-hidden">
                     <div className="absolute inset-0 bg-gradient-to-b from-[#0d344e] via-[#1b6e99] to-[#082032]" />
                     {currentFlow > 0 && (
                       <div
-                        className="absolute inset-y-0 left-0 w-[calc(100%+48px)] animate-fluid-x transition-opacity duration-300"
+                        className="absolute inset-y-0 left-0 w-[calc(100%+144px)] animate-fluid-x transition-opacity duration-300"
                         style={{
                           backgroundImage: FLUID_STREAM_X,
                           opacity: manifoldStreamOpacity,
@@ -243,31 +239,38 @@ export default function Level2({
                       />
                     )}
                   </div>
-                  {/* Transparent hand-painted glass tube with riveted cast-iron rails */}
+                  {/* Continuous borosilicate glass overlay (zero repetition) */}
                   <div
                     aria-hidden="true"
                     className="pointer-events-none absolute inset-0 z-10"
                     style={{
                       backgroundImage: `url(${PIPE_GLASS_H_SRC})`,
-                      backgroundSize: 'auto 100%',
-                      backgroundRepeat: 'repeat-x',
-                      backgroundPosition: 'left center',
+                      backgroundSize: '100% 100%',
+                      backgroundRepeat: 'no-repeat',
+                      backgroundPosition: 'center',
                     }}
                   />
-                  {/* Subtle left bulkhead socket insertion shadow */}
-                  <div className="pointer-events-none absolute inset-0 z-20 shadow-[inset_10px_0_10px_-4px_rgba(0,0,0,0.68)]" />
+                  {/* Curved cylindrical wall-entry shadow (preserves upper glass specular highlight) */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 left-0 w-7 z-20"
+                    style={{
+                      background:
+                        'radial-gradient(ellipse 100% 85% at 0% 62%, rgba(2,6,12,0.58) 0%, rgba(2,6,12,0.22) 52%, transparent 100%)',
+                    }}
+                  />
                 </div>
                 <img
                   src={PIPE_ENDCAP_SRC}
                   alt=""
                   aria-hidden="true"
                   referrerPolicy="no-referrer"
-                  className="h-6 sm:h-7 w-auto object-contain shrink-0 -ml-1.5 -scale-x-100 relative z-20 pointer-events-none select-none"
+                  className="h-[25px] sm:h-[31px] md:h-[37px] w-auto object-contain shrink-0 -ml-[2px] -scale-x-100 relative z-20 pointer-events-none select-none"
                 />
               </div>
 
-              {/* 5 Parallel Valved Branches — uniform height & uniform flange collars seated flush */}
-              <div className="grid grid-cols-5 items-stretch gap-1 sm:gap-2 px-4 sm:px-8 h-[132px] sm:h-[142px]">
+              {/* 5 Parallel Valved Branches with T-Junction Fittings wrapping header & collector */}
+              <div className="relative z-30 grid grid-cols-5 items-stretch gap-1 sm:gap-2 px-3 sm:pl-16 sm:pr-8 md:pl-20 md:pr-10 h-[154px] sm:h-[172px] md:h-[192px]">
                 {VALVES.map((valve) => {
                   const isActive = activeValves.includes(valve.id);
                   const isPressurized = measuredFlow !== null;
@@ -278,26 +281,27 @@ export default function Level2({
 
                   return (
                     <div key={valve.id} className="relative flex flex-col items-center min-w-0 h-full">
-                      {/* Top Bolted Pipe Flange (uniform height so all 5 seat on the exact same datum) */}
+                      {/* Top Stainless T-Junction wrapping header pipe */}
                       <img
-                        src={PIPE_FLANGE_SRC}
+                        src={PIPE_TEE_SRC}
                         alt=""
                         aria-hidden="true"
                         referrerPolicy="no-referrer"
-                        className="h-5.5 sm:h-6.5 w-auto object-contain rotate-180 -mt-1 relative z-30 shrink-0 pointer-events-none select-none"
+                        style={{ transform: 'translate(-50%, -33.31%)' }}
+                        className="pointer-events-none select-none absolute left-1/2 -top-[8px] sm:-top-[10px] md:-top-[12px] h-[44px] sm:h-[56px] md:h-[67px] w-auto max-w-none z-30"
                       />
 
                       {/* Continuous Vertical Reinforced Glass Pipe running BEHIND the open-spoke handwheel */}
                       <div
-                        className={`absolute top-3 bottom-3 sm:top-4 sm:bottom-4 left-1/2 -translate-x-1/2 ${valve.pipeClass} overflow-hidden z-10 pointer-events-none`}
+                        className={`absolute top-[10px] bottom-[10px] left-1/2 -translate-x-1/2 ${valve.pipeClass} overflow-hidden z-10 pointer-events-none`}
                       >
                         <div className="absolute inset-y-0 inset-x-[11%] bg-[#071019] flex flex-col overflow-hidden">
-                          {/* Upstream Bore (Top Flange -> Valve Center Hub): always pressurized up to the valve gate */}
+                          {/* Upstream Bore (Top T -> Valve Center Hub): always pressurized up to the valve gate */}
                           <div className="h-1/2 w-full relative overflow-hidden bg-[#081520]">
                             <div className="absolute inset-0 bg-gradient-to-r from-[#0c2d44] via-[#1a6b94] to-[#082032]" />
                             {isActive && (
                               <div
-                                className={`absolute inset-x-0 top-0 h-[calc(100%+32px)] animate-fluid-y transition-opacity duration-300 ${
+                                className={`absolute inset-x-0 top-0 h-[calc(100%+64px)] animate-fluid-y transition-opacity duration-300 ${
                                   isPressurized ? 'opacity-90' : 'opacity-65'
                                 }`}
                                 style={{
@@ -308,7 +312,7 @@ export default function Level2({
                             )}
                           </div>
 
-                          {/* Downstream Bore (Valve Center Hub -> Bottom Collector Flange): fills when open, empties when closed */}
+                          {/* Downstream Bore (Valve Center Hub -> Bottom T): fills when open, empties when closed */}
                           <div className="flex-1 w-full relative overflow-hidden bg-[#071019]">
                             <AnimatePresence>
                               {isActive && (
@@ -328,7 +332,7 @@ export default function Level2({
                                   transition={{ duration: 0.2, ease: 'easeOut' }}
                                 >
                                   <div
-                                    className={`absolute inset-x-0 top-0 h-[calc(100%+32px)] animate-fluid-y transition-opacity duration-300 ${
+                                    className={`absolute inset-x-0 top-0 h-[calc(100%+64px)] animate-fluid-y transition-opacity duration-300 ${
                                       isPressurized ? 'opacity-90' : 'opacity-65'
                                     }`}
                                     style={{
@@ -342,15 +346,15 @@ export default function Level2({
                           </div>
                         </div>
 
-                        {/* Continuous glass tube & cast-iron rails overlay from top flange to bottom flange */}
+                        {/* Continuous vertical borosilicate glass overlay */}
                         <div
                           aria-hidden="true"
                           className="pointer-events-none absolute inset-0 z-10"
                           style={{
                             backgroundImage: `url(${PIPE_GLASS_V_SRC})`,
-                            backgroundSize: '100% auto',
-                            backgroundRepeat: 'repeat-y',
-                            backgroundPosition: 'center top',
+                            backgroundSize: '100% 100%',
+                            backgroundRepeat: 'no-repeat',
+                            backgroundPosition: 'center',
                           }}
                         />
                       </div>
@@ -412,13 +416,14 @@ export default function Level2({
                         </span>
                       </button>
 
-                      {/* Bottom Bolted Pipe Flange seated flush onto Lower Collector */}
+                      {/* Bottom Stainless T-Junction flipped upward to wrap collector pipe */}
                       <img
-                        src={PIPE_FLANGE_SRC}
+                        src={PIPE_TEE_SRC}
                         alt=""
                         aria-hidden="true"
                         referrerPolicy="no-referrer"
-                        className="h-5.5 sm:h-6.5 w-auto object-contain mt-auto -mb-1 relative z-30 shrink-0 pointer-events-none select-none"
+                        style={{ transform: 'translate(-50%, 33.31%) scaleY(-1)' }}
+                        className="pointer-events-none select-none absolute left-1/2 -bottom-[8px] sm:-bottom-[12px] md:-bottom-[13px] h-[44px] sm:h-[67px] md:h-[72px] w-auto max-w-none z-30"
                       />
                     </div>
                   );
@@ -426,22 +431,31 @@ export default function Level2({
               </div>
 
               {/* Bottom Collector Pipe (Collects all 5 branches -> water flows RIGHT-TO-LEFT toward left exit riser) */}
-              <div className="relative flex items-center z-20">
+              <div className="relative flex items-center h-4 sm:h-6 md:h-[26px] z-20">
                 <img
                   src={PIPE_ENDCAP_SRC}
                   alt=""
                   aria-hidden="true"
                   referrerPolicy="no-referrer"
-                  className="h-6 sm:h-7 w-auto object-contain shrink-0 -mr-1.5 relative z-20 pointer-events-none select-none"
+                  className="sm:hidden h-[25px] w-auto object-contain shrink-0 -mr-[2px] relative z-20 pointer-events-none select-none"
                 />
-                <div className="h-5 sm:h-6 flex-1 relative overflow-hidden">
+                {/* Top-Left 90° Elbow (┌) turning collector down into output riser on sm+ */}
+                <img
+                  src={PIPE_ELBOW_SRC}
+                  alt=""
+                  aria-hidden="true"
+                  referrerPolicy="no-referrer"
+                  style={{ transform: 'translate(-30.63%, -30.89%) scaleY(-1)' }}
+                  className="pointer-events-none select-none hidden sm:block absolute sm:left-[34px] md:left-[42px] top-1/2 sm:w-[56px] md:w-[62px] lg:w-[64px] h-auto object-contain z-30"
+                />
+                <div className="h-full flex-1 sm:ml-[46px] md:ml-[56px] relative overflow-hidden">
                   <div className="absolute inset-x-0 inset-y-[11%] bg-[#081520] overflow-hidden">
                     {currentFlow > 0 && (
                       <div
                         className={`absolute inset-0 transition-colors duration-300 ${collectorFluidGradient}`}
                       >
                         <div
-                          className="absolute inset-y-0 left-0 w-[calc(100%+48px)] animate-fluid-x transition-opacity duration-300"
+                          className="absolute inset-y-0 left-0 w-[calc(100%+144px)] animate-fluid-x transition-opacity duration-300"
                           style={{
                             backgroundImage: FLUID_STREAM_X,
                             opacity: manifoldStreamOpacity,
@@ -457,9 +471,9 @@ export default function Level2({
                     className="pointer-events-none absolute inset-0 z-10"
                     style={{
                       backgroundImage: `url(${PIPE_GLASS_H_SRC})`,
-                      backgroundSize: 'auto 100%',
-                      backgroundRepeat: 'repeat-x',
-                      backgroundPosition: 'left center',
+                      backgroundSize: '100% 100%',
+                      backgroundRepeat: 'no-repeat',
+                      backgroundPosition: 'center',
                     }}
                   />
                 </div>
@@ -468,7 +482,7 @@ export default function Level2({
                   alt=""
                   aria-hidden="true"
                   referrerPolicy="no-referrer"
-                  className="h-6 sm:h-7 w-auto object-contain shrink-0 -ml-1.5 -scale-x-100 relative z-20 pointer-events-none select-none"
+                  className="h-[25px] sm:h-[37px] md:h-[40px] w-auto object-contain shrink-0 -ml-[2px] -scale-x-100 relative z-20 pointer-events-none select-none"
                 />
               </div>
             </div>
@@ -500,61 +514,53 @@ export default function Level2({
                 : 'Basculer le levier de sortie';
 
               return (
-                <div className="relative pt-1.5 sm:pt-2">
+                <div className="relative pt-1.5 sm:pt-0">
                   {/* SINGLE RESPONSIVE OUTPUT TRUNK: stacked on < sm, unified continuous horizontal pipe on sm+ */}
-                  <div className="relative w-full flex flex-col items-center gap-3 sm:block sm:h-[126px] md:h-[158px] lg:h-[166px]">
-                    {/* Vertical drop riser pipe centered at left-[76px], terminating strictly inside elbow's top brass collar */}
+                  <div className="relative w-full flex flex-col items-center gap-3 sm:block sm:h-[136px] md:h-[152px] lg:h-[160px]">
+                    {/* Vertical drop riser pipe between Top-Left Elbow (┌) and Bottom-Left Elbow (└) */}
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none hidden sm:flex flex-col items-center absolute left-[76px] -translate-x-1/2 -top-2.5 bottom-[calc(33.5%+36px)] z-10"
+                      className="pointer-events-none hidden sm:block absolute sm:left-[34px] md:left-[42px] -translate-x-1/2 top-[16px] bottom-[calc(33.5%+30px)] md:bottom-[calc(33.5%+34px)] lg:bottom-[calc(33.5%+36px)] w-6 md:w-[27px] lg:w-[28px] overflow-hidden z-10"
                     >
-                      <img
-                        src={PIPE_FLANGE_SRC}
-                        alt=""
-                        referrerPolicy="no-referrer"
-                        className="h-5 sm:h-6 w-auto object-contain rotate-180 -mb-1 relative z-30 shrink-0"
-                      />
-                      <div className="w-5 sm:w-6 flex-1 relative overflow-hidden">
-                        <div className="absolute inset-y-0 inset-x-[11%] bg-[#081520] overflow-hidden">
-                          {currentFlow > 0 && (
+                      <div className="absolute inset-y-0 inset-x-[11%] bg-[#081520] overflow-hidden">
+                        {currentFlow > 0 && (
+                          <div
+                            className={`absolute inset-0 transition-colors duration-300 ${
+                              meterState === 'over'
+                                ? 'bg-gradient-to-r from-rose-900/90 via-rose-500/80 to-rose-950/90'
+                                : meterState === 'ok'
+                                ? 'bg-gradient-to-r from-emerald-900/90 via-emerald-500/80 to-emerald-950/90'
+                                : meterState === 'under'
+                                ? 'bg-gradient-to-r from-slate-800/90 via-sky-600/75 to-slate-900/90'
+                                : 'bg-gradient-to-r from-[#0b273a] via-[#155a7e] to-[#081d2c]'
+                            }`}
+                          >
                             <div
-                              className={`absolute inset-0 transition-colors duration-300 ${
-                                meterState === 'over'
-                                  ? 'bg-gradient-to-r from-rose-900/90 via-rose-500/80 to-rose-950/90'
-                                  : meterState === 'ok'
-                                  ? 'bg-gradient-to-r from-emerald-900/90 via-emerald-500/80 to-emerald-950/90'
-                                  : meterState === 'under'
-                                  ? 'bg-gradient-to-r from-slate-800/90 via-sky-600/75 to-slate-900/90'
-                                  : 'bg-gradient-to-r from-[#0b273a] via-[#155a7e] to-[#081d2c]'
-                              }`}
-                            >
-                              <div
-                                className="absolute inset-x-0 top-0 h-[calc(100%+32px)] animate-fluid-y transition-opacity duration-300"
-                                style={{
-                                  backgroundImage: FLUID_STREAM_Y,
-                                  opacity: manifoldStreamOpacity,
-                                  animationDuration: `${manifoldDuration.toFixed(2)}s`,
-                                }}
-                              />
-                            </div>
-                          )}
-                        </div>
-                        <div
-                          className="pointer-events-none absolute inset-0 z-10"
-                          style={{
-                            backgroundImage: `url(${PIPE_GLASS_V_SRC})`,
-                            backgroundSize: '100% auto',
-                            backgroundRepeat: 'repeat-y',
-                            backgroundPosition: 'center top',
-                          }}
-                        />
+                              className="absolute inset-x-0 top-0 h-[calc(100%+64px)] animate-fluid-y transition-opacity duration-300"
+                              style={{
+                                backgroundImage: FLUID_STREAM_Y,
+                                opacity: manifoldStreamOpacity,
+                                animationDuration: `${manifoldDuration.toFixed(2)}s`,
+                              }}
+                            />
+                          </div>
+                        )}
                       </div>
+                      <div
+                        className="pointer-events-none absolute inset-0 z-10"
+                        style={{
+                          backgroundImage: `url(${PIPE_GLASS_V_SRC})`,
+                          backgroundSize: '100% 100%',
+                          backgroundRepeat: 'no-repeat',
+                          backgroundPosition: 'center',
+                        }}
+                      />
                     </div>
 
                     {/* UPSTREAM horizontal glass pipe (Elbow -> Flowmeter -> Outlet Valve housing) */}
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none hidden sm:block absolute left-[108px] right-[27%] top-[66.5%] -translate-y-1/2 h-5 sm:h-6 overflow-hidden z-10"
+                      className="pointer-events-none hidden sm:block absolute sm:left-[64px] md:left-[76px] right-[26%] top-[66.5%] -translate-y-1/2 h-6 md:h-[27px] lg:h-[28px] overflow-hidden z-10"
                     >
                       <div className="absolute inset-x-0 inset-y-[11%] bg-[#081520] overflow-hidden">
                         {currentFlow > 0 && (
@@ -562,7 +568,7 @@ export default function Level2({
                             className={`absolute inset-0 transition-colors duration-300 ${collectorFluidGradient}`}
                           >
                             <div
-                              className="absolute inset-y-0 left-0 w-[calc(100%+48px)] animate-fluid-x transition-opacity duration-300"
+                              className="absolute inset-y-0 left-0 w-[calc(100%+144px)] animate-fluid-x transition-opacity duration-300"
                               style={{
                                 backgroundImage: FLUID_STREAM_X,
                                 opacity: isDownstreamFlowing
@@ -580,19 +586,29 @@ export default function Level2({
                         className="pointer-events-none absolute inset-0 z-10"
                         style={{
                           backgroundImage: `url(${PIPE_GLASS_H_SRC})`,
-                          backgroundSize: 'auto 100%',
-                          backgroundRepeat: 'repeat-x',
-                          backgroundPosition: 'left center',
+                          backgroundSize: '100% 100%',
+                          backgroundRepeat: 'no-repeat',
+                          backgroundPosition: 'center',
                         }}
                       />
-                      <div className="pointer-events-none absolute inset-0 z-20 shadow-[inset_10px_0_10px_-4px_rgba(0,0,0,0.68),inset_-10px_0_10px_-4px_rgba(0,0,0,0.68)]" />
+                      {/* Curved cylindrical wall-exit shadow (preserves upper glass specular highlight) */}
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-y-0 right-0 w-7 z-20"
+                        style={{
+                          background:
+                            'radial-gradient(ellipse 100% 85% at 100% 62%, rgba(2,6,12,0.58) 0%, rgba(2,6,12,0.22) 52%, transparent 100%)',
+                        }}
+                      />
                     </div>
 
-                    {/* DOWNSTREAM horizontal glass sight-pipe (Outlet Valve -> HYDRA Bulkhead): EMPTY while valve closed! */}
+                    {/* DOWNSTREAM horizontal glass sight-pipe (Outlet Valve -> Right Cabinet Wall): EMPTY while valve closed! */}
                     <div
                       aria-hidden="true"
                       data-testid="downstream-outlet-pipe"
-                      className="pointer-events-none hidden sm:block absolute left-[73%] right-[16px] top-[66.5%] -translate-y-1/2 h-5 sm:h-6 overflow-hidden z-10"
+                      className={`pointer-events-none hidden sm:block absolute sm:left-[74%] top-[66.5%] -translate-y-1/2 h-6 md:h-[27px] lg:h-[28px] overflow-hidden z-10 ${
+                        diegeticMode ? '-right-[18px] md:-right-[20px]' : '-right-5'
+                      }`}
                     >
                       <div className="absolute inset-x-0 inset-y-[11%] bg-[#050b12] overflow-hidden">
                         <AnimatePresence>
@@ -608,7 +624,7 @@ export default function Level2({
                               className={`absolute inset-0 transition-colors duration-300 ${collectorFluidGradient}`}
                             >
                               <div
-                                className="absolute inset-y-0 left-0 w-[calc(100%+48px)] animate-fluid-x"
+                                className="absolute inset-y-0 left-0 w-[calc(100%+144px)] animate-fluid-x"
                                 style={{
                                   backgroundImage: FLUID_STREAM_X,
                                   opacity: Math.min(0.95, manifoldStreamOpacity + 0.2),
@@ -623,34 +639,34 @@ export default function Level2({
                         className="pointer-events-none absolute inset-0 z-10"
                         style={{
                           backgroundImage: `url(${PIPE_GLASS_H_SRC})`,
-                          backgroundSize: 'auto 100%',
-                          backgroundRepeat: 'repeat-x',
-                          backgroundPosition: 'left center',
+                          backgroundSize: '100% 100%',
+                          backgroundRepeat: 'no-repeat',
+                          backgroundPosition: 'center',
                         }}
                       />
-                      <div className="pointer-events-none absolute inset-0 z-20 shadow-[inset_10px_0_10px_-4px_rgba(0,0,0,0.72),inset_-10px_0_10px_-4px_rgba(0,0,0,0.68)]" />
+                      {/* Curved cylindrical wall-exit shadow (preserves upper glass specular highlight) */}
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-y-0 right-0 w-7 z-20"
+                        style={{
+                          background:
+                            'radial-gradient(ellipse 100% 85% at 100% 62%, rgba(2,6,12,0.58) 0%, rgba(2,6,12,0.22) 52%, transparent 100%)',
+                        }}
+                      />
                     </div>
 
-                    {/* Physical Cast-Iron 90° Elbow PNG locked onto intersection (76px, 66.5%) */}
+                    {/* Physical Cast-Iron 90° Elbow (└) locked onto axis intersection */}
                     <img
                       src={PIPE_ELBOW_SRC}
                       alt=""
                       aria-hidden="true"
                       referrerPolicy="no-referrer"
-                      style={{ transform: 'translate(-29.9%, -70.4%)' }}
-                      className="pointer-events-none select-none hidden sm:block absolute left-[76px] top-[66.5%] w-[58px] h-auto object-contain z-20"
+                      style={{ transform: 'translate(-30.63%, -69.11%)' }}
+                      className="pointer-events-none select-none hidden sm:block absolute sm:left-[34px] md:left-[42px] top-[66.5%] sm:w-[56px] md:w-[62px] lg:w-[64px] h-auto object-contain z-20"
                     />
 
-                    {/* Physical Inline Flowmeter — single mount, 66.5% centerline aligns strictly with top-[66.5%] on sm+ */}
-                    <div className="relative w-full max-w-[290px] sm:max-w-none sm:w-auto sm:absolute sm:left-[37%] sm:-translate-x-1/2 sm:top-0 sm:h-full aspect-[960/486] z-20">
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none hidden sm:block absolute -left-2.5 top-[66.5%] -translate-y-1/2 w-3.5 h-6 bg-gradient-to-r from-transparent to-black/75 z-10"
-                      />
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none hidden sm:block absolute -right-2.5 top-[66.5%] -translate-y-1/2 w-3.5 h-6 bg-gradient-to-l from-transparent to-black/75 z-10"
-                      />
+                    {/* Physical Inline Flowmeter — pipe centerline (67.36%) aligned strictly with top-[66.5%] */}
+                    <div className="relative w-full max-w-[290px] sm:max-w-none sm:w-auto sm:absolute sm:left-[39%] sm:top-[66.5%] sm:-translate-x-1/2 sm:-translate-y-[67.36%] sm:h-[112px] md:h-[124px] lg:h-[132px] aspect-[2026/1031] z-20">
                       <InlineFlowmeter
                         measuredFlow={measuredFlow}
                         targetFlow={TARGET_FLOW}
@@ -661,7 +677,7 @@ export default function Level2({
                     </div>
 
                     {/* Physical Inline Quarter-Turn Outlet Valve — single mount right after Flowmeter */}
-                    <div className="relative w-[185px] mt-10 mb-2 sm:my-0 sm:absolute sm:left-[73%] sm:-translate-x-1/2 sm:top-[66.5%] sm:-translate-y-1/2 sm:w-[170px] md:w-[196px] lg:w-[215px] z-20">
+                    <div className="relative w-[185px] mt-10 mb-2 sm:my-0 sm:absolute sm:left-[74%] sm:-translate-x-1/2 sm:top-[66.5%] sm:-translate-y-1/2 sm:w-[144px] md:w-[160px] lg:w-[170px] z-20">
                       <OutletQuarterTurnValve
                         disabled={isOutletDisabled}
                         isError={showError}
@@ -714,21 +730,11 @@ export default function Level2({
                       />
                     </div>
 
-                    {/* Open Bolted Bulkhead Outlet Flange (flush right toward HYDRA server bay) */}
-                    <img
-                      src={PIPE_FLANGE_SRC}
-                      alt=""
-                      aria-hidden="true"
-                      referrerPolicy="no-referrer"
-                      style={{ clipPath: 'inset(32% 0 0 0)' }}
-                      className="pointer-events-none select-none hidden sm:block absolute -right-[7px] top-[66.5%] -translate-y-1/2 h-6.5 w-auto object-contain -rotate-90 z-20"
-                    />
-
                     {/* Subtle Lever Guidance Caption anchored directly underneath the Quarter-Turn Outlet Valve */}
                     {outletCueText && (
                       <div
                         data-testid="outlet-lever-cue"
-                        className={`text-[10.5px] font-mono tracking-wide text-center leading-tight pointer-events-none select-none mt-1 sm:mt-0 sm:absolute sm:left-[73%] sm:-translate-x-1/2 sm:top-[calc(66.5%+39px)] sm:max-w-[235px] lg:max-w-none lg:whitespace-nowrap z-20 transition-colors duration-200 ${
+                        className={`text-[10.5px] font-mono tracking-wide text-center leading-tight pointer-events-none select-none mt-1 sm:mt-0 sm:absolute sm:left-[74%] sm:-translate-x-1/2 sm:top-[calc(66.5%+39px)] sm:max-w-[235px] lg:max-w-none lg:whitespace-nowrap z-20 transition-colors duration-200 ${
                           showError
                             ? 'text-rose-300/95'
                             : isOutletDisabled

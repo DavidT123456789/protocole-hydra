@@ -38,6 +38,7 @@ interface MissionWorkspaceProps {
   solved?: boolean;
   className?: string;
   bodyClassName?: string;
+  objectiveClassName?: string;
 }
 
 /**
@@ -55,6 +56,7 @@ export default function MissionWorkspace({
   solved = false,
   className = '',
   bodyClassName = '',
+  objectiveClassName = '',
 }: MissionWorkspaceProps) {
   const naiaHints = useNaiaHints();
   const setObjectiveText = naiaHints?.setObjectiveText;
@@ -85,7 +87,9 @@ export default function MissionWorkspace({
         className={`w-full ${className}`.trim()}
       >
         {objective && !solved && (
-          <div className="pb-2 mb-2.5 border-b border-white/[0.08] flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div
+            className={`pb-2 mb-2.5 border-b border-white/[0.08] flex flex-wrap items-center gap-x-3 gap-y-2 ${objectiveClassName}`.trim()}
+          >
             <div className="flex items-start gap-2 min-w-0 flex-1 text-xs sm:text-[13.5px] font-medium leading-snug text-slate-100">
               <Target
                 className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5"

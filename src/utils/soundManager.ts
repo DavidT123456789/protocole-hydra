@@ -260,7 +260,7 @@ class SoundManager {
 
   /**
    * Single mechanical detent ("cliquet"): micro pawl-lift followed 7.5ms later by
-   * the crisp brass notch seat + damped shaft body.
+   * the crisp steel notch seat + damped shaft body.
    */
   private scheduleDialDetent(delay: number, direction: 1 | -1, gainScale: number) {
     this.dialTickParity = (this.dialTickParity + 1) & 1;
@@ -288,7 +288,7 @@ class SoundManager {
       q: 3.0,
     });
 
-    // 3) Crisp knurled-brass metallic tooth transient
+    // 3) Crisp knurled-steel metallic tooth transient
     this.scheduleVoice({
       freq: 1780 * pitch,
       endFreq: 960 * dirFactor,
@@ -312,7 +312,7 @@ class SoundManager {
       vol: 0.048 * gainScale,
     });
 
-    // 5) Damped cast-iron/brass shaft weight so the click feels physical, not thin plastic
+    // 5) Damped cast-iron/steel shaft weight so the click feels physical, not thin plastic
     this.scheduleVoice({
       freq: 340 * dirFactor,
       endFreq: 145,
@@ -447,7 +447,7 @@ class SoundManager {
   }
 
   /**
-   * Tactile mechanical ratchet / detent tick ("cliquet / tiqueti") for rotary brass dials & thumbwheels.
+   * Tactile mechanical ratchet / detent tick ("cliquet / tiqueti") for rotary steel dials & thumbwheels.
    * Supports directional nuance (up brighter, down deeper) and staggered multi-detent bursts on fast spins.
    */
   playDialTick(direction: 1 | -1 = 1, steps = 1) {

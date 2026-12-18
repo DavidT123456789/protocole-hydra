@@ -1436,7 +1436,7 @@ export default function App() {
       className={
         isViewingRoom25D
           ? 'h-[100dvh] w-full bg-[#05070b] text-slate-200 font-sans flex flex-col items-center p-0 overflow-hidden relative'
-          : 'min-h-screen bg-slate-950 text-slate-200 font-sans flex flex-col items-center p-4 pb-2 overflow-hidden relative'
+          : 'min-h-screen bg-[#05070b] text-slate-200 font-sans flex flex-col items-center p-4 pb-2 overflow-hidden relative'
       }
     >
       {/* Decorative background elements (skipped for Intro/2.5D Rooms/GameOver/Outro which have dedicated backdrops) */}
@@ -1668,7 +1668,7 @@ export default function App() {
             initial={prefersReducedMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.45, ease: EASE_OUT_EXPO }}
-            className="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 pointer-events-none"
+            className="fixed bottom-5 left-1/2 -translate-x-1/2 z-20 pointer-events-none"
           >
             <span
               onClick={handleFooterCreditClick}
@@ -1682,7 +1682,9 @@ export default function App() {
             initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45, ease: EASE_OUT_EXPO }}
-            className="w-full max-w-4xl mx-auto flex justify-center relative z-20 pt-2"
+            className={`w-full max-w-4xl mx-auto flex justify-center relative z-20 ${
+              level === 0 ? 'pt-0 pb-2' : 'pt-2'
+            }`}
           >
             <span
               onClick={handleFooterCreditClick}

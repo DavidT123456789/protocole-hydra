@@ -91,12 +91,30 @@ export interface RoomInteractiveContainer {
   layer: DepthLayerId;
   /** Visuel plein cadre RGBA du plan lorsqu'il est ouvert */
   openPlaneSrc: string;
-  /** Visuel plein cadre RGBA de la façade mobile (entrouverture au survol) */
-  closedFrontSrc: string;
-  /** Polygone CSS (clip-path) de la cavité sombre révélée pendant l'entrouverture */
-  recessClipPath: string;
-  /** Décalage de l'entrouverture au survol en % de la scène 16:9 */
-  peekShiftPct: { x: number; y: number };
+  /** Polygone CSS (clip-path) correspondant à l'ouverture fixe du caisson */
+  apertureClipPath: string;
+  /** Polygone CSS (clip-path) du fond sombre du caisson masquant le tiroir fermé peint dessous */
+  cavityClipPath?: string;
+  /** Décalage (% de la scène 16:9) pour rétracter openPlaneSrc en position fermée */
+  closedOffsetPct: { x: number; y: number };
+  /** Décalage (% de la scène 16:9) en position complètement ouverte (défaut {x: 0, y: 0}) */
+  openOffsetPct?: { x: number; y: number };
+  /** Fraction [0..1] de la course du tiroir révélée lors du survol / scan */
+  peekProgress: number;
+  /** Filtre CSS optionnel pour harmoniser la colorimétrie du sprite avec le bureau */
+  colorMatchFilter?: string;
+  /** Variante du filtre CSS au survol / scan (tout en conservant l'accord colorimétrique) */
+  hoverColorMatchFilter?: string;
+  /** Stage minimal à partir duquel le plan du contenant passe en éclairage stabilisé (défaut: maxStage) */
+  stabilizedMinStage?: number;
+  /** Filtre CSS optionnel lorsque le décor est stabilisé */
+  stabilizedColorMatchFilter?: string;
+  /** Variante du filtre CSS au survol / scan en état stabilisé */
+  stabilizedHoverColorMatchFilter?: string;
+  /** Calibration géométrique CSS optionnelle sur le sprite (ex: correction hauteur/pente en perspective) */
+  spriteTransform?: string;
+  /** Origine CSS de spriteTransform (ex: '41.2% 88.8%') */
+  spriteTransformOrigin?: string;
   /** Zone cliquable quand le contenant est fermé (% de la scène 16:9) */
   closedHitbox: { x: number; y: number; width: number; height: number };
   /** Zone cliquable quand ouvert avec un objet non collecté dedans (poignée/façade) */
@@ -105,8 +123,6 @@ export interface RoomInteractiveContainer {
   openEmptyHitbox: { x: number; y: number; width: number; height: number };
   /** Objets dissimulés à l'intérieur */
   containedItemIds: string[];
-  /** Teinte du halo au survol */
-  hoverGlow?: 'cyan' | 'amber';
 }
 
 export interface InventoryItem {

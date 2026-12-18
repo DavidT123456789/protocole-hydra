@@ -23,11 +23,10 @@ import { UI_BUTTONS } from '../utils/uiTheme';
 const TITLE_HD_COMPOSITE = '/v2/title/hd-composite.webp';
 
 const TITLE_PARALLAX_LAYERS: ParallaxLayer[] = [
-  { id: 'title-sky', src: '/v2/title/hd-layer-1-sky.webp', depth: 0.08, scale: 1.01 },
-  { id: 'title-skyline', src: '/v2/title/hd-layer-2-skyline.webp', depth: 0.18, scale: 1.015 },
-  { id: 'title-hydra', src: '/v2/title/hd-layer-3-hydra.webp', depth: 0.3, scale: 1.02 },
-  { id: 'title-river', src: '/v2/title/hd-layer-4-river.webp', depth: 0.46, scale: 1.025 },
-  { id: 'title-window', src: '/v2/title/hd-layer-5-window.webp', depth: 1.55, scale: 1.06 },
+  { id: 'title-sky', src: '/v2/title/hd-layer-1-sky.webp', depth: 0.08, scale: 1.015 },
+  { id: 'title-hydra', src: '/v2/title/hd-layer-3-hydra.webp', depth: 0.28, scale: 1.045 },
+  { id: 'title-river', src: '/v2/title/hd-layer-4-river.webp', depth: 0.68, scale: 1.045 },
+  { id: 'title-window', src: '/v2/title/hd-layer-5-window.webp', depth: 1.65, scale: 1.085 },
 ];
 
 let hasPlayedAppIntro = false;
@@ -87,6 +86,7 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
 
   const warmPrologueStart = () => {
     preloadImageUrls(getCinematicAssetUrls(PROLOGUE_CINEMATIC.slice(0, 2)), 'high');
+    preloadImageUrls(getCinematicAssetUrls(PROLOGUE_CINEMATIC.slice(2)), 'normal');
   };
 
   useEffect(() => {
@@ -181,7 +181,7 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
   };
 
   return (
-    <AnimatePresence mode="wait">
+    <AnimatePresence>
       {briefingAgentName !== null ? (
         <CinematicPlayer
           key="prologue-cinematic"
@@ -204,34 +204,33 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
           exit={{ opacity: 0, transition: { duration: 0.16, ease: EASE_IN_OUT } }}
           className="w-full"
         >
-          {/* Full-Bleed 5-Plane 2.5D HD Command-Room Backdrop */}
+          {/* Full-Bleed 4-Plane 2.5D HD Command-Room Backdrop */}
           <ParallaxBackdrop25D
             layers={TITLE_PARALLAX_LAYERS}
             fallbackSrc={TITLE_HD_COMPOSITE}
-            maxShiftX={26}
-            maxShiftY={10}
+            maxShiftX={34}
+            maxShiftY={14}
             ambientDrift={isNaiaRevealed}
-            ambientAmplitudeX={0.14}
-            ambientAmplitudeY={0.08}
+            ambientAmplitudeX={0.17}
+            ambientAmplitudeY={0.10}
             mountLayers={isNaiaRevealed}
             layerFetchPriority="high"
-            beforeLayerIndex={2}
-            beforeLayersSlot={
-              isNaiaRevealed ? (
-                <HydraSmokeCanvas
-                  pass="back"
-                  reducedMotion={Boolean(prefersReducedMotion)}
-                  paused={!isNaiaRevealed}
-                />
-              ) : null
-            }
-            betweenLayerIndex={2}
+            betweenLayerIndex={1}
             betweenLayersSlot={
-              isNaiaRevealed && !prefersReducedMotion ? (
-                <div aria-hidden="true" className="absolute inset-0 pointer-events-none">
-                  {/* Subtle HYDRA red thermal breath locked to the HYDRA plane */}
-                  <div className="absolute right-[14%] top-[44%] w-72 h-44 rounded-full bg-[radial-gradient(circle,rgba(239,68,68,0.22)_0%,transparent_72%)] blur-3xl animate-pulse" />
-                </div>
+              isNaiaRevealed ? (
+                <>
+                  {!prefersReducedMotion && (
+                    <div aria-hidden="true" className="absolute inset-0 pointer-events-none">
+                      {/* Subtle HYDRA red thermal breath locked to the HYDRA plane */}
+                      <div className="absolute right-[16%] top-[52%] w-64 h-36 rounded-full bg-[radial-gradient(circle,rgba(239,68,68,0.22)_0%,transparent_72%)] blur-3xl animate-pulse" />
+                    </div>
+                  )}
+                  <HydraSmokeCanvas
+                    pass="front"
+                    reducedMotion={Boolean(prefersReducedMotion)}
+                    paused={!isNaiaRevealed}
+                  />
+                </>
               ) : null
             }
             className="fixed inset-0 z-0 pointer-events-none select-none overflow-hidden"
@@ -265,13 +264,13 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
                     onError={() => setSplashCompositeLoaded(true)}
                     className="absolute inset-0 w-full h-full object-cover object-center scale-105 blur-md brightness-90"
                   />
-                  <div className="absolute inset-0 bg-[radial-gradient(ellipse_65%_60%_at_50%_46%,rgba(2,6,23,0.38)_0%,rgba(2,6,23,0.68)_100%)]" />
+                  <div className="absolute inset-0 bg-[radial-gradient(ellipse_65%_60%_at_50%_46%,rgba(5,7,11,0.36)_0%,rgba(5,7,11,0.64)_100%)]" />
                 </motion.div>
               )}
             </AnimatePresence>
 
-            <div className="absolute inset-x-0 top-0 h-36 bg-gradient-to-b from-slate-950/68 via-slate-950/22 to-transparent" />
-            <div className="absolute inset-x-0 bottom-0 h-[32%] bg-gradient-to-t from-slate-950/88 via-slate-950/42 to-transparent" />
+            <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-[#05070b]/68 via-[#05070b]/20 to-transparent" />
+            <div className="absolute inset-x-0 bottom-0 h-[30%] bg-gradient-to-t from-[#05070b]/84 via-[#05070b]/36 to-transparent" />
           </ParallaxBackdrop25D>
 
           {/* Open Cinematic Title Screen: Phase 1 (Clean Splash) -> Phase 2 (NAÏA Command Deck) */}
@@ -285,7 +284,7 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
             <div
               className={`text-center transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                 isNaiaRevealed
-                  ? '-mt-2 sm:-mt-1 pt-0 sm:pt-1.5 space-y-1.5'
+                  ? 'mt-2 sm:mt-4 pt-1 sm:pt-2 space-y-1.5'
                   : 'mt-[17vh] sm:mt-[20vh] space-y-2.5'
               }`}
             >

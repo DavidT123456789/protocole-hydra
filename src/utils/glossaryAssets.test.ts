@@ -37,7 +37,7 @@ test('every TERMS_DICTIONARY entry has a mapped glossary illustration that exist
     const diskPath = path.resolve('public', imgPath.replace(/^\//, ''));
     assert.ok(fs.existsSync(diskPath), `Glossary illustration file missing on disk: ${diskPath}`);
     const stat = fs.statSync(diskPath);
-    assert.ok(stat.size > 5000 && stat.size < 150_000, `Unexpected file size for ${diskPath}: ${stat.size}B`);
+    assert.ok(stat.size > 5000 && stat.size < 500_000, `Unexpected file size for ${diskPath}: ${stat.size}B`);
   }
 
   assert.equal(

@@ -19,7 +19,7 @@ import { EASE_IN_OUT, EASE_OUT_EXPO } from '../../utils/motion';
 import { soundManager } from '../../utils/soundManager';
 import { useNaiaSpeech } from '../../utils/useNaiaSpeech';
 import SpeechListenButton, { type SpeechButtonTone } from '../../components/SpeechListenButton';
-import { computeLiftOffset, type Point2D, type RectBounds } from '../utils/pickupChoreography';
+import type { RectBounds } from '../utils/pickupChoreography';
 import { linkGlossaryTermsInText } from '../utils/inlineGlossary';
 import { resolveItemSemanticTone } from '../utils/itemVisualTone';
 
@@ -28,8 +28,6 @@ export type ShowcaseMode = 'discovery' | 'inspect';
 export interface ItemInspectionShowcaseProps {
   item: InventoryItem | null;
   mode: ShowcaseMode;
-  /** Exact viewport center of the clicked world prop/hotspot during first-time discovery */
-  origin?: Point2D | null;
   isMuted?: boolean;
   /** Called when user closes or stows the item; passes live hero sprite rect for seamless stow-to-slot handoff */
   onClose: (heroSpriteRect?: RectBounds) => void;
@@ -89,7 +87,6 @@ const TONE_STYLES = {
 interface FloatingHeroStageProps {
   item: InventoryItem;
   mode: ShowcaseMode;
-  origin?: Point2D | null;
   prefersReducedMotion: boolean;
   isStowingOut: boolean;
   heroImgRef: React.RefObject<HTMLDivElement | null>;
@@ -98,16 +95,13 @@ interface FloatingHeroStageProps {
 function FloatingHeroStage({
   item,
   mode,
-  origin,
   prefersReducedMotion,
   isStowingOut,
   heroImgRef,
 }: FloatingHeroStageProps) {
   const tone = TONE_STYLES[resolveItemSemanticTone(item.kind)];
   const [heroScope, animateHero] = useAnimate();
-  const [liftSettled, setLiftSettled] = useState(
-    mode !== 'discovery' || !origin || prefersReducedMotion
-  );
+  const [liftSettled, setLiftSettled] = useState(prefersReducedMotion);
 
   // Subtle interactive 3D artifact tilt on pointer hover
   const rawRotateX = useMotionValue(0);
@@ -122,54 +116,35 @@ function FloatingHeroStage({
     const el = heroScope.current;
     if (!el) return;
 
-    if (mode === 'discovery' && origin && !prefersReducedMotion) {
-      setLiftSettled(false);
-      const restingRect = el.getBoundingClientRect();
-      const delta = computeLiftOffset(origin, restingRect);
-
-      const controls = animateHero(
-        el,
-        {
-          x: [delta.x, delta.x * 0.24, 0],
-          y: [delta.y, Math.min(delta.y, 0) - 30, 0],
-          scale: [0.38, 1.05, 1],
-          rotate: [-8, 3, 0],
-          opacity: [0.9, 1, 1],
-        },
-        {
-          duration: 0.44,
-          times: [0, 0.58, 1],
-          ease: EASE_OUT_EXPO,
-        }
-      );
-
-      let cancelled = false;
-      controls.then(() => {
-        if (!cancelled) setLiftSettled(true);
-      });
-      return () => {
-        cancelled = true;
-        controls.stop();
-      };
+    if (prefersReducedMotion) {
+      setLiftSettled(true);
+      return;
     }
 
-    setLiftSettled(true);
-    if (!prefersReducedMotion) {
-      const controls = animateHero(
-        el,
-        {
-          scale: [0.92, 1],
-          y: [8, 0],
-          opacity: [0, 1],
-        },
-        {
-          duration: 0.2,
-          ease: EASE_OUT_EXPO,
-        }
-      );
-      return () => controls.stop();
-    }
-  }, [item.id, mode, origin, prefersReducedMotion, animateHero, heroScope]);
+    setLiftSettled(false);
+    const isDiscovery = mode === 'discovery';
+    const controls = animateHero(
+      el,
+      {
+        y: [isDiscovery ? 20 : 10, 0],
+        scale: [isDiscovery ? 0.88 : 0.93, 1],
+        opacity: [0, 1],
+      },
+      {
+        duration: isDiscovery ? 0.32 : 0.22,
+        ease: EASE_OUT_EXPO,
+      }
+    );
+
+    let cancelled = false;
+    controls.then(() => {
+      if (!cancelled) setLiftSettled(true);
+    });
+    return () => {
+      cancelled = true;
+      controls.stop();
+    };
+  }, [item.id, mode, prefersReducedMotion, animateHero, heroScope]);
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (prefersReducedMotion || !liftSettled) return;
@@ -201,8 +176,8 @@ function FloatingHeroStage({
           scale: isStowingOut ? 0.72 : 1,
         }}
         transition={{
-          duration: isStowingOut ? 0.14 : 0.36,
-          delay: isStowingOut ? 0 : mode === 'discovery' ? 0.1 : 0.02,
+          duration: isStowingOut ? 0.14 : 0.3,
+          delay: isStowingOut ? 0 : mode === 'discovery' ? 0.04 : 0.02,
           ease: EASE_OUT_EXPO,
         }}
         className={`pointer-events-none absolute inset-0 -m-6 rounded-full blur-3xl ${tone.ambientGlow}`}
@@ -210,10 +185,7 @@ function FloatingHeroStage({
 
       {/* Floating Frameless Object Sprite */}
       <div
-        ref={(node) => {
-          (heroScope as React.MutableRefObject<HTMLDivElement | null>).current = node;
-          (heroImgRef as React.MutableRefObject<HTMLDivElement | null>).current = node;
-        }}
+        ref={heroScope}
         data-testid="showcase-floating-object"
         className="relative z-10 w-44 h-44 sm:w-56 sm:h-56 md:w-64 md:h-64 flex items-center justify-center will-change-transform"
         style={{
@@ -221,6 +193,7 @@ function FloatingHeroStage({
         }}
       >
         <motion.div
+          ref={heroImgRef}
           animate={
             liftSettled && !prefersReducedMotion && !isStowingOut
               ? { y: [0, -6, 0] }
@@ -269,7 +242,7 @@ function FloatingHeroStage({
             ? { duration: 0.12 }
             : liftSettled && !prefersReducedMotion
             ? { duration: 3.8, repeat: Infinity, ease: 'easeInOut' }
-            : { duration: 0.26, delay: mode === 'discovery' ? 0.16 : 0.04 }
+            : { duration: 0.24, delay: mode === 'discovery' ? 0.08 : 0.02 }
         }
         className="pointer-events-none absolute -bottom-1 w-28 sm:w-32 h-3 rounded-full bg-black/75 blur-md"
       />
@@ -280,7 +253,6 @@ function FloatingHeroStage({
 export default function ItemInspectionShowcase({
   item,
   mode,
-  origin = null,
   isMuted,
   onClose,
 }: ItemInspectionShowcaseProps) {
@@ -296,10 +268,10 @@ export default function ItemInspectionShowcase({
     return () => stopSpeech();
   }, [item?.id, mode, effectiveMuted, stopSpeech]);
 
-  // Reset handoff flag and focus primary CTA cleanly for keyboard Enter/Space flow
+  // Reset handoff flag only when a new item opens (preserve isStowingOut=true while previous exits)
   useEffect(() => {
-    setIsStowingOut(false);
     if (!item) return;
+    setIsStowingOut(false);
     let raf2 = 0;
     const raf1 = window.requestAnimationFrame(() => {
       raf2 = window.requestAnimationFrame(() => {
@@ -362,7 +334,7 @@ export default function ItemInspectionShowcase({
             ? 'emerald'
             : 'cyan';
         const isDiscovery = mode === 'discovery';
-        const textDelay = isDiscovery && !prefersReducedMotion ? 0.1 : 0;
+        const textDelay = isDiscovery && !prefersReducedMotion ? 0.05 : 0;
         const linkedTerms = new Set<string>();
         const detailContent = linkGlossaryTermsInText(
           item.detail,
@@ -396,7 +368,6 @@ export default function ItemInspectionShowcase({
               <FloatingHeroStage
                 item={item}
                 mode={mode}
-                origin={origin}
                 prefersReducedMotion={prefersReducedMotion}
                 isStowingOut={isStowingOut}
                 heroImgRef={heroImgRef}

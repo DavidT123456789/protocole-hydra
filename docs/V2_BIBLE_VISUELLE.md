@@ -1,38 +1,46 @@
 # Protocole Hydra v2 — Bible Visuelle, Charte UI & Architecture des Assets
 
-## 1. Direction Artistique Unique : « BD 2.5D Éco-Industrielle »
+## 1. Direction Artistique Unique : « Illustration Cinéma Peinte Contemporaine » (DA 2)
 
-Pour garantir une identité forte et homogène d'un bout à l'autre de l'aventure (et éviter tout mélange de styles), **Protocole Hydra adopte une seule direction artistique visuelle verrouillée**, strictement séparée des références de gameplay :
+Pour garantir une identité visuelle forte, moderne, mature et parfaitement homogène d'un bout à l'autre de l'aventure, **Protocole Hydra adopte une seule direction artistique verrouillée (DA 2)**, strictement séparée des références de gameplay :
 
-- **Direction Artistique (Visuel uniquement)** : **BD 2.5D détaillée « Éco-Industrielle »** (*Ligne claire texturée, d'inspiration BioShock illustré / bande dessinée franco-belge moderne*, **sans aucun aspect horrifique ni glauque**, parfaitement adaptée aux collégiens de 4e–3e).
-  - **Signature graphique impérative** :
-    - Trait d'encre sombre fin, propre et régulier sur les silhouettes et détails structurels (*clean dark ink outlines*).
-    - Volumes peints à la main avec patine et micro-textures tangibles (fonte, cuivre oxydé, laiton brossé, acier riveté, verre épais, béton banché, bois de noyer, papier technique).
-    - Éclairage directionnel cinématographique lisible, profondeur atmosphérique 2.5D en plusieurs plans.
-    - **À proscrire absolument** : photoréalisme 3D lisse, icônes vectorielles plates sans texture, glassmorphism générique type app SaaS, néons cyberpunk gratuits.
+- **Direction Artistique (Visuel uniquement)** : **« Illustration Cinéma Peinte Contemporaine »** (*Semi-réaliste peint sans contours noirs*, qualité film d'animation contemporain façon *Makoto Shinkai* — dans la continuité exacte de l'écran titre `public/v2/title/` et des plans `prologue-1..3`, **sans aucun aspect horrifique ni glauque**, parfaitement adaptée aux collégiens de 4e–3e).
+  - **4 piliers graphiques impératifs** :
+    1. **Peinture numérique cinéma sans contours noirs** (*Cinematic animated feature film digital painting, Makoto Shinkai feature film art quality, NO black ink outlines*) : volumes peints riches et lisibles avec une touche picturale fine et subtile, reflets lumineux peints et éclairage cinématographique doux — **ni contour noir/cel-shading plat**, **ni photo brute / stock photo**.
+    2. **Réalisme technique & crédibilité contemporaine** : composants informatiques, instruments hydrauliques, câblages, cartes, bâtiments et architectures immédiatement reconnaissables et mécaniquement/électroniquement crédibles (badge, clavier, barrette RAM, carte topographique, racks GPU, tuyauterie industrielle moderne).
+    3. **Matériaux techniquement justifiés — zéro bronze/laiton décoratif** :
+       - **Électronique, consoles, tablettes, instruments** : aluminium anodisé gris ardoise (`#27323c`), acier inoxydable brossé, polymère/graphite mat, verre antireflet, LED fonctionnelles.
+       - **Cuivre uniquement là où la physique l'impose** : échangeurs thermiques (Salle 2), pistes/caloducs électroniques (RAM/GPU). La tuyauterie hydraulique de Salle 1 et du banc de test Niveau 2 utilise de l'**acier inoxydable brossé et du verre borosilicate transparent** pour une parfaite continuité salle ↔ instrument. **Cuivre/bronze interdits comme ornement** sur les consoles, tablettes, volants, pupitres ou établis.
+       - **Architecture contemporaine** : béton architectural, verre, acier sombre, noyer lisse (Salle 3), chêne clair et pierre calcaire (Salle 4).
+       - **Contraste narratif Alerte ↔ Stabilisé (jamais post-apo)** : en état d'**Alerte**, l'ambiance est plus sombre, contrastée et humide (ciel couvert/orageux, condensation légère, flaques au sol, légère patine de surchauffe — **zéro rouille lourde ni aspect horrifique**) ; en état **Stabilisé**, la salle bascule vers le **beau temps lumineux** avec rayons de soleil traversants, surfaces propres et sèches, et éclairage apaisé.
+    4. **Palette signature « Eau & Éco-Ingénierie », lumière cinéma & parallaxe 2.5D** : gris ardoise mat + blanc/aluminium technique + **turquoise hydraulique (`#06b6d4` / `#22d3ee`)** + **émeraude (`#10b981`)** lors de la stabilisation (alertes cramoisi `#e11d48` / ambre `#f59e0b`). **Règle d'or du parallaxe 2.5D** : tout meuble du premier plan `near` doit être cadré **en amorce proche coupée par le bord bas/latéral (zéro pied posé au sol visible)** afin d'éviter tout effet de glissement au mouvement ; les meubles aux pieds visibles restent soudés sur le plan `far` et seuls les éléments sans appui au sol (hologrammes) flottent sur le plan `mid`.
+  - **À proscrire absolument** :
+    - **Contours noirs encrés** (*NO ink outlines, NO cartoon lines, NO comic linework*).
+    - **Bronze, laiton ou cuivre décoratif systématique** (*NO decorative bronze/brass*), **rouille lourde, vert-de-gris, peinture écaillée, salissure ou esthétique post-apo**.
+    - Tout héritage ***BioShock*, Art Déco 1930, steampunk victorien ou rétro-futuriste** (colonnes cannelées, engrenages gratuits, dômes en laiton, livres médiévaux en cuir à coins métalliques, fioles d'apothicaire à bouchon de liège).
+    - Photo brute / stock photo / photoréalisme UE5 (et éviter les déclencheurs `studio lighting` ou `product photography` sur les objets techniques, tout comme les mots `2D` / `flat color planes` qui renvoient au cel-shading plat), icônes vectorielles plates sans volume, glassmorphism générique type app SaaS, néons cyberpunk gratuits.
 - **Séparation DA vs Gameplay** :
-  - ***BioShock* (illustré BD)** inspire uniquement l'architecture matérielle tangible et la bascule narrative *souterrain industriel sombre → observatoire lumineux* (à la manière de Rapture → Columbia).
   - ***Myst*** et ***Resident Evil*** inspirent **exclusivement le game design** (machines physiques cause → effet, fouille, inspection d'objets, clés/badges, notes à croiser — voir Section 5), **jamais** le style visuel.
 - **Règle d'or des illustrations** : **Zéro texte lisible, zéro chiffre, zéro interface UI incrustée** dans les décors et instruments (tous les textes, badges, écrans numériques et infobulles sont rendus par React pour garantir la lisibilité, le glossaire `<TechTerm>` et l'accessibilité).
-- **Courbe chromatique & matérielle par Acte** :
-  - **Acte I — Salle 1 (Station de Pompage & Contrôle)** : *Fonte sombre & Cuivre patiné*. Base ardoise/fonte (`#14181e`), tuyauterie cuivre et laiton (`#c88b4b`), vapeur dense, alertes rouge cramoisi (`#e11d48`) et ambre (`#f59e0b`), basculant vers l'eau turquoise (`#06b6d4`) et l'émeraude (`#10b981`) lors de la stabilisation.
-  - **Acte II — Salle 2 (Cœur du Datacenter HYDRA)** : *Acier froid & Laiton technique*. Architecture monumentale bleu-acier (`#121a22`), racks GPU, verres de contrôle, halos cobalt/cyan (`#38bdf8`) et alerte thermique orange-ambre (`#f97316`).
-  - **Acte III — Salle 3 (Salle de Gouvernance & Audit)** : *Ardoise, Noyer & Laiton brossé*. Chambre civique vitrée, marbre veiné, bois chaud, liserés laiton doré mat (`#d4a853`), ton institutionnel clair et équilibré.
-  - **Acte IV — Salle 4 (Observatoire Symbiose & Innovation Lab)** : *Bois clair, Verrière & Bronze Solarpunk*. Laiton doré (`#d6a34a`), verrières végétalisées, eau cristalline, vert émeraude (`#10b981`) et lumière matinale dorée.
+- **Progression architecturale & lumineuse par Acte (même époque contemporaine, même rendu peint sans contours)** :
+  - **Acte I — Salle 1 (Station de Pompage & Contrôle)** : *Local technique souterrain contemporain*. Béton architectural gris, acier ardoise (`#14181e`), tuyauterie industrielle en **acier inoxydable brossé et regards en verre borosilicate transparent**, table tactique cyan ; état initial plus sombre et humide sous ciel orageux (alertes rouge cramoisi `#e11d48`, flaques et légère vapeur de fuite), basculant vers le beau temps ensoleillé, sol sec, eau turquoise (`#06b6d4`) et vert émeraude (`#10b981`) lors de la stabilisation.
+  - **Acte II — Salle 2 (Cœur du Datacenter HYDRA)** : *Salle serveurs haute technologie*. Architecture monumentale en acier anodisé bleu-ardoise (`#121a22`), racks GPU réalistes, verres de sécurité, échangeur thermique métallique/cuivre fonctionnel, halos cobalt/cyan (`#38bdf8`) et alerte thermique orange-rouge (`#f97316`).
+  - **Acte III — Salle 3 (Salle de Gouvernance & Audit)** : *Hall institutionnel contemporain*. Grandes baies vitrées sur la ville au crépuscule, charpente acier sombre, boiseries verticales lisses en noyer, console ardoise/acier brossé et pupitre minéral sobre — **zéro Art Déco, zéro bronze/laiton décoratif**.
+  - **Acte IV — Salle 4 (Observatoire Symbiose & Innovation Lab)** : *Observatoire bioclimatique contemporain*. Verrière en chêne clair lamellé-collé et acier ardoise sombre, sol pierre calcaire claire, vue panoramique sur la ville végétalisée à l'aube dorée, bassin d'eau cristalline turquoise et vert émeraude (`#10b981`) — **zéro bronze décoratif**.
 
 ---
 
-## 1 bis. Charte Interface & Châssis Diégétiques (Harmonie UI ↔ BD 2.5D)
+## 1 bis. Charte Interface & Châssis Diégétiques (Harmonie UI ↔ Illustration Cinéma Peinte)
 
-Pour supprimer la rupture visuelle entre les décors BD 2.5D, les instruments illustrés et les fenêtres React :
+Pour assurer une continuité naturelle entre les décors peints DA 2, les instruments illustrés et les fenêtres React :
 
 - **Système typographique 2+1** :
-  - **Display / Plaques de stations & titres** : `Barlow Condensed` (SemiBold / Bold) — évoque les plaques signalétiques industrielles et l'Art Déco sobre tout en restant parfaitement lisible avec tous les accents français.
+  - **Display / Plaques de stations & titres** : `Barlow Condensed` (SemiBold / Bold) — évoque la signalétique technique et architecturale contemporaine tout en restant parfaitement lisible avec tous les accents français.
   - **Texte pédagogique & consignes** : `Plus Jakarta Sans` — lisibilité optimale au collège (13–15 ans).
   - **Compteurs, mesures & cadrans** : `JetBrains Mono` avec chiffres tabulaires (`tabular-nums`).
-- **Châssis mats encrés plutôt que verre flouté SaaS** :
-  - Les modales de stations (`DiegeticStationModal`), le HUD flottant, l'inventaire (`InventoryDock`) et les fiches d'inspection (`ItemInspectionShowcase`) utilisent des **surfaces sombres mates texturées** (`#11151c` à `#171c24`) cerclées d'un **contour d'encre sombre (`#05070b`)** et d'un **filet métallique intérieur** assorti aux matériaux de la salle (cuivre/laiton en Salle 1, acier/cyan en Salle 2, laiton brossé/indigo en Salle 3, bronze/émeraude en Salle 4).
-  - Coins techniques nets (`rounded-lg` / `rounded-xl` / `rounded-2xl`) avec rivets d'angle discrets sur les stations ; suppression des gros `backdrop-blur` flottants au-dessus des décors 2.5D.
+- **Châssis mats satinés plutôt que verre flouté SaaS** :
+  - Les modales de stations (`DiegeticStationModal`), le HUD flottant, l'inventaire (`InventoryDock`) et les fiches d'inspection (`ItemInspectionShowcase`) utilisent des **surfaces sombres satinées à grain très fin** (`#11151c` à `#171c24`) bordées d'un **liseré sombre net (`#05070b`)** et d'un **filet métallique intérieur** assorti aux matériaux contemporains de la salle (ardoise/turquoise en Salle 1, acier/cyan en Salle 2, noyer/acier brossé/indigo en Salle 3, chêne clair/ardoise/émeraude en Salle 4).
+  - Coins techniques nets (`rounded-lg` / `rounded-xl` / `rounded-2xl`) ; suppression des gros `backdrop-blur` flottants au-dessus des décors 2.5D.
   - **Double codage obligatoire** : aucun état (alerte, verrouillé, stabilisé) ne repose sur la couleur seule (toujours accompagné d'une icône et d'un libellé court).
 - **Sobriété diégétique (« Objet physique ↔ Écran OS »)** :
   - **Hors-écran vs dans l'écran** : un objet manipulé (badge, clé, fiche) survole le châssis en premier plan avec une simple ombre portée noire naturelle (sans halo néon ni reflet artificiel), en laissant visible le capteur matériel au repos.
@@ -45,47 +53,51 @@ Pour supprimer la rupture visuelle entre les décors BD 2.5D, les instruments il
 
 ---
 
-## 1 ter. Standard de Qualité, Détourage & Formule Prompt Banana
+## 1 ter. Standard de Qualité, Détourage & Formules Prompts Maîtres (DA 2)
 
 ### Règles techniques des fichiers
-- **Niveau de référence** : tous les décors et plans HD restent au standard de piqué de la page d'accueil (`2805 × 1440 px`).
-- **Aucun redimensionnement destructif** : ne jamais réduire la résolution native des visuels livrés par l'auteur.
-- **Compression sans perte visible uniquement** : WebP sans perte (`-define webp:lossless=true`) ou haute fidélité (`-quality 92`–`95`, `-define webp:alpha-quality=100`, `-define webp:sharp-yuv=true`, `-define webp:method=6`).
+- **Définitions cibles** : `3840 × 2160 px` (4K natif) pour les cinématiques, chapitres et fonds de salles ; natif HD (`~2050–2300 px`) pour les 5 consoles ; `1024–1440 px` pour les objets, instruments et vignettes du glossaire (`1280 px` max pour permettre le zoom HD).
+- **Aucun redimensionnement destructif** : ne jamais dégrader inutilement la définition des visuels générés ou upscalés 4K par l'auteur.
+- **Compression sans perte visible uniquement** : WebP haute fidélité (`quality: 88`, `smartSubsample`, `effort: 6` sur les scènes opaques 4K ; `quality: 92`, `alphaQuality: 100`, `smartSubsample`, `effort: 6` sur tous les assets détourés à canal alpha).
 - **Préservation du piqué navigateur** : overscan par dimensions natives (`width`/`height`/`left`/`top`) dans `ParallaxBackdrop25D`, sans `transform: scale(...)`, et sans voile sombre global sur le centre des illustrations.
-- **Répartition PNG détouré vs SVG/React** :
-  - **PNG détouré (Banana détourage auto)** : tout instrument physique, console, objet d'inventaire, levier, vanne, prop de décor fixe bénéficiant de la patine BD 2.5D.
+- **Répartition WebP détouré vs SVG/React** :
+  - **WebP détouré (détourage auto)** : tout instrument physique, console, objet d'inventaire, levier, vanne, prop de décor fixe bénéficiant du rendu Illustration Cinéma Peinte DA 2.
   - **SVG / React par-dessus** : uniquement les éléments animés ou dynamiques en temps réel (aiguilles mobiles, voyants/LED, niveaux d'eau, chiffres de compteurs, texte pédagogique, NAÏA animée).
 
-### Formule Maître pour les Prompts Banana (à copier pour tout nouvel asset)
+### Formules Maîtres DA 2 (catalogue complet dans `docs/V2_PROMPTS_DA2.md` et `docs/V2_PROMPTS_DA2_BATCH10.md`)
 
-> **1. Châssis, consoles & instruments mécaniques de salle (vue frontale / diégétique) :**
-> *Hand-painted Franco-Belgian graphic novel 2.5D game asset, crisp clean dark ink outlines, tactile contemporary eco-industrial craftsmanship (no horror, no Victorian steampunk gears, clean daylight-readable details), rich painterly brushed textures of matte slate steel, weathered concrete, technical copper pipes, brushed brass trim, thick glass and subtle rivets, soft directional studio lighting from top-left, subtle contact shading, orthographic front view, isolated object on pure transparent background (auto-cutout), zero text, zero numbers, zero letters, zero UI overlays, ultra-sharp high resolution.*
+> **1. Décors, salles 16:9, cinématiques & chapitres :**
+> *Cinematic animated feature film digital painting (Makoto Shinkai feature film art quality), NO black ink outlines, rich painted volume with refined subtle painterly brushwork, luminous soft painted highlights, atmospheric depth and smooth cinematic illumination, realistic contemporary engineering and architecture, matte painted slate-grey steel, brushed silver stainless steel, clear glass, architectural concrete and contemporary wood, functional turquoise-cyan and emerald accents, 16:9 widescreen composition, strictly NO black ink outlines, NO flat cartoon cel-shading, NO raw photography, NO stock photo, NO decorative bronze, NO brass, NO rust, NO BioShock, NO Art Deco, NO steampunk, zero text, zero numbers, zero letters, zero UI overlays, ultra-sharp high resolution.*
 
-> **2. Objets tech, matériel informatique & icônes du Glossaire (vue 3/4 isométrique, style `hw-gpu-miniserver` / `hw-llm-cloud` / `bldg-*` / `datacenter`) :**
-> *Hand-painted Franco-Belgian graphic novel 2.5D game icon (ligne claire texturée), crisp clean dark ink outlines, contemporary eco-industrial & solarpunk tech aesthetic matching modern matte slate steel, dark anodized aluminum, technical copper heatsinks/pipes, clean glass and subtle cyan/emerald/amber LED accents, rich painterly micro-patina and soft top-left studio lighting, subtle contact shading, 3/4 isometric game icon view, isolated object on pure transparent background (auto-cutout), strictly NO steampunk gears, NO Victorian brass domes, NO parchment ribbons, zero text, zero numbers, zero letters, zero UI overlays, ultra-sharp high resolution.*
+> **2. Châssis, consoles & instruments mécaniques (vue frontale orthographique) :**
+> *Cinematic animated feature film digital painting (Makoto Shinkai feature film art quality), NO black ink outlines, rich painted volume with refined subtle painterly brushwork, luminous soft painted highlights and smooth cinematic top-left illumination, realistic contemporary industrial engineering design, matte slate-grey painted aluminum, brushed silver stainless steel trim, dark matte graphite polymer, clear glass, subtle turquoise-cyan or emerald indicator accents, subtle painted atmospheric rim light, strict orthographic front view, isolated painted asset on pure transparent background (auto-cutout), strictly NO black ink outlines, NO flat cartoon cel-shading, NO raw photography, NO stock photo, NO decorative bronze, NO brass, NO copper trim, NO rust, NO scratches, NO BioShock, NO Art Deco, NO steampunk, zero text, zero numbers, zero letters, zero UI overlays, ultra-sharp high resolution.*
 
-### Chantier d'harmonisation des assets prioritaires (hors décors déjà conformes)
+> **3. Objets d'inventaire, documents, matériel tech & icônes du Glossaire (vue 3/4 isométrique) :**
+> *Cinematic animated feature film digital painting (Makoto Shinkai feature film art quality), NO black ink outlines, rich painted volume with refined subtle painterly brushwork, luminous soft painted highlights and smooth cinematic top-left illumination, realistic contemporary hardware, scientific object or engineering document, matte slate-grey painted aluminum, brushed silver stainless steel, clean matte polymer, crisp white technical paper and clear glass, subtle turquoise-cyan or emerald glow where functionally appropriate, subtle painted atmospheric rim light, 3/4 isometric view, isolated painted prop on pure transparent background (auto-cutout), strictly NO black ink outlines, NO flat cartoon cel-shading, NO raw photography, NO stock photo, NO decorative bronze, NO brass, NO medieval leather, NO rust, NO dirt, NO BioShock, NO steampunk, zero text, zero numbers, zero letters, zero UI overlays, ultra-sharp high resolution.*
 
-| Priorité | Asset cible | Statut / Rôle | Format |
-| :--- | :--- | :--- | :--- |
-| **P1** | `public/v2/items/badge-clara.webp` (+ `prop-badge-clara.webp`) | **Déployé ✅** — Badge acier brossé, laiton riveté & lanière BD 2.5D | WebP HD transparent 1:1 |
-| **P1** | `public/v2/instruments/console-telemetry-frame.webp` | **Harmonisé ✅** — Cadre console moderne acier ardoise, ailettes cuivre & LED cyan pour la Salle 2 (N4–N8) | WebP HD transparent (`2072×1294`) |
-| **P1** | `public/v2/instruments/level1-water-jug-18l.webp` + `level1-*.webp` | **Harmonisé ✅** — Bidon 18 L verre/acier ardoise/cuivre + 3 visuels Niveau 1 convertis en WebP léger (~441 Ko vs 19 Mo) | WebP HD |
-| **P1** | `public/v2/items/compteur-mw.webp` | **Harmonisé ✅** — Analyseur électrique ardoise/cuivre BD 2.5D (aligné sur `journal-03h` & `sonde-scanner`) | WebP HD transparent (`512×512`) |
-| **P2** | `public/v2/instruments/console-audit-desk.webp` | **Déployé ✅** — Pupitre marbre/noyer/laiton Art Déco pour la Salle 3 (N9–N10) | WebP HD transparent (`2422×1419`) |
-| **P2** | `public/v2/instruments/console-symbiose-bench.webp` | **Déployé ✅** — Établi Solarpunk chêne/bronze/fougères pour la Salle 4 (N11–N13) | WebP HD transparent (`2498×1422`) |
-| **P3** | `public/v2/title/hd-composite.webp` *(optionnel)* | Calques titre sans contours encrés — peut rester en « affiche cinéma » assumée ou recevoir une passe d'encrage BD subtile | 2805×1440 (5 calques) |
+> **4. Portraits humains (`clara-portrait.webp`) :**
+> *Cinematic animated feature film character digital painting (Makoto Shinkai feature film art quality), NO black ink outlines, rich painted volume with refined subtle painterly brushwork, soft natural painted skin shading and smooth cinematic illumination, realistic adult facial proportions, strictly NO black ink outlines, NO flat cartoon cel-shading, NO raw photography, NO stock photo, zero text, ultra-sharp high resolution.*
+
+### État de migration vers la DA 2 (suivi complet dans `docs/V2_PROMPTS_DA2.md`)
+
+| Catégorie | Statut DA 2 | Détail |
+| :--- | :--- | :--- |
+| **Écran Titre (`public/v2/title/*`, 12 fichiers)** | **Conforme DA 2 ✅** | Déjà en peinture cinéma sans contours noirs (`2805×1440`) |
+| **Carte holo (`holo-city-map.webp`) & VFX Salle 1 (5 fichiers)** | **Conforme DA 2 ✅** | Déjà compatibles (`holo-city-map.webp` porte des coordonnées de hubs calées dans `leakDetectionRules.ts`) |
+| **85 Assets Isolés (Personnages 3, Instruments 19, Objets 15, GPU 6, Glossaire 25)** + **6 Coffres Secrets** | **Migré DA 2 ✅** | 100 % regénérés en DA 2 (`1024–1440 px` / consoles HD natives, alignés et testés) |
+| **20 Cinématiques & Chapitres (`prologue-1..4`, `act*`, `chapters/*`)** | **Migré DA 2 · 4K ✅** | 100 % regénérés en DA 2 et passés en **4K natif (`3840×2160`)** |
+| **Les 4 Salles 2.5D (`salle1..4/*`)** | **En cours de refonte DA 2 (4K)** | Génération neuve 16:9 (Formule Maître + premier plan `near` en amorce sans pieds visibles), éditions *stabilisé*/*tiroir* depuis l'alerte, puis découpe parallaxe et recalibrage CSS/TS |
 
 ---
 
 ## 2. Architecture des 4 Salles (Plan V2 — Déployé)
 
-| Salle | Acte | Niveaux couverts | Matériaux dominants | État initial | État final |
+| Salle | Acte | Niveaux couverts | Matériaux dominants (contemporains, sans bronze décoratif) | État initial | État final |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Salle 1 — Station de Pompage & Contrôle** | Acte I | N1, N2, N3 | Fonte sombre, cuivre, laiton | Alerte rouge/ambre, vapeur, porte blindée verrouillée | Cyan/émeraude, vapeur dissipée, porte vers HYDRA ouverte |
-| **Salle 2 — Cœur du Datacenter HYDRA** | Acte II | N4, N5, N6, N7, N8 | Acier froid, laiton technique, verre | Surchauffe, racks surchargés, échangeur en vapeur | Free cooling, boucle fermée, ascenseur vers Gouvernance ouvert |
-| **Salle 3 — Salle de Gouvernance & Audit** | Acte III | N9, N10 | Ardoise, marbre, noyer, laiton brossé | Données fragmentées, anneaux d'alerte, baies scellées | Audit équitable, charte ratifiée, passerelle Symbiose ouverte |
-| **Salle 4 — Observatoire Symbiose & Innovation Lab** | Acte IV | N11, N12, N13 | Bois clair, verrière, bronze doré | Aube fraîche, répartiteur à équilibrer, Lab en attente | Ville en symbiose Solarpunk dorée, terrasse finale ouverte |
+| **Salle 1 — Station de Pompage & Contrôle** | Acte I | N1, N2, N3 | Béton architectural gris, acier ardoise, tuyauterie inox brossé & regards verre | Alerte sombre et humide, vapeur, flaques, porte verrouillée | Beau temps ensoleillé, sol sec, turquoise/émeraude, porte vers HYDRA ouverte |
+| **Salle 2 — Cœur du Datacenter HYDRA** | Acte II | N4, N5, N6, N7, N8 | Acier anodisé bleu-ardoise, inox brossé, verre de sécurité, échangeur thermique | Surchauffe, racks surchargés, échangeur en vapeur | Free cooling, boucle fermée, ascenseur vers Gouvernance ouvert |
+| **Salle 3 — Salle de Gouvernance & Audit** | Acte III | N9, N10 | Baies vitrées, acier sombre, noyer lisse, ardoise, pierre sobre | Données fragmentées, anneaux d'alerte, baies scellées | Audit équitable, charte ratifiée, passerelle Symbiose ouverte |
+| **Salle 4 — Observatoire Symbiose & Innovation Lab** | Acte IV | N11, N12, N13 | Verrière chêne clair & acier ardoise, pierre calcaire claire, verre, végétation | Aube fraîche, répartiteur à équilibrer, Lab en attente | Ville en symbiose végétalisée dorée, terrasse finale ouverte |
 
 ---
 
@@ -94,31 +106,31 @@ Pour supprimer la rupture visuelle entre les décors BD 2.5D, les instruments il
 Tous les décors et plans de cinématiques sont au ratio **16:9**. Les portraits et objets isolés sont au ratio **1:1**.
 
 ### Écran Titre
-- `public/v2/title/hd-composite.webp` + 5 calques parallaxe (`hd-layer-1-sky.webp` à `hd-layer-5-window.webp`) + volutes de fumée (`smoke-puff-0..5.webp`).
+- `public/v2/title/hd-composite.webp` + 5 calques parallaxe (`hd-layer-1-sky.webp` à `hd-layer-5-window.webp`) + volutes de fumée (`smoke-puff-0..5.webp`) — **référence DA 2 validée**.
 
 ### Cinématique Prologue « Alerte sur le Bassin »
-- `public/v2/cinematics/prologue-1..4.*` *(16:9)* — Ville riveraine au crépuscule, tours HYDRA en alerte, salle de supervision, descente vers la station souterraine.
+- `public/v2/cinematics/prologue-1..4.webp` *(16:9)* — Ville riveraine au crépuscule, tours HYDRA en alerte, salle de supervision, sas vers la station souterraine.
 
 ### Salle 1 — Station de Pompage & Contrôle (`Acte I`, N1–N3)
 - `public/v2/rooms/salle1/far-alert.webp`, `mid-alert.webp`, `near-alert.webp` & équivalents `*-stabilized.webp` alignés au pixel près.
-- **Instruments BD 2.5D détourés (`public/v2/instruments/`)** : `level1-water-jug-18l.webp`, `level1-vial-ml.webp`, `level1-batch-grid.webp`, `level1-single-image.webp`, `valve-wheel.webp`, `flowmeter-inline.webp`, `outlet-valve-body.webp`, `outlet-valve-handle.webp`, `water-column.webp`, tuyauterie verre/laiton (`pipe-*.webp`).
+- **Instruments DA 2 détourés (`public/v2/instruments/`)** : `level1-water-jug-18l.webp`, `level1-vial-ml.webp`, `level1-batch-grid.webp`, `level1-single-image.webp`, `valve-wheel.webp`, `flowmeter-inline.webp`, `outlet-valve-body.webp`, `outlet-valve-handle.webp`, `water-column.webp`, tuyauterie verre/acier (`pipe-*.webp`).
 - **Props & objets** : `badge-clara.webp`, `note-vannes.webp`, `rapport-bassin.webp`, `journal-03h.webp`, `sonde-scanner.webp`, tiroir et caisse GPU (`drawer-desk-*`, `prop-caisse-gpu-*`).
 
 ### Personnages
 - **NAÏA** — Goutte-compagnon cybernétique **SVG animée** (`NaiaAvatar` dans `src/components/NaiaDialogue.tsx`) : 5 expressions (`neutral`, `thinking`, `happy`, `alert`, `sad`), flotte librement hors bulle sans médaillon pour rester vivante et bien distincte d'HYDRA.
-- `public/v2/characters/hydra-hostile.webp` & `hydra-synced.webp` *(1:1, 512×512 détouré)* — Emblème octogonal BD 2.5D ligne claire d'HYDRA (alerte cramoisie → symbiose émeraude).
-- `public/v2/characters/clara-portrait.webp` *(1:1)* — Portrait redressé de Clara (extrait du badge) pour l'identification et le profil connecté du terminal.
+- `public/v2/characters/hydra-hostile.webp` & `hydra-synced.webp` *(1:1, 512×512 détouré)* — Emblème octogonal DA 2 d'HYDRA (alerte cramoisie → symbiose émeraude).
+- `public/v2/characters/clara-portrait.webp` *(1:1)* — Portrait peint DA 2 de Clara pour l'identification et le profil connecté du terminal.
 
 ### Glossaire Illustré (`public/v2/glossary/`)
-- **25 vignettes BD 2.5D isométriques** (`640×640 px` WebP détouré, ~33–95 Ko chacune) couvrant 100 % de `TERMS_DICTIONARY`, posées directement sans second fond dans `GlossaryModal` avec zoom HD au clic (Option B : infobulle en jeu `<TechTerm>` conservée légère et textuelle).
+- **25 vignettes DA 2 isométriques** (`1280 px` max, WebP Q92 détouré pour zoom HD) couvrant 100 % de `TERMS_DICTIONARY`, posées directement sans second fond dans `GlossaryModal` avec zoom au clic (Option B : infobulle en jeu `<TechTerm>` conservée légère et textuelle).
 
 ### Salle 2 — Cœur du Datacenter HYDRA (`Acte II`, N4–N8)
 - `public/v2/rooms/salle2/far-alert.webp`, `mid-alert.webp`, `near-alert.webp` & équivalents `*-stabilized.webp` alignés au pixel près.
-- Cinématique `act1-to-2-1..3` *(16:9)* — Tunnel hydraulique, monolithe HYDRA, entrée monumentale du cœur serveur.
+- Cinématique `act1-to-2-1..3.webp` *(16:9)* — Tunnel hydraulique, monolithe HYDRA, entrée monumentale du cœur serveur.
 
 ### Salle 3 — Salle de Gouvernance & Audit (`Acte III`, N9–N10)
 - `public/v2/rooms/salle3/far-alert.webp`, `mid-alert.webp`, `near-alert.webp` & équivalents `*-stabilized.webp` alignés au pixel près.
-- Cinématique `act2a-to-2b-1..3.webp` *(16:9)* — Ascenseur panoramique, mur d'archives numériques saturé, pupitre en marbre et sphère territoriale.
+- Cinématique `act2a-to-2b-1..3.webp` *(16:9)* — Ascenseur panoramique, mur d'archives numériques saturé, pupitre minéral et sphère territoriale.
 
 ### Salle 4 — Observatoire Symbiose & Innovation Lab (`Acte IV`, N11–N13)
 - `public/v2/rooms/salle4/far-alert.webp`, `mid-alert.webp`, `near-alert.webp` & équivalents `*-stabilized.webp` alignés au pixel près.
@@ -141,7 +153,7 @@ Tous les décors et plans de cinématiques sont au ratio **16:9**. Les portraits
 
 ## 5. Direction Game Design & Mécaniques (ADN Myst + Resident Evil)
 
-Toutes les énigmes, consoles interactives et dossiers bonus appliquent ces principes mécaniques (indépendamment de la DA visuelle BD 2.5D définie en Section 1) :
+Toutes les énigmes, consoles interactives et dossiers bonus appliquent ces principes mécaniques (indépendamment de la DA visuelle Illustration Cinéma Peinte DA 2 définie en Section 1) :
 
 - **Machines & instruments physiques façon *Myst*** : représenter les contraintes et arbitrages par des appareils manipulables (bancs d'essai, leviers, vannes, cadrans à aiguille, éprouvettes graduées, cavaliers enfichables, câbles animés) reliés en une chaîne physique cohérente de cause à effet, jamais par de simples QCM secs.
 - **Fouille & inspection d'objets façon *Resident Evil* (zéro spoil avant essai)** : ne jamais afficher la réponse ou le verdict chiffré final avant manipulation. Fournir des objets à trouver dans la salle (clés/badges déverrouillant des lecteurs, feuillets techniques, carnets d'archive) à inspecter et croiser pour déduire la solution.

@@ -11,11 +11,11 @@ import {
 } from './smokePlumeMath';
 
 test('computeObjectCoverRect matches CSS object-cover object-center on wide and narrow viewports', () => {
-  const exact = computeObjectCoverRect(2805, 1440);
+  const exact = computeObjectCoverRect(3840, 2160);
   assert.equal(exact.offsetX, 0);
   assert.equal(exact.offsetY, 0);
-  assert.equal(exact.drawWidth, 2805);
-  assert.equal(exact.drawHeight, 1440);
+  assert.equal(exact.drawWidth, 3840);
+  assert.equal(exact.drawHeight, 2160);
 
   const laptop = computeObjectCoverRect(1440, 900);
   assert.equal(laptop.drawHeight, 900);
@@ -36,22 +36,33 @@ test('computeObjectCoverRect matches CSS object-cover object-center on wide and 
   assert.equal(empty.drawHeight, 0);
 });
 
-test('getEmittersForPass keeps only the main cooling towers behind the building rim', () => {
+test('getEmittersForPass renders the 4 roof cooling stacks in front of the merged city-HYDRA plane', () => {
   const back = getEmittersForPass('back');
   const front = getEmittersForPass('front');
-  assert.equal(back.length, 4);
-  assert.equal(front.length, 0);
+  assert.equal(back.length, 0);
+  assert.equal(front.length, 4);
   assert.equal(back.length + front.length, HYDRA_SMOKE_EMITTERS.length);
 });
 
-test('buildSmokePuffDescriptors produces pre-staggered upward-right puffs with bounded tilt', () => {
-  const backPuffs = buildSmokePuffDescriptors('back');
+test('buildSmokePuffDescriptors produces pre-staggered continuous overlapping puffs with bounded tilt', () => {
+  const frontPuffs = buildSmokePuffDescriptors('front');
 
-  assert.ok(backPuffs.length >= 20);
+  assert.ok(frontPuffs.length >= 80, 'expected dense continuous plumes across all 4 stacks');
+
+  for (const emitter of HYDRA_SMOKE_EMITTERS) {
+    const travelW = Math.hypot(emitter.driftX, (Math.abs(emitter.driftY) * HYDRA_SCENE_HEIGHT) / HYDRA_SCENE_WIDTH);
+    const centerSpacingW = travelW / emitter.count;
+    // Smoke sprites fill ~74% vertically; ensure initial visible puff height overlaps the next puff
+    const visibleStartHeightW = emitter.startSize * 0.74;
+    assert.ok(
+      visibleStartHeightW > centerSpacingW,
+      `${emitter.id}: initial visible height (${visibleStartHeightW.toFixed(4)}) must exceed spacing (${centerSpacingW.toFixed(4)})`
+    );
+  }
 
   const validUrls = new Set<string>(SMOKE_PUFF_URLS);
   const durationByEmitter = new Map<string, number>();
-  for (const p of backPuffs) {
+  for (const p of frontPuffs) {
     assert.ok(validUrls.has(p.spriteUrl), `unexpected spriteUrl ${p.spriteUrl}`);
     assert.ok(p.driftXFrac > 0, 'puffs must drift rightward with wind');
     assert.ok(p.driftYFrac < 0, 'puffs must rise upward');

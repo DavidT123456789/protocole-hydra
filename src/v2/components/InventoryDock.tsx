@@ -677,12 +677,12 @@ export default function InventoryDock({
                 type="button"
                 animate={
                   isJustLanded && !prefersReducedMotion
-                    ? { scale: [1, 1.2, 0.96, 1] }
+                    ? { scale: [1, 1.09, 1] }
                     : { scale: 1 }
                 }
                 transition={
                   isJustLanded
-                    ? { duration: 0.42, ease: [0.22, 1, 0.36, 1] }
+                    ? { duration: 0.28, times: [0, 0.35, 1], ease: ['easeOut', 'easeInOut'] }
                     : SPRING_SNAPPY
                 }
                 onPointerEnter={(e) => {
@@ -756,15 +756,15 @@ export default function InventoryDock({
                   {isJustLanded && !prefersReducedMotion && (
                     <motion.span
                       key={`burst-${item.id}`}
-                      initial={{ scale: 0.7, opacity: 0.95 }}
-                      animate={{ scale: 1.75, opacity: 0 }}
+                      initial={{ scale: 0.85, opacity: 0.8 }}
+                      animate={{ scale: 1.55, opacity: 0 }}
                       exit={{ opacity: 0 }}
-                      transition={{ duration: 0.55, ease: 'easeOut' }}
+                      transition={{ duration: 0.4, ease: 'easeOut' }}
                       aria-hidden="true"
-                      className={`pointer-events-none absolute inset-0 rounded-xl border-2 ${
+                      className={`pointer-events-none absolute inset-0 rounded-xl border ${
                         isKey
-                          ? 'border-amber-300 shadow-[0_0_20px_rgba(251,191,36,0.8)]'
-                          : 'border-white/80 shadow-[0_0_18px_rgba(241,245,249,0.55)]'
+                          ? 'border-amber-300/90 shadow-[0_0_16px_rgba(251,191,36,0.55)]'
+                          : 'border-white/75 shadow-[0_0_14px_rgba(241,245,249,0.4)]'
                       }`}
                     />
                   )}
@@ -793,9 +793,13 @@ export default function InventoryDock({
                       alt=""
                       aria-hidden="true"
                       draggable={false}
-                      initial={prefersReducedMotion ? false : { scale: 0.72, opacity: 0 }}
+                      initial={
+                        prefersReducedMotion || isJustLanded
+                          ? false
+                          : { scale: 0.85, opacity: 0 }
+                      }
                       animate={{ scale: 1, opacity: 1 }}
-                      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                      transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
                       className="w-8 h-8 sm:w-9 sm:h-9 object-contain drop-shadow-[0_3px_6px_rgba(0,0,0,0.7)] transition-transform duration-200 group-hover:scale-110 select-none pointer-events-none"
                     />
                   ) : (

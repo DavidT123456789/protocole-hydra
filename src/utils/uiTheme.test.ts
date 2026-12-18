@@ -81,7 +81,7 @@ test('src/index.css places -webkit-backdrop-filter before backdrop-filter so pro
   }
 });
 
-test('Salle 1 (tablet, holotable) and Salle 2–4 stations resolve HD illustrated console bezels', () => {
+test('Salle 1 (tablet, valves, holotable) and Salle 2–4 stations resolve HD illustrated console bezels', () => {
   assert.equal(
     getStationChassisTheme('tablet').illustratedBezel?.src,
     '/v2/instruments/console-tablet-frame.webp?v=5'
@@ -99,8 +99,12 @@ test('Salle 1 (tablet, holotable) and Salle 2–4 stations resolve HD illustrate
     'left'
   );
   assert.equal(
-    getStationChassisTheme('valves').illustratedBezel,
-    undefined
+    getStationChassisTheme('valves').illustratedBezel?.src,
+    '/v2/instruments/console-valves-frame.webp'
+  );
+  assert.equal(
+    getStationChassisTheme('valves', true).illustratedBezel?.src,
+    '/v2/instruments/console-valves-frame.webp'
   );
   assert.equal(
     getStationChassisTheme('datacenter').illustratedBezel?.src,

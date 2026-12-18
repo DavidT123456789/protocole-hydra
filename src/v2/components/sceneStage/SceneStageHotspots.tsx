@@ -92,12 +92,12 @@ export function getPropHoverFilter(
   if (!isHovered && !isHighlighted) return 'none';
   if (glowTone === 'gold') {
     return isHovered
-      ? 'drop-shadow(0 0 8px rgba(251,191,36,0.9)) drop-shadow(0 0 2px rgba(254,240,138,0.95)) drop-shadow(0 7px 10px rgba(0,0,0,0.5))'
-      : 'drop-shadow(0 0 10px rgba(251,191,36,0.8)) drop-shadow(0 0 3px rgba(253,224,71,0.9))';
+      ? 'brightness(1.13) contrast(1.04) drop-shadow(0 0 1px rgba(254,243,199,0.85)) drop-shadow(0 0 3.5px rgba(251,191,36,0.34)) drop-shadow(0 4px 6px rgba(0,0,0,0.42))'
+      : 'brightness(1.09) drop-shadow(0 0 1.2px rgba(254,240,138,0.88)) drop-shadow(0 0 5px rgba(251,191,36,0.46))';
   }
   return isHovered
-    ? 'drop-shadow(0 0 7px rgba(241,245,249,0.82)) drop-shadow(0 0 2px rgba(255,255,255,0.9)) drop-shadow(0 7px 10px rgba(0,0,0,0.52))'
-    : 'drop-shadow(0 0 9px rgba(241,245,249,0.75)) drop-shadow(0 0 2px rgba(255,255,255,0.85))';
+    ? 'brightness(1.14) contrast(1.04) drop-shadow(0 0 1px rgba(255,255,255,0.78)) drop-shadow(0 0 3.5px rgba(226,232,240,0.30)) drop-shadow(0 4px 6px rgba(0,0,0,0.42))'
+    : 'brightness(1.09) drop-shadow(0 0 1.2px rgba(255,255,255,0.82)) drop-shadow(0 0 5px rgba(226,232,240,0.44))';
 }
 
 export interface HotspotLabelPillProps {
@@ -275,13 +275,14 @@ export function LayerSceneProps({
             fetchPriority="high"
             initial={
               isContained && !prefersReducedMotion
-                ? { opacity: 0, scale: 0.88, y: 4, rotate: baseRotate }
+                ? { opacity: 0, x: '-55%', y: '-8%', scale: 0.94, rotate: baseRotate }
                 : false
             }
             animate={{
               opacity: 1,
-              y: isHovered && !prefersReducedMotion ? -4 : 0,
-              scale: isHovered && !prefersReducedMotion ? 1.055 : 1,
+              x: '0%',
+              y: isHovered && !prefersReducedMotion ? -2 : 0,
+              scale: isHovered && !prefersReducedMotion ? 1.03 : 1,
               rotate: baseRotate,
             }}
             exit={
@@ -289,13 +290,14 @@ export function LayerSceneProps({
                 ? { opacity: 0, transition: { duration: 0 } }
                 : {
                     opacity: 0,
-                    scale: 0.88,
-                    y: -8,
-                    transition: { duration: 0.14, ease: 'easeOut' },
+                    scale: 1.06,
+                    y: -12,
+                    transition: { duration: 0.16, ease: EASE_OUT_EXPO },
                   }
             }
             transition={{
-              duration: prefersReducedMotion ? 0 : 0.18,
+              duration: prefersReducedMotion ? 0 : 0.22,
+              delay: isContained && !prefersReducedMotion ? 0.04 : 0,
               ease: EASE_OUT_EXPO,
             }}
             style={{

@@ -1,5 +1,5 @@
-export const HYDRA_SCENE_WIDTH = 2805;
-export const HYDRA_SCENE_HEIGHT = 1440;
+export const HYDRA_SCENE_WIDTH = 3840;
+export const HYDRA_SCENE_HEIGHT = 2160;
 
 export const SMOKE_PUFF_URLS = [
   '/v2/title/smoke-puff-0.webp',
@@ -22,9 +22,9 @@ export interface CoverRect {
 export interface SmokeEmitterConfig {
   id: string;
   pass: SmokePass;
-  /** Normalized horizontal origin [0..1] in 2805x1440 HYDRA scene space */
+  /** Normalized horizontal origin [0..1] in 3840x2160 HYDRA scene space */
   x: number;
-  /** Normalized vertical origin [0..1] in 2805x1440 HYDRA scene space */
+  /** Normalized vertical origin [0..1] in 3840x2160 HYDRA scene space */
   y: number;
   /** Number of evenly staggered billowing puffs active simultaneously */
   count: number;
@@ -53,9 +53,9 @@ export interface SmokePuffDescriptor {
   emitterId: string;
   spriteUrl: string;
   isWarm: boolean;
-  /** Normalized X origin [0..1] in 2805x1440 scene space */
+  /** Normalized X origin [0..1] in 3840x2160 scene space */
   originX: number;
-  /** Normalized Y origin [0..1] in 2805x1440 scene space */
+  /** Normalized Y origin [0..1] in 3840x2160 scene space */
   originY: number;
   /** Base element width as fraction of scene width (matches peak cloud size) */
   boxWidthFrac: number;
@@ -84,78 +84,78 @@ export interface SmokePuffDescriptor {
 }
 
 /**
- * Exact 7 chimney/vent emitters aligned to the 2805x1440 smokeless HYDRA layer.
- * 'back' emitters render behind hd-layer-3-hydra.webp so tower lips naturally mask spawn bases.
- * 'front' emitter renders in front of hd-layer-3-hydra.webp for the courtyard vent crossing tower 3.
+ * Exact 4 chimney emitters aligned to the 3840x2160 smokeless HYDRA layer.
+ * 'front' emitters render directly in front of hd-layer-3-hydra.webp (and behind river + window)
+ * so smoke plumes rise naturally in front of the distant city rooftops behind HYDRA.
  */
 export const HYDRA_SMOKE_EMITTERS: readonly SmokeEmitterConfig[] = [
-  // 1. Back-left cooling tower (rim width ~0.032 -> startSize 0.023 stays cleanly inside rim)
+  // 1. Leftmost roof cooling stack (closest to sunset -> warmest golden rim, stronger wind drift to merge into neighbors)
   {
-    id: 'tower-2-back-left',
-    pass: 'back',
-    x: 0.721,
-    y: 0.310,
-    count: 7,
-    periodSec: 24.5,
-    driftX: 0.145,
-    driftY: -0.340,
-    startSize: 0.023,
-    endSize: 0.142,
-    maxAlpha: 0.88,
-    warmWeight: 0.78,
-    swayAmp: 0.007,
-    seed: 17,
-  },
-  // 2. Back-right cooling tower (rim width ~0.038 -> startSize 0.027 stays cleanly inside rim)
-  {
-    id: 'tower-4-back-right',
-    pass: 'back',
-    x: 0.841,
-    y: 0.288,
-    count: 7,
-    periodSec: 23.2,
-    driftX: 0.155,
-    driftY: -0.340,
-    startSize: 0.027,
-    endSize: 0.150,
-    maxAlpha: 0.90,
-    warmWeight: 0.80,
-    swayAmp: 0.008,
-    seed: 41,
-  },
-  // 3. Front-left main cooling tower (rim width ~0.042 -> startSize 0.030 stays cleanly inside rim)
-  {
-    id: 'tower-1-front-left',
-    pass: 'back',
-    x: 0.668,
-    y: 0.286,
-    count: 8,
-    periodSec: 22.0,
-    driftX: 0.140,
-    driftY: -0.345,
-    startSize: 0.030,
-    endSize: 0.156,
-    maxAlpha: 0.95,
-    warmWeight: 0.84,
-    swayAmp: 0.008,
+    id: 'tower-1-left',
+    pass: 'front',
+    x: 0.7114,
+    y: 0.4778,
+    count: 32,
+    periodSec: 21.5,
+    driftX: 0.168,
+    driftY: -0.375,
+    startSize: 0.0120,
+    endSize: 0.148,
+    maxAlpha: 0.96,
+    warmWeight: 0.90,
+    swayAmp: 0.016,
     seed: 7,
   },
-  // 4. Front-right tallest cooling tower (rim width ~0.045 -> startSize 0.032 stays cleanly inside rim)
+  // 2. Mid-left roof cooling stack
   {
-    id: 'tower-3-front-right',
-    pass: 'back',
-    x: 0.788,
-    y: 0.260,
-    count: 8,
-    periodSec: 21.0,
-    driftX: 0.155,
-    driftY: -0.335,
-    startSize: 0.032,
-    endSize: 0.164,
-    maxAlpha: 0.96,
-    warmWeight: 0.85,
-    swayAmp: 0.009,
+    id: 'tower-2-mid-left',
+    pass: 'front',
+    x: 0.7417,
+    y: 0.4817,
+    count: 32,
+    periodSec: 22.8,
+    driftX: 0.154,
+    driftY: -0.370,
+    startSize: 0.0124,
+    endSize: 0.144,
+    maxAlpha: 0.95,
+    warmWeight: 0.78,
+    swayAmp: 0.016,
+    seed: 17,
+  },
+  // 3. Mid-right roof cooling stack
+  {
+    id: 'tower-3-mid-right',
+    pass: 'front',
+    x: 0.7746,
+    y: 0.4856,
+    count: 32,
+    periodSec: 22.0,
+    driftX: 0.140,
+    driftY: -0.365,
+    startSize: 0.0128,
+    endSize: 0.140,
+    maxAlpha: 0.94,
+    warmWeight: 0.64,
+    swayAmp: 0.016,
     seed: 29,
+  },
+  // 4. Rightmost roof cooling stack (farthest from sunset -> cooler dusk mauve shadow)
+  {
+    id: 'tower-4-right',
+    pass: 'front',
+    x: 0.8094,
+    y: 0.4908,
+    count: 32,
+    periodSec: 23.4,
+    driftX: 0.126,
+    driftY: -0.360,
+    startSize: 0.0138,
+    endSize: 0.136,
+    maxAlpha: 0.93,
+    warmWeight: 0.50,
+    swayAmp: 0.016,
+    seed: 41,
   },
 ];
 
@@ -170,7 +170,7 @@ export function deterministicHash(n: number): number {
 
 /**
  * Computes exact CSS `object-cover object-center` geometry so normalized coordinates
- * align sub-pixel-perfectly with the underlying 2805x1440 parallax image on any viewport.
+ * align sub-pixel-perfectly with the underlying 3840x2160 parallax image on any viewport.
  */
 export function computeObjectCoverRect(
   containerWidth: number,
@@ -232,24 +232,25 @@ export function buildSmokePuffDescriptors(pass: SmokePass): SmokePuffDescriptor[
       const spriteIdx = isWarm ? col : 3 + col;
       const spriteUrl = SMOKE_PUFF_URLS[spriteIdx];
 
-      const sizeVariation = 0.94 + h4 * 0.12;
+      const sizeVariation = 0.92 + h4 * 0.18;
       const boxWidthFrac = emitter.endSize * sizeVariation;
-      const startScale = Math.max(0.14, Math.min(0.65, emitter.startSize / emitter.endSize));
-      const endScale = 1.04 + h3 * 0.08;
+      const startScale = Math.max(0.06, Math.min(0.65, emitter.startSize / boxWidthFrac));
+      const endScale = 1.02 + h3 * 0.14;
 
-      const mouthSpreadX = (h3 - 0.5) * emitter.startSize * 0.14;
-      const coolDownwindShift = isWarm ? 0 : 0.004;
-      const originX = emitter.x + mouthSpreadX + coolDownwindShift;
-      const originY = emitter.y + (isWarm ? 0 : -0.006);
+      const mouthSpreadX = (h3 - 0.5) * emitter.startSize * 0.04;
+      const originX = emitter.x + mouthSpreadX;
+      const originY = emitter.y;
 
       // Uniform duration per chimney guarantees puffs NEVER drift apart into steam-train gaps over time
       const durationSec = Number(emitter.periodSec.toFixed(2));
-      const slotPhase = fract(i / safeCount + (h1 - 0.5) * (0.08 / safeCount));
+      // Keep slotPhase strictly inside [0.001, 0.999) so no puff ever lands on exact -durationSec boundary
+      const rawPhase = fract(i / safeCount + (h1 - 0.5) * (0.06 / safeCount));
+      const slotPhase = Math.max(0.002, Math.min(0.998, rawPhase));
       const delaySec = Number((-slotPhase * durationSec).toFixed(2));
 
-      // Keep rotation gently bounded (±22 deg) so red underglow stays on the bottom
-      const startRotDeg = Number(((h2 - 0.5) * 18).toFixed(1));
-      const deltaRotDeg = Number(((h3 - 0.5) * 20).toFixed(1));
+      // Keep rotation tightly bounded and NEVER flipX so left-side sunset rim light always faces the sun
+      const startRotDeg = Number(((h2 - 0.5) * 12).toFixed(1));
+      const deltaRotDeg = Number(((h3 - 0.5) * 14).toFixed(1));
 
       const descriptor: SmokePuffDescriptor = {
         key: `${emitter.id}-${i}`,
@@ -259,15 +260,15 @@ export function buildSmokePuffDescriptors(pass: SmokePass): SmokePuffDescriptor[
         originX,
         originY,
         boxWidthFrac,
-        driftXFrac: emitter.driftX * (0.94 + h1 * 0.12),
-        driftYFrac: emitter.driftY * (0.95 + h2 * 0.10),
-        swayFrac: (h3 >= 0.5 ? 1 : -1) * emitter.swayAmp * (0.65 + h4 * 0.7),
+        driftXFrac: emitter.driftX * (0.82 + h1 * 0.36),
+        driftYFrac: emitter.driftY * (0.86 + h2 * 0.28),
+        swayFrac: (h3 >= 0.5 ? 1 : -1) * emitter.swayAmp * (0.55 + h4 * 0.9),
         startScale,
         endScale,
         startRotDeg,
         deltaRotDeg,
-        flipX: h4 >= 0.5 ? 1 : -1,
-        opacity: Number((emitter.maxAlpha * (isWarm ? 1 : 0.86)).toFixed(3)),
+        flipX: 1,
+        opacity: Number((emitter.maxAlpha * (isWarm ? 1 : 0.92)).toFixed(3)),
         durationSec,
         delaySec,
       };

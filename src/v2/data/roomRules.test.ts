@@ -264,11 +264,11 @@ describe('roomRules & 4-room V2 registry', () => {
       }
     }
 
-    assert.equal(removablePropIds.length, 11, `Expected 11 removable sceneProps, got ${removablePropIds.length}`);
+    assert.equal(removablePropIds.length, 12, `Expected 12 removable sceneProps, got ${removablePropIds.length}`);
     assert.deepEqual(
       fixedItemIds.sort(),
-      ['compteur-mw', 'journal-03h', 'note-vannes'],
-      'Expected exactly the 3 fixed architectural items without sceneProp'
+      ['compteur-mw', 'journal-03h'],
+      'Expected exactly the 2 fixed architectural items without sceneProp'
     );
   });
 

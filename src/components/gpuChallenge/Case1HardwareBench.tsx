@@ -385,7 +385,7 @@ export default function Case1HardwareBench({
                 <div className="relative flex-1 flex items-center">
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute left-0 right-0 top-[66.5%] -translate-y-1/2 h-3.5 overflow-hidden"
+                    className="pointer-events-none absolute left-0 right-0 top-[67.36%] -translate-y-1/2 h-3.5 overflow-hidden"
                   >
                     <div className="absolute inset-x-0 inset-y-[12%] bg-[#081520] overflow-hidden">
                       {activeOption && (
@@ -399,12 +399,12 @@ export default function Case1HardwareBench({
                           }`}
                         >
                           <div
-                            className={`absolute inset-y-0 left-0 w-[calc(100%+48px)] animate-fluid-x ${
+                            className={`absolute inset-y-0 left-0 w-[calc(100%+144px)] animate-fluid-x ${
                               isSimulating ? 'opacity-90' : 'opacity-65'
                             }`}
                             style={{
                               backgroundImage:
-                                'repeating-linear-gradient(90deg, transparent 0px, rgba(165,243,252,0.12) 14px, rgba(224,242,254,0.42) 28px, transparent 42px, transparent 48px)',
+                                'repeating-linear-gradient(90deg, transparent 0px, rgba(165,243,252,0.06) 36px, rgba(224,242,254,0.28) 76px, rgba(165,243,252,0.08) 110px, transparent 144px)',
                               animationDuration: isSimulating ? '0.45s' : '1.35s',
                             }}
                           />
@@ -415,9 +415,9 @@ export default function Case1HardwareBench({
                       className="pointer-events-none absolute inset-0 z-10"
                       style={{
                         backgroundImage: 'url(/v2/instruments/pipe-glass-h.webp)',
-                        backgroundSize: 'auto 100%',
-                        backgroundRepeat: 'repeat-x',
-                        backgroundPosition: 'left center',
+                        backgroundSize: '100% 100%',
+                        backgroundRepeat: 'no-repeat',
+                        backgroundPosition: 'center',
                       }}
                     />
                   </div>

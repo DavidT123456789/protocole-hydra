@@ -3,7 +3,7 @@
 @layer base {
   html,
   body {
-    background-color: #020617;
+    background-color: #05070b;
     color: #e2e8f0;
     color-scheme: dark;
   }
@@ -96,12 +96,12 @@
   }
 
   @keyframes fluid-x {
-    0% { transform: translate3d(-48px, 0, 0); }
+    0% { transform: translate3d(-144px, 0, 0); }
     100% { transform: translate3d(0, 0, 0); }
   }
 
   @keyframes fluid-y {
-    0% { transform: translate3d(0, -32px, 0); }
+    0% { transform: translate3d(0, -64px, 0); }
     100% { transform: translate3d(0, 0, 0); }
   }
 
@@ -153,89 +153,115 @@
     }
 
     .bd-bezel-tablet {
-      width: min(calc(100vw - 292px), 1080px, calc((100dvh - 80px) * 1.4712));
-      aspect-ratio: 2070 / 1407;
+      width: min(calc(100vw - 292px), 1080px, calc((100dvh - 80px) * 1.5065));
+      aspect-ratio: 2085 / 1384;
     }
 
     .bd-bezel-bay-tablet {
       position: absolute;
-      inset: 9.85% 6.6% 10.5% 6.6%;
-      border-radius: 15px !important;
+      inset: 6.14% 4.89% 6.29% 4.46%;
+      border-radius: 0 !important;
+      clip-path: polygon(
+        2.59% 0%,
+        97.41% 0%,
+        100% 4.04%,
+        100% 95.96%,
+        97.41% 100%,
+        2.59% 100%,
+        0% 95.96%,
+        0% 4.04%
+      );
       overflow: hidden;
     }
 
+    .bd-bezel-bay-tablet > .bd-header-strip {
+      border-radius: 0 !important;
+      padding-inline: 2rem;
+    }
+
+    .bd-bezel-valves {
+      width: min(calc(100vw - 292px), 1100px, calc((100dvh - 80px) * 1.5094));
+      aspect-ratio: 2178 / 1443;
+    }
+
+    .bd-bezel-bay-valves {
+      position: absolute;
+      inset: 8.80% 5.42% 8.52% 5.37%;
+      border-radius: 0 !important;
+      clip-path: polygon(
+        5.35% 0%,
+        94.65% 0%,
+        100% 8.72%,
+        100% 91.28%,
+        94.65% 100%,
+        5.35% 100%,
+        0% 91.28%,
+        0% 8.72%
+      );
+      overflow: hidden;
+    }
+
+    .bd-bezel-bay-valves > .bd-header-strip {
+      border-radius: 0 !important;
+      padding-inline: 3.5rem;
+    }
+
     .bd-bezel-holotable {
-      width: min(calc(100vw - 292px), 1020px, calc((100dvh - 80px) * 1.4172));
-      aspect-ratio: 1600 / 1129;
+      width: min(calc(100vw - 292px), 1040px, calc((100dvh - 80px) * 1.4145));
+      aspect-ratio: 2126 / 1503;
     }
 
     .bd-bezel-bay-holotable {
       position: absolute;
-      inset: 11.8% 8.1% 11.8% 8.1%;
+      inset: 8.95% 6.60% 9.20% 6.55%;
       border-radius: 0 !important;
       clip-path: polygon(
-        8.0% 0%,
-        92.0% 0%,
-        100% 11.8%,
-        100% 88.2%,
-        92.0% 100%,
-        8.0% 100%,
-        0% 88.2%,
-        0% 11.8%
+        12.20% 0%,
+        87.80% 0%,
+        100% 18.30%,
+        100% 81.70%,
+        87.80% 100%,
+        12.20% 100%,
+        0% 81.70%,
+        0% 18.30%
       );
+      overflow: hidden;
     }
 
     .bd-bezel-telemetry {
-      width: min(calc(100vw - 292px), 1120px, calc((100dvh - 80px) * 1.6012));
-      aspect-ratio: 2072 / 1294;
+      width: min(calc(100vw - 292px), 1120px, calc((100dvh - 80px) * 1.6530));
+      aspect-ratio: 2306 / 1395;
     }
 
     .bd-bezel-bay-telemetry {
       position: absolute;
-      inset: 11.1% 6.75% 11.1% 6.75%;
-      border-radius: 0 !important;
-      clip-path: polygon(
-        1% 0%,
-        99% 0%,
-        100% 1.6%,
-        100% 98.4%,
-        99% 100%,
-        1% 100%,
-        0% 98.4%,
-        0% 1.6%
-      );
+      inset: 9.1% 5.65% 9.2% 5.6%;
+      border-radius: 4px !important;
+      overflow: hidden;
     }
 
     .bd-bezel-audit {
-      width: min(calc(100vw - 292px), 1200px, calc((100dvh - 80px) * 1.7068));
-      aspect-ratio: 2422 / 1419;
+      width: min(calc(100vw - 292px), 1200px, calc((100dvh - 80px) * 1.7966));
+      aspect-ratio: 2296 / 1278;
     }
 
     .bd-bezel-bay-audit {
       position: absolute;
-      inset: 20.16% 19.24% 20.86% 19.12%;
-      border-radius: 0 !important;
+      inset: 5.45% 6.2% 6.45% 5.6%;
+      border-radius: 3px !important;
+      overflow: hidden;
     }
 
     .bd-bezel-symbiose {
-      width: min(calc(100vw - 292px), 1200px, calc((100dvh - 80px) * 1.7567));
-      aspect-ratio: 2498 / 1422;
+      width: min(calc(100vw - 292px), 1200px, calc((100dvh - 80px) * 1.7216));
+      aspect-ratio: 2226 / 1293;
     }
 
     .bd-bezel-bay-symbiose {
       position: absolute;
-      inset: 19% 12.05% 16.75% 12.18%;
-      border-radius: 0 !important;
-      clip-path: polygon(
-        2.55% 0%,
-        97.45% 0%,
-        100% 5.25%,
-        100% 94.75%,
-        97.45% 100%,
-        2.55% 100%,
-        0% 94.75%,
-        0% 5.25%
-      );
+      inset: 12.4% 12.15% 13.65% 11.6%;
+      border-radius: 4px !important;
+      overflow: hidden;
     }
 
     .bd-bezel-bay-symbiose > .bd-header-strip {
@@ -245,23 +271,27 @@
 
   @media (min-width: 1280px) {
     .bd-bezel-tablet {
-      width: min(calc(100vw - 324px), 1140px, calc((100dvh - 80px) * 1.4712));
+      width: min(calc(100vw - 324px), 1140px, calc((100dvh - 80px) * 1.5065));
+    }
+
+    .bd-bezel-valves {
+      width: min(calc(100vw - 324px), 1160px, calc((100dvh - 80px) * 1.5094));
     }
 
     .bd-bezel-holotable {
-      width: min(calc(100vw - 324px), 1040px, calc((100dvh - 80px) * 1.4172));
+      width: min(calc(100vw - 324px), 1100px, calc((100dvh - 80px) * 1.4145));
     }
 
     .bd-bezel-telemetry {
-      width: min(calc(100vw - 324px), 1240px, calc((100dvh - 80px) * 1.6012));
+      width: min(calc(100vw - 324px), 1240px, calc((100dvh - 80px) * 1.6530));
     }
 
     .bd-bezel-audit {
-      width: min(calc(100vw - 324px), 1300px, calc((100dvh - 80px) * 1.7068));
+      width: min(calc(100vw - 324px), 1300px, calc((100dvh - 80px) * 1.7966));
     }
 
     .bd-bezel-symbiose {
-      width: min(calc(100vw - 324px), 1320px, calc((100dvh - 80px) * 1.7567));
+      width: min(calc(100vw - 324px), 1320px, calc((100dvh - 80px) * 1.7216));
     }
   }
 
@@ -306,44 +336,44 @@
 
 @keyframes hydra-smoke-plume {
   0% {
-    transform: translate(-50%, -50%) rotate(var(--r0)) scale(calc(var(--s0) * var(--fx)), var(--s0));
-    opacity: 0;
-  }
-  5% {
-    transform: translate(
-        calc(-50% + var(--dx) * 0.015 + var(--sway) * 0.18),
-        calc(-50% + var(--dy) * 0.055)
-      )
-      rotate(calc(var(--r0) + var(--dr) * 0.08))
-      scale(calc(var(--s1) * var(--fx)), var(--s1));
+    transform: translate(-50%, calc(-50% + var(--spawn-y, 0px))) rotate(var(--r0)) scale(calc(var(--s0) * var(--fx)), var(--s0));
     opacity: var(--op);
   }
-  26% {
+  12% {
     transform: translate(
-        calc(-50% + var(--dx) * 0.15 - var(--sway) * 0.42),
-        calc(-50% + var(--dy) * 0.26)
+        calc(-50% + var(--dx) * 0.02 + var(--sway) * 0.08),
+        calc(-50% + var(--spawn-y, 0px) + (var(--dy) - var(--spawn-y, 0px)) * 0.12)
+      )
+      rotate(calc(var(--r0) + var(--dr) * 0.10))
+      scale(calc(var(--s1) * var(--fx)), var(--s1));
+    opacity: calc(var(--op) * 0.78);
+  }
+  28% {
+    transform: translate(
+        calc(-50% + var(--dx) * 0.16 - var(--sway) * 0.48),
+        calc(-50% + var(--spawn-y, 0px) + (var(--dy) - var(--spawn-y, 0px)) * 0.30)
       )
       rotate(calc(var(--r0) + var(--dr) * 0.32))
       scale(calc(var(--s2) * var(--fx)), var(--s2));
-    opacity: calc(var(--op) * 0.74);
+    opacity: calc(var(--op) * 0.50);
   }
-  55% {
+  54% {
     transform: translate(
-        calc(-50% + var(--dx) * 0.46 + var(--sway) * 0.65),
-        calc(-50% + var(--dy) * 0.60)
+        calc(-50% + var(--dx) * 0.48 + var(--sway) * 0.92),
+        calc(-50% + var(--spawn-y, 0px) + (var(--dy) - var(--spawn-y, 0px)) * 0.58)
       )
-      rotate(calc(var(--r0) + var(--dr) * 0.64))
+      rotate(calc(var(--r0) + var(--dr) * 0.62))
       scale(calc(var(--s3) * var(--fx)), var(--s3));
-    opacity: calc(var(--op) * 0.38);
+    opacity: calc(var(--op) * 0.24);
   }
-  80% {
+  78% {
     transform: translate(
-        calc(-50% + var(--dx) * 0.76 - var(--sway) * 0.4),
-        calc(-50% + var(--dy) * 0.83)
+        calc(-50% + var(--dx) * 0.78 - var(--sway) * 0.72),
+        calc(-50% + var(--spawn-y, 0px) + (var(--dy) - var(--spawn-y, 0px)) * 0.82)
       )
       rotate(calc(var(--r0) + var(--dr) * 0.86))
       scale(calc(var(--s4) * var(--fx)), var(--s4));
-    opacity: calc(var(--op) * 0.15);
+    opacity: calc(var(--op) * 0.09);
   }
   100% {
     transform: translate(
@@ -380,7 +410,7 @@
 .room-vfx-water-spray {
   animation-name: room-vfx-water-spray;
   animation-timing-function: cubic-bezier(0.2, 0.72, 0.35, 1);
-  filter: brightness(0.95) drop-shadow(0 0 3px rgba(103, 232, 249, 0.25));
+  filter: grayscale(0.95) sepia(0.08) brightness(0.88) contrast(0.92) blur(0.4px);
 }
 
 .room-vfx-water-splash {
@@ -410,7 +440,7 @@
 .room-vfx-water-drop {
   animation-name: room-vfx-water-drop;
   animation-timing-function: linear;
-  filter: brightness(0.96);
+  filter: brightness(0.93) saturate(0.45);
 }
 
 @keyframes room-vfx-steam-jet {
@@ -591,24 +621,34 @@
 }
 
 @keyframes room-vfx-water-drop {
-  0% {
+  0%, 4% {
     transform: translate(var(--ax), var(--ay))
       scale(calc(var(--s0) * var(--fx)), var(--s0));
     opacity: 0;
+    animation-timing-function: ease-out;
   }
-  12% {
+  16% {
+    transform: translate(var(--ax), calc(var(--ay) + 3%))
+      scale(
+        calc((var(--s0) + (var(--s1) - var(--s0)) * 0.35) * var(--fx)),
+        calc(var(--s0) + (var(--s1) - var(--s0)) * 0.35)
+      );
+    opacity: calc(var(--op) * 0.72);
+    animation-timing-function: ease-in-out;
+  }
+  38% {
     transform: translate(var(--ax), calc(var(--ay) + 12%))
       scale(calc(var(--s1) * var(--fx)), var(--s1));
     opacity: var(--op);
-    animation-timing-function: ease-in;
+    animation-timing-function: cubic-bezier(0.45, 0.05, 0.75, 0.45);
   }
-  16% {
+  46% {
     transform: translate(var(--ax), calc(var(--ay) + 28%))
-      scale(calc(var(--s1) * 0.9 * var(--fx)), calc(var(--s1) * 1.12));
+      scale(calc(var(--s1) * 0.9 * var(--fx)), calc(var(--s1) * 1.14));
     opacity: var(--op);
     animation-timing-function: cubic-bezier(0.55, 0.04, 0.85, 0.38);
   }
-  24% {
+  54% {
     transform: translate(
         calc(var(--ax) + var(--dx)),
         calc(var(--ay) + var(--dy))
@@ -616,7 +656,7 @@
       scale(calc(var(--s2) * 0.86 * var(--fx)), calc(var(--s2) * 1.16));
     opacity: var(--op);
   }
-  26% {
+  56% {
     transform: translate(
         calc(var(--ax) + var(--dx)),
         calc(var(--ay) + var(--dy) + 14%)
@@ -635,26 +675,26 @@
 }
 
 @keyframes room-vfx-water-drip-ripple {
-  0%, 23.5% {
+  0%, 53.5% {
     transform: translate(var(--ax), var(--ay))
       rotate(var(--r0))
       scale(calc(var(--s0) * var(--fx)), var(--s0));
     opacity: 0;
   }
-  25.5% {
+  55.5% {
     transform: translate(var(--ax), var(--ay))
       rotate(var(--r0))
       scale(calc((var(--s0) + (var(--s1) - var(--s0)) * 0.35) * var(--fx)), calc(var(--s0) + (var(--s1) - var(--s0)) * 0.35));
     opacity: var(--op);
     animation-timing-function: cubic-bezier(0.18, 0.62, 0.34, 1);
   }
-  44% {
+  75% {
     transform: translate(var(--ax), var(--ay))
       rotate(var(--r0))
       scale(calc(var(--s1) * var(--fx)), var(--s1));
     opacity: calc(var(--op) * 0.65);
   }
-  66%, 100% {
+  97%, 100% {
     transform: translate(var(--ax), var(--ay))
       rotate(var(--r0))
       scale(calc(var(--s2) * var(--fx)), var(--s2));

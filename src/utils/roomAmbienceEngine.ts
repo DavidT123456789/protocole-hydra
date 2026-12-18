@@ -443,7 +443,7 @@ export class RoomAmbienceEngine {
 
   /**
    * SALLE 1 · Station de Pompage
-   * Muffled hydraulic water flow in copper conduits, soft deep pump pulse & steam hiss
+   * Muffled hydraulic water flow in steel conduits, soft deep pump pulse & steam hiss
    * that subside smoothly as valves are stabilized, plus echoing concrete-chamber droplets.
    */
   private buildPumpingRoom(

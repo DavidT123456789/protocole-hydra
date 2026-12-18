@@ -1,13 +1,15 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  computeLiftOffset,
   computePickupOrigin,
+  computeStowDuration,
   computeStowEndScale,
   computeStowStartScale,
   computeStowTrajectory,
   getWorldHiddenItemIds,
   resolveDiscoveryCloseAction,
+  sampleQuadraticBezier,
+  sampleStowFrame,
 } from './pickupChoreography';
 
 describe('pickupChoreography', () => {
@@ -22,30 +24,68 @@ describe('pickupChoreography', () => {
     assert.deepEqual(fallback, { x: 720, y: 396 });
   });
 
-  it('computes lift delta from world origin to floating showcase hero anchor', () => {
-    const delta = computeLiftOffset(
-      { x: 240, y: 630 },
-      { left: 640, top: 200, width: 160, height: 160 }
-    );
-    // Hero center is (720, 280); delta from hero back to origin is (-480, +350)
-    assert.deepEqual(delta, { x: -480, y: 350 });
-  });
-
-  it('computes elevated curved stow trajectory for both bottom-right and top-right docks', () => {
-    const heroRect = { left: 640, top: 200, width: 160, height: 160 };
+  it('computes gentle viewport-safe stow trajectory for both bottom-right and top-right docks', () => {
+    const heroRect = { left: 420, top: 340, width: 224, height: 224 };
     const bottomRightSlot = { left: 1200, top: 820, width: 48, height: 48 };
     const bottomArc = computeStowTrajectory(heroRect, bottomRightSlot);
 
-    assert.equal(bottomArc.startX, 720);
-    assert.equal(bottomArc.startY, 280);
+    assert.equal(bottomArc.startX, 532);
+    assert.equal(bottomArc.startY, 452);
     assert.equal(bottomArc.endX, 1224);
     assert.equal(bottomArc.endY, 844);
-    assert.ok(bottomArc.midY < bottomArc.startY, 'arc apex lifts above start');
+    const chordMidY = (bottomArc.startY + bottomArc.endY) / 2;
+    assert.ok(bottomArc.midY < chordMidY, 'control point bows gently above chord midpoint');
     assert.ok(bottomArc.midX > bottomArc.startX && bottomArc.midX < bottomArc.endX);
 
-    const topRightSlot = { left: 1200, top: 72, width: 48, height: 48 };
+    const topRightSlot = { left: 1200, top: 64, width: 48, height: 48 };
     const topArc = computeStowTrajectory(heroRect, topRightSlot);
-    assert.ok(topArc.midY < topArc.endY, 'top-right arc still curves above the higher endpoint');
+    assert.ok(topArc.midY >= 36, 'top-right dock control point never clips above viewport');
+    assert.ok(topArc.midX > topArc.startX && topArc.midX < topArc.endX);
+  });
+
+  it('samples a single continuous quadratic Bézier flight with monotonic horizontal progress and zero mid-flight stall', () => {
+    const heroRect = { left: 420, top: 340, width: 224, height: 224 };
+    const bottomRightSlot = { left: 1200, top: 820, width: 48, height: 48 };
+    const arc = computeStowTrajectory(heroRect, bottomRightSlot);
+
+    const start = sampleStowFrame(arc, 1.5, 0.28, 0);
+    const mid = sampleStowFrame(arc, 1.5, 0.28, 0.5);
+    const end = sampleStowFrame(arc, 1.5, 0.28, 1);
+
+    assert.equal(start.x, arc.startX);
+    assert.equal(start.y, arc.startY);
+    assert.equal(start.scale, 1.5);
+    assert.equal(start.rotateDeg, 0);
+
+    assert.equal(end.x, arc.endX);
+    assert.equal(end.y, arc.endY);
+    assert.equal(end.scale, 0.28);
+    assert.ok(Math.abs(end.rotateDeg) < 1e-9);
+
+    // Midpoint stays strictly between endpoints horizontally and curves smoothly above the chord
+    assert.ok(mid.x > start.x && mid.x < end.x);
+    assert.ok(mid.y < (start.y + end.y) / 2);
+    assert.ok(mid.scale < start.scale && mid.scale > end.scale);
+
+    // Consecutive samples keep smooth positive speed (never halting mid-flight)
+    let prev = sampleQuadraticBezier(arc, 0);
+    for (let i = 1; i <= 10; i += 1) {
+      const curr = sampleQuadraticBezier(arc, i / 10);
+      const stepDist = Math.hypot(curr.x - prev.x, curr.y - prev.y);
+      assert.ok(stepDist > 40, `step ${i} maintains continuous forward motion`);
+      prev = curr;
+    }
+
+    const shortDuration = computeStowDuration({
+      startX: 100,
+      startY: 100,
+      midX: 150,
+      midY: 80,
+      endX: 200,
+      endY: 100,
+    });
+    const longDuration = computeStowDuration(arc);
+    assert.ok(shortDuration >= 0.34 && shortDuration <= longDuration && longDuration <= 0.46);
   });
 
   it('matches stow start and end scales accurately for seamless visual handoff', () => {
@@ -54,6 +94,12 @@ describe('pickupChoreography', () => {
       128
     );
     assert.equal(startScale, 1.25);
+
+    const desktopHeroScale = computeStowStartScale(
+      { left: 420, top: 260, width: 256, height: 256 },
+      128
+    );
+    assert.equal(desktopHeroScale, 2);
 
     const endScale = computeStowEndScale(
       { left: 1200, top: 820, width: 48, height: 48 },

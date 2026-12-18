@@ -207,7 +207,7 @@ export function clampDoserMl(
 
 /**
  * Computes the calibrated fill percentage (0..100) for the vertical mL laboratory pipette.
- * Keeps tiny positive readings (e.g. 1 mL) visibly legible above the bottom brass collar
+ * Keeps tiny positive readings (e.g. 1 mL) visibly legible above the bottom steel collar
  * and clamps values above the visible scale (default 30 mL) cleanly to 100%.
  */
 export function computePipetteFillPct(

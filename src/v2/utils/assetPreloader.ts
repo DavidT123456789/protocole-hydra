@@ -39,6 +39,7 @@ const HYDRA_SYNCED_PORTRAIT = '/v2/characters/hydra-synced.webp';
 
 const ACT1_BEZEL_AND_MAP_ASSETS: readonly string[] = [
   '/v2/instruments/console-tablet-frame.webp?v=5',
+  '/v2/instruments/console-valves-frame.webp',
   '/v2/instruments/console-holotable-slate-4x3.webp',
   '/v2/instruments/holo-city-map.webp',
   '/v2/instruments/level1-batch-grid.webp',
@@ -51,9 +52,9 @@ const LEVEL2_INSTRUMENT_ASSETS: readonly string[] = [
   '/v2/instruments/flowmeter-inline.webp',
   '/v2/instruments/pipe-elbow.webp',
   '/v2/instruments/pipe-endcap.webp',
-  '/v2/instruments/pipe-flange.webp',
   '/v2/instruments/pipe-glass-h.webp',
   '/v2/instruments/pipe-glass-v.webp',
+  '/v2/instruments/pipe-tee.webp',
   '/v2/instruments/valve-wheel.webp',
 ];
 
@@ -180,7 +181,6 @@ export function getRoomAssetUrls(room: RoomConfig, phase: RoomAssetPhase = 'all'
     }
     if (room.interactiveContainers) {
       for (const container of room.interactiveContainers) {
-        if (container.closedFrontSrc) urls.add(container.closedFrontSrc);
         if (container.openPlaneSrc) urls.add(container.openPlaneSrc);
       }
     }

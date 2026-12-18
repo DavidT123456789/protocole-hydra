@@ -123,16 +123,16 @@ export default function WaterColumnGauge({
 
       {/* Physical Glass Cylinder + Pixel-Aligned Side Scale */}
       <div className="relative flex items-stretch gap-1.5 shrink-0">
-        {/* Glass Column Shell (exact aspect ratio 334/768 matching trimmed WebP) */}
+        {/* Glass Column Shell (exact aspect ratio 624/2105 matching trimmed WebP) */}
         <div
-          className={`relative aspect-[334/768] shrink-0 select-none ${
-            compact ? 'w-[70px] md:w-[74px]' : 'w-[74px] md:w-[82px]'
+          className={`relative aspect-[624/2105] shrink-0 select-none ${
+            compact ? 'w-[52px] md:w-[56px]' : 'w-[56px] md:w-[62px]'
           }`}
         >
-          {/* Interior Glass Chamber (measured exact interior: left 25%, width 50%, top 15.8%, bottom 22%) */}
+          {/* Interior Glass Chamber (measured exact interior: left 26%, width 48%, top 26.7%, bottom 17.6%) */}
           <div
             aria-hidden="true"
-            className="absolute left-[25%] w-[50%] top-[15.8%] bottom-[22%] bg-[#070d16]/90 overflow-hidden shadow-[inset_0_2px_10px_rgba(0,0,0,0.85)]"
+            className="absolute left-[26%] w-[48%] top-[26.7%] bottom-[17.6%] bg-[#070d16]/90 overflow-hidden shadow-[inset_0_2px_10px_rgba(0,0,0,0.85)]"
           >
             {/* Subtle vertical glass sheen behind fluid */}
             <div className="pointer-events-none absolute inset-y-0 left-1 w-1 bg-white/[0.06]" />
@@ -169,7 +169,7 @@ export default function WaterColumnGauge({
             </motion.div>
           </div>
 
-          {/* Hand-drawn industrial brass/steel/glass asset layered OVER liquid so real glass highlights shine through */}
+          {/* Hand-drawn stainless steel & borosilicate glass asset layered OVER liquid so real glass highlights shine through */}
           <img
             src={WATER_COLUMN_IMG_SRC}
             alt=""
@@ -179,9 +179,9 @@ export default function WaterColumnGauge({
           />
         </div>
 
-        {/* Side Scale aligned 1:1 to the exact glass chamber (top 15.8%, bottom 22%) */}
+        {/* Side Scale aligned 1:1 to the exact glass chamber (top 26.7%, bottom 17.6%) */}
         <div className="relative w-[54px] shrink-0 text-[10px] font-mono tabular-nums">
-          <div className="absolute inset-x-0 top-[15.8%] bottom-[22%]">
+          <div className="absolute inset-x-0 top-[26.7%] bottom-[17.6%]">
             {ticks.map((tick) => {
               const pct = computeThresholdPositionPct(tick.value, maxLiters);
               const colorClass =

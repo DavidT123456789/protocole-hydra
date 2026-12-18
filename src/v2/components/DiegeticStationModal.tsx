@@ -715,7 +715,7 @@ export default function DiegeticStationModal({
             style.illustratedBezel
               ? `rounded-t-xl sm:rounded-t-2xl lg:rounded-t-[6px] ${
                   variant === 'holotable'
-                    ? 'lg:px-11 lg:py-2 lg:bg-transparent lg:[background-image:none] lg:border-cyan-400/15'
+                    ? "lg:px-[104px] lg:py-2 lg:bg-transparent lg:[background-image:none] lg:border-b-0 relative lg:after:content-[''] lg:after:absolute lg:after:bottom-0 lg:after:inset-x-16 lg:after:h-px lg:after:bg-cyan-400/18"
                     : 'lg:px-4 lg:py-2 lg:bg-black/25 lg:border-white/[0.09] bd-header-strip'
                 } ${style.headerBg}`
               : `rounded-t-xl sm:rounded-t-2xl bd-header-strip ${style.headerBg}`
@@ -1148,7 +1148,7 @@ export default function DiegeticStationModal({
         {/* Fixed-Geometry Terminal Viewport: Real-Sized Exercise + Absolute Lock-Screen Overlay (0px resize) */}
         <div
           data-testid="station-viewport-scroll"
-          className="flex-1 min-h-0 overflow-y-auto overscroll-contain rounded-b-xl sm:rounded-b-2xl lg:rounded-b-[6px]"
+          className="flex-1 min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain rounded-b-xl sm:rounded-b-2xl lg:rounded-b-[6px]"
         >
           <div className="relative min-h-[380px] lg:min-h-full flex flex-col">
             {/* Layer 1: Underlying Exercise Workspace (Dictates exact final chassis dimensions -> 0px resize jump) */}

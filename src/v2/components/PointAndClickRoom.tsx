@@ -36,13 +36,13 @@ import {
   getRoomVisualStage,
 } from '../data/roomRules';
 import {
+  DEFAULT_FLIGHT_BOX_SIZE,
   computePickupOrigin,
   computeStowEndScale,
   computeStowStartScale,
   computeStowTrajectory,
   getWorldHiddenItemIds,
   resolveDiscoveryCloseAction,
-  type Point2D,
   type RectBounds,
 } from '../utils/pickupChoreography';
 import {
@@ -146,7 +146,6 @@ export default function PointAndClickRoom({
   const [showcaseSession, setShowcaseSession] = useState<{
     item: InventoryItem;
     mode: ShowcaseMode;
-    origin: Point2D | null;
   } | null>(null);
   const [naiaOverride, setNaiaOverride] = useState<{
     emotion: NaiaPortraitEmotion;
@@ -881,8 +880,8 @@ export default function PointAndClickRoom({
           height: rawTargetRect.height,
         };
         const arc = computeStowTrajectory(startRect, targetRect);
-        const startScale = computeStowStartScale(startRect, 128);
-        const endScale = computeStowEndScale(targetRect, 128);
+        const startScale = computeStowStartScale(startRect, DEFAULT_FLIGHT_BOX_SIZE);
+        const endScale = computeStowEndScale(targetRect, DEFAULT_FLIGHT_BOX_SIZE);
 
         soundManager.playClick();
         pendingCommitIdsRef.current.add(item.id);
@@ -942,7 +941,6 @@ export default function PointAndClickRoom({
         setShowcaseSession({
           item,
           mode: 'discovery',
-          origin,
         });
       } else {
         soundManager.playClick();
@@ -950,7 +948,6 @@ export default function PointAndClickRoom({
         setShowcaseSession({
           item,
           mode: 'inspect',
-          origin: null,
         });
       }
       return;
@@ -1384,7 +1381,6 @@ export default function PointAndClickRoom({
                 setShowcaseSession({
                   item,
                   mode: 'inspect',
-                  origin: null,
                 });
               }}
               tooltipPlacement={room.dockPosition === 'top-right' ? 'bottom' : 'top'}
@@ -1398,7 +1394,6 @@ export default function PointAndClickRoom({
       <ItemInspectionShowcase
         item={showcaseSession?.item ?? null}
         mode={showcaseSession?.mode ?? 'inspect'}
-        origin={showcaseSession?.origin ?? null}
         isMuted={isMuted}
         onClose={handleCloseShowcase}
       />
@@ -1442,7 +1437,6 @@ export default function PointAndClickRoom({
               setShowcaseSession({
                 item,
                 mode: 'inspect',
-                origin: null,
               });
             }}
             isSolved={isActivePuzzleSolved}

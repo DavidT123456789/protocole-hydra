@@ -26,8 +26,8 @@ import {
   LayerSceneProps,
   MULTI_PLANE_MAX_SHIFT_X,
   MULTI_PLANE_MAX_SHIFT_Y,
-  getPropHoverFilter,
 } from './SceneStageHotspots';
+import { LayerInteractiveContainers } from './LayerInteractiveContainers';
 
 export interface DepthPlaneContainerProps {
   plane: RoomDepthPlane;
@@ -352,157 +352,21 @@ export function DepthPlaneContainer({
       })}
 
       {/* Interactive Openable Scene Containers (e.g., Desk Drawer) Welded to this Depth Plane */}
-      {planeContainers.map((container) => {
-        const isOpen = openContainerSet.has(container.id);
-        const hasUncollectedItem = container.containedItemIds.some(
-          (id) => !collectedSet.has(id)
-        );
-        const isHovered = hoveredId === container.id;
-        const isCueActive =
-          !isOpen &&
-          hasUncollectedItem &&
-          (highlightedHotspotId === container.id ||
-            persistentScannedContainerSet.has(container.id) ||
-            scannerActive);
-        const isPeeking = !isOpen && (isHovered || isCueActive);
-        const frontFilter =
-          !isOpen && (isHovered || isCueActive)
-            ? getPropHoverFilter('neutral', isCueActive, isHovered)
-            : 'none';
-        const hitbox = !isOpen
-          ? container.closedHitbox
-          : hasUncollectedItem
-          ? container.openWithItemHitbox
-          : container.openEmptyHitbox;
-
-        return (
-          <React.Fragment key={`container-${container.id}`}>
-            {/* Dark interior recess revealed behind the sliding drawer front on hover-peek */}
-            <div
-              aria-hidden="true"
-              style={{
-                clipPath: container.recessClipPath,
-                WebkitClipPath: container.recessClipPath,
-                opacity: isPeeking ? 1 : 0,
-                transition: prefersReducedMotion
-                  ? 'none'
-                  : 'opacity 160ms cubic-bezier(0.16, 1, 0.3, 1)',
-              }}
-              className="absolute inset-0 pointer-events-none select-none z-[11] bg-gradient-to-br from-slate-950 via-slate-900/95 to-slate-950"
-            >
-              {hasUncollectedItem && (
-                <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_33%_92%,rgba(34,211,238,0.28)_0%,transparent_18%)]" />
-              )}
-            </div>
-
-            {/* Full Open Container Plane Visual */}
-            <motion.img
-              data-container-open-visual={container.id}
-              src={container.openPlaneSrc}
-              alt=""
-              aria-hidden="true"
-              draggable={false}
-              decoding="async"
-              initial={false}
-              animate={{ opacity: isOpen ? 1 : 0 }}
-              transition={{
-                duration: prefersReducedMotion ? 0 : 0.2,
-                ease: EASE_OUT_EXPO,
-              }}
-              className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none z-[12]"
-            />
-
-            {/* Sliding Closed Front Face (slides outward on hover-peek along perspective rail) */}
-            <motion.img
-              data-container-front-visual={container.id}
-              src={container.closedFrontSrc}
-              alt=""
-              aria-hidden="true"
-              draggable={false}
-              decoding="async"
-              initial={false}
-              animate={
-                isOpen
-                  ? {
-                      x: `${container.peekShiftPct.x * 2.15}%`,
-                      y: `${container.peekShiftPct.y * 2.15}%`,
-                      opacity: 0,
-                    }
-                  : isPeeking
-                  ? {
-                      x: prefersReducedMotion ? '0%' : `${container.peekShiftPct.x}%`,
-                      y: prefersReducedMotion ? '0%' : `${container.peekShiftPct.y}%`,
-                      opacity: 1,
-                    }
-                  : {
-                      x: '0%',
-                      y: '0%',
-                      opacity: 0,
-                    }
-              }
-              transition={
-                prefersReducedMotion
-                  ? { duration: 0 }
-                  : isOpen
-                  ? { duration: 0.18, ease: EASE_OUT_EXPO }
-                  : isPeeking
-                  ? {
-                      x: { duration: 0.18, ease: EASE_OUT_EXPO },
-                      y: { duration: 0.18, ease: EASE_OUT_EXPO },
-                      opacity: { duration: 0.05, ease: 'easeOut' },
-                    }
-                  : {
-                      x: { duration: 0.16, ease: EASE_OUT_EXPO },
-                      y: { duration: 0.16, ease: EASE_OUT_EXPO },
-                      opacity: { duration: 0.08, delay: 0.1, ease: 'easeIn' },
-                    }
-              }
-              style={{
-                filter: frontFilter,
-                transition: 'filter 180ms cubic-bezier(0.16, 1, 0.3, 1)',
-              }}
-              className={`absolute inset-0 w-full h-full object-cover pointer-events-none select-none z-[13] ${
-                isCueActive && !isHovered && !prefersReducedMotion ? 'animate-pulse' : ''
-              }`}
-            />
-
-            {/* Interactive Toggle Button for Drawer Open / Close */}
-            <button
-              type="button"
-              data-container-id={container.id}
-              data-container-open={isOpen ? 'true' : 'false'}
-              aria-expanded={isOpen}
-              aria-label={`${container.label} (${
-                isOpen ? container.openSubtitle : container.closedSubtitle
-              })`}
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggleContainer?.(container.id);
-              }}
-              onMouseEnter={() => {
-                setHoveredId(container.id);
-                soundManager.playHotspotHover();
-              }}
-              onMouseLeave={() => {
-                setHoveredId(null);
-              }}
-              onFocus={() => setHoveredId(container.id)}
-              onBlur={() => setHoveredId(null)}
-              style={{
-                left: `${hitbox.x}%`,
-                top: `${hitbox.y}%`,
-                width: `${hitbox.width}%`,
-                height: `${hitbox.height}%`,
-              }}
-              className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 rounded-xl cursor-pointer z-20 transition-[box-shadow,background-color] duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/80 ${
-                isOpen && isHovered
-                  ? 'bg-cyan-400/[0.08] ring-1 ring-cyan-300/45'
-                  : 'bg-transparent'
-              }`}
-            />
-          </React.Fragment>
-        );
-      })}
+      <LayerInteractiveContainers
+        containers={planeContainers}
+        openContainerSet={openContainerSet}
+        collectedSet={collectedSet}
+        hoveredId={hoveredId}
+        setHoveredId={setHoveredId}
+        highlightedHotspotId={highlightedHotspotId}
+        persistentScannedContainerSet={persistentScannedContainerSet}
+        scannerActive={scannerActive}
+        stage={stage}
+        maxStage={maxStage}
+        isFullyStabilized={isFullyStabilized}
+        prefersReducedMotion={prefersReducedMotion}
+        onToggleContainer={onToggleContainer}
+      />
 
       {/* Inverted Collectible Scene Props Welded to this Depth Plane */}
       <LayerSceneProps
@@ -661,12 +525,12 @@ export function DepthPlaneContainer({
                     <stop offset="100%" stopColor="#10b981" stopOpacity="0" />
                   </radialGradient>
                 </defs>
-                <g transform="translate(10.5 52.1) rotate(-12.2)">
+                <g transform="translate(13.0 50.0) rotate(-10.6)">
                   <ellipse
                     cx="0"
                     cy="0"
-                    rx="6.9"
-                    ry="1.95"
+                    rx="7.6"
+                    ry="2.1"
                     fill={`url(#${deskGlowAlertId})`}
                     className={`${glowTransitionClass} ${
                       screenState === 'alert' ? 'opacity-100' : 'opacity-0'

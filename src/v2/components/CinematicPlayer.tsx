@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { ChevronLeft, ChevronRight, FastForward, ArrowRight, Volume2, VolumeX, ArrowLeft } from 'lucide-react';
 import type { CinematicSlide, RoomAmbienceMode } from '../types';
@@ -11,10 +11,17 @@ import { EASE_OUT_EXPO } from '../../utils/motion';
 import { UI_BUTTONS } from '../../utils/uiTheme';
 import {
   getCinematicAssetUrls,
+  isImageDecoded,
   pinActiveImageUrls,
   preloadImageUrls,
 } from '../utils/assetPreloader';
-import { clampSlideIndex, resolveCinematicStep } from '../utils/cinematicNavigation';
+import {
+  clampSlideIndex,
+  resolveCinematicStackTarget,
+  resolveCinematicStep,
+  settleCinematicStack,
+  type CinematicSlideStack,
+} from '../utils/cinematicNavigation';
 
 interface CinematicPlayerProps {
   title: string;
@@ -65,7 +72,12 @@ export default function CinematicPlayer({
   const indexRef = useRef(0);
   const completedRef = useRef(false);
   const [imgErrors, setImgErrors] = useState<Record<string, boolean>>({});
+  const [readyUrls, setReadyUrls] = useState<Record<string, boolean>>({});
+  const decodingUrlsRef = useRef<Set<string>>(new Set());
   const [portraitErrors, setPortraitErrors] = useState<Record<string, boolean>>({});
+  const [slideStack, setSlideStack] = useState<CinematicSlideStack | null>(() =>
+    slides[0] ? { baseSlideId: slides[0].id, incomingSlideId: null } : null
+  );
   const { speechAvailable, isSpeaking, stopSpeech, toggleSpeech } = useNaiaSpeech(isMuted);
   const [isTabHidden, setIsTabHidden] = useState(
     () => typeof document !== 'undefined' && document.hidden
@@ -78,11 +90,61 @@ export default function CinematicPlayer({
   const currentSlide = safeIndex >= 0 ? slides[safeIndex] : undefined;
   const isLast = safeIndex >= slides.length - 1;
 
+  const slidesById = useMemo(() => {
+    const map = new Map<string, CinematicSlide>();
+    for (const slide of slides) {
+      map.set(slide.id, slide);
+    }
+    return map;
+  }, [slides]);
+
+  const validSlideIds = useMemo(() => new Set(slidesById.keys()), [slidesById]);
+
+  const markSrcReady = useCallback((url: string, imgEl?: HTMLImageElement | null) => {
+    if (!url || decodingUrlsRef.current.has(url)) return;
+    decodingUrlsRef.current.add(url);
+    const finish = () => {
+      decodingUrlsRef.current.delete(url);
+      setReadyUrls((prev) => (prev[url] ? prev : { ...prev, [url]: true }));
+    };
+    if (imgEl && typeof imgEl.decode === 'function') {
+      imgEl.decode().then(finish).catch(finish);
+    } else {
+      finish();
+    }
+  }, []);
+
+  const isUrlReady = useCallback(
+    (url: string) => Boolean(readyUrls[url]) || isImageDecoded(url),
+    [readyUrls]
+  );
+
+  const isSlideReady = useCallback(
+    (slide: CinematicSlide) => {
+      if (slide.layers && slide.layers.length > 0 && !imgErrors[slide.id]) {
+        return slide.layers.every((layer) => isUrlReady(layer.src));
+      }
+      const src =
+        imgErrors[slide.id] && slide.fallbackImageUrl
+          ? slide.fallbackImageUrl
+          : slide.imageUrl;
+      return isUrlReady(src);
+    },
+    [imgErrors, isUrlReady]
+  );
+
   useEffect(() => {
     completedRef.current = false;
     indexRef.current = 0;
     setIndex(0);
+    setSlideStack(slides[0] ? { baseSlideId: slides[0].id, incomingSlideId: null } : null);
   }, [slides]);
+
+  useEffect(() => {
+    setSlideStack((prev) =>
+      resolveCinematicStackTarget(prev, currentSlide?.id ?? null, validSlideIds)
+    );
+  }, [currentSlide?.id, validSlideIds]);
 
   useEffect(() => {
     stopSpeech();
@@ -191,20 +253,28 @@ export default function CinematicPlayer({
   }, []);
 
   useEffect(() => {
-    // Pin current + upcoming slide in bounded LRU pool and pre-decode smoothly
+    // Pin all slides of this cinematic (3-4 frames) and pre-decode current + next at high priority
     const currentAssets = currentSlide ? getCinematicAssetUrls([currentSlide]) : [];
     const nextSlide = safeIndex >= 0 ? slides[safeIndex + 1] : undefined;
     const nextAssets = nextSlide ? getCinematicAssetUrls([nextSlide]) : [];
-    const lookaheadSlide = safeIndex >= 0 ? slides[safeIndex + 2] : undefined;
-    const lookaheadAssets = lookaheadSlide ? getCinematicAssetUrls([lookaheadSlide]) : [];
+    const remainingSlides = slides.filter(
+      (_, idx) => idx !== safeIndex && idx !== safeIndex + 1
+    );
+    const remainingAssets = getCinematicAssetUrls(remainingSlides);
 
-    pinActiveImageUrls([...currentAssets, ...nextAssets, ...(nextRoomAssets ?? [])]);
+    pinActiveImageUrls([
+      ...currentAssets,
+      ...nextAssets,
+      ...remainingAssets,
+      ...(nextRoomAssets ?? []),
+    ]);
 
-    if (nextAssets.length > 0) {
-      preloadImageUrls(nextAssets, 'high');
+    const highAssets = [...currentAssets, ...nextAssets];
+    if (highAssets.length > 0) {
+      preloadImageUrls(highAssets, 'high');
     }
-    if (lookaheadAssets.length > 0) {
-      preloadImageUrls(lookaheadAssets, 'normal');
+    if (remainingAssets.length > 0) {
+      preloadImageUrls(remainingAssets, 'normal');
     }
 
     if (nextRoomAssets && nextRoomAssets.length > 0) {
@@ -240,13 +310,32 @@ export default function CinematicPlayer({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [handlePrev, handleNext, handleSkip]);
 
+  const effectiveStack =
+    resolveCinematicStackTarget(slideStack, currentSlide?.id ?? null, validSlideIds);
+  const incomingSlideObj = effectiveStack?.incomingSlideId
+    ? slidesById.get(effectiveStack.incomingSlideId) ?? null
+    : null;
+  const incomingSlideReady = incomingSlideObj ? isSlideReady(incomingSlideObj) : false;
+
+  useEffect(() => {
+    if (prefersReducedMotion && incomingSlideObj && incomingSlideReady) {
+      setSlideStack((prev) => settleCinematicStack(prev, incomingSlideObj.id));
+    }
+  }, [prefersReducedMotion, incomingSlideObj, incomingSlideReady]);
+
   if (!currentSlide) return null;
 
-  const cam = CAMERA_ANIMATIONS[currentSlide.camera];
-  const activeImageSrc =
-    imgErrors[currentSlide.id] && currentSlide.fallbackImageUrl
-      ? currentSlide.fallbackImageUrl
-      : currentSlide.imageUrl;
+  const renderedSlides: Array<{ slide: CinematicSlide; isIncoming: boolean }> = [];
+  const baseSlideObj = effectiveStack ? slidesById.get(effectiveStack.baseSlideId) : undefined;
+  if (baseSlideObj) {
+    renderedSlides.push({ slide: baseSlideObj, isIncoming: false });
+  }
+  if (incomingSlideObj && incomingSlideObj.id !== baseSlideObj?.id) {
+    renderedSlides.push({ slide: incomingSlideObj, isIncoming: true });
+  }
+  if (renderedSlides.length === 0) {
+    renderedSlides.push({ slide: currentSlide, isIncoming: false });
+  }
 
   const isHydra = currentSlide.speaker === 'hydra';
   const isHydraSynced = isHydra && currentSlide.hydraTone === 'synced';
@@ -283,91 +372,136 @@ export default function CinematicPlayer({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-[70] bg-slate-950 flex flex-col justify-between overflow-hidden select-none"
+      className="fixed inset-0 z-[70] bg-[#05070b] flex flex-col justify-between overflow-hidden select-none"
     >
-      {/* Fullscreen Animated Storyboard Frame */}
-      <div className="absolute inset-0 overflow-hidden bg-slate-950">
-        <AnimatePresence initial={false}>
-          <motion.div
-            key={currentSlide.id}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.35, ease: EASE_OUT_EXPO }}
-            className="absolute inset-0 flex items-center justify-center"
-          >
-            {currentSlide.layers && currentSlide.layers.length > 0 && !imgErrors[currentSlide.id] ? (
-              currentSlide.layers.map((layer) => {
-                const initX = Number.parseFloat(cam.initial.x) * layer.depth;
-                const initY = Number.parseFloat(cam.initial.y) * layer.depth;
-                const animX = Number.parseFloat(cam.animate.x) * layer.depth;
-                const animY = Number.parseFloat(cam.animate.y) * layer.depth;
-                const baseScale = layer.scale ?? 1.04;
-                const initScale = baseScale + (cam.initial.scale - 1) * layer.depth;
-                const animScale = baseScale + (cam.animate.scale - 1) * layer.depth;
+      {/* Fullscreen Animated Storyboard Frame (opaque base + decode-gated crossfade on top) */}
+      <div className="absolute inset-0 z-0 isolate overflow-hidden bg-[#05070b]">
+        {renderedSlides.map(({ slide, isIncoming }) => {
+          const cam = CAMERA_ANIMATIONS[slide.camera];
+          const useFallback = Boolean(imgErrors[slide.id] && slide.fallbackImageUrl);
+          const slideImageSrc = useFallback && slide.fallbackImageUrl ? slide.fallbackImageUrl : slide.imageUrl;
+          const slideReady = isSlideReady(slide);
 
-                return (
-                  <motion.img
-                    key={layer.id}
-                    src={layer.src}
-                    alt=""
-                    aria-hidden="true"
-                    draggable={false}
-                    decoding="async"
-                    fetchPriority="high"
-                    onError={() =>
-                      setImgErrors((prev) => ({ ...prev, [currentSlide.id]: true }))
-                    }
-                    initial={
-                      prefersReducedMotion
-                        ? false
-                        : {
-                            scale: initScale,
-                            x: `${initX.toFixed(2)}%`,
-                            y: `${initY.toFixed(2)}%`,
-                          }
-                    }
-                    animate={
-                      prefersReducedMotion
-                        ? { scale: 1, x: '0%', y: '0%' }
-                        : {
-                            scale: animScale,
-                            x: `${animX.toFixed(2)}%`,
-                            y: `${animY.toFixed(2)}%`,
-                          }
-                    }
-                    transition={{ duration: 9, ease: 'easeOut' }}
-                    style={{ opacity: layer.opacity ?? 1 }}
-                    className={`absolute inset-0 w-full h-full object-cover object-center ${layer.className ?? ''}`}
-                  />
-                );
-              })
-            ) : (
-              <motion.img
-                src={activeImageSrc}
-                alt=""
-                aria-hidden="true"
-                decoding="async"
-                fetchPriority="high"
-                onError={() =>
-                  setImgErrors((prev) => ({ ...prev, [currentSlide.id]: true }))
+          return (
+            <motion.div
+              key={slide.id}
+              initial={isIncoming ? { opacity: 0 } : false}
+              animate={{ opacity: isIncoming ? (slideReady ? 1 : 0) : 1 }}
+              transition={{
+                duration: prefersReducedMotion || !isIncoming ? 0 : 0.35,
+                ease: EASE_OUT_EXPO,
+              }}
+              onAnimationComplete={() => {
+                if (isIncoming && slideReady) {
+                  setSlideStack((prev) => settleCinematicStack(prev, slide.id));
                 }
-                initial={prefersReducedMotion ? false : cam.initial}
-                animate={prefersReducedMotion ? { scale: 1 } : cam.animate}
-                transition={{ duration: 9, ease: 'easeOut' }}
-                className="w-full h-full object-cover object-center"
-              />
-            )}
-          </motion.div>
-        </AnimatePresence>
+              }}
+              className={`absolute inset-0 flex items-center justify-center ${
+                isIncoming ? 'z-10' : 'z-0'
+              }`}
+            >
+              {slide.layers && slide.layers.length > 0 && !imgErrors[slide.id] ? (
+                slide.layers.map((layer) => {
+                  const initX = Number.parseFloat(cam.initial.x) * layer.depth;
+                  const initY = Number.parseFloat(cam.initial.y) * layer.depth;
+                  const animX = Number.parseFloat(cam.animate.x) * layer.depth;
+                  const animY = Number.parseFloat(cam.animate.y) * layer.depth;
+                  const baseScale = layer.scale ?? 1.04;
+                  const initScale = baseScale + (cam.initial.scale - 1) * layer.depth;
+                  const animScale = baseScale + (cam.animate.scale - 1) * layer.depth;
 
-        {/* Cinematic Vignettes & Letterbox Gradients */}
-        <div className="absolute inset-0 bg-gradient-to-b from-slate-950/85 via-transparent to-slate-950/95 pointer-events-none" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,rgba(2,6,23,0.65)_100%)] pointer-events-none" />
+                  return (
+                    <motion.img
+                      key={layer.id}
+                      ref={(el) => {
+                        if (el && el.complete && el.naturalWidth > 0 && !readyUrls[layer.src]) {
+                          markSrcReady(layer.src, el);
+                        }
+                      }}
+                      src={layer.src}
+                      alt=""
+                      aria-hidden="true"
+                      draggable={false}
+                      decoding="async"
+                      fetchPriority="high"
+                      onLoad={(e) => markSrcReady(layer.src, e.currentTarget)}
+                      onError={() => {
+                        setImgErrors((prev) => ({ ...prev, [slide.id]: true }));
+                        markSrcReady(layer.src);
+                      }}
+                      initial={
+                        prefersReducedMotion
+                          ? false
+                          : {
+                              scale: initScale,
+                              x: `${initX.toFixed(2)}%`,
+                              y: `${initY.toFixed(2)}%`,
+                            }
+                      }
+                      animate={
+                        prefersReducedMotion
+                          ? { scale: 1, x: '0%', y: '0%' }
+                          : isIncoming && !slideReady
+                          ? {
+                              scale: initScale,
+                              x: `${initX.toFixed(2)}%`,
+                              y: `${initY.toFixed(2)}%`,
+                            }
+                          : {
+                              scale: animScale,
+                              x: `${animX.toFixed(2)}%`,
+                              y: `${animY.toFixed(2)}%`,
+                            }
+                      }
+                      transition={{ duration: 9, ease: 'easeOut' }}
+                      style={{ opacity: layer.opacity ?? 1 }}
+                      className={`absolute inset-0 w-full h-full object-cover object-center ${layer.className ?? ''}`}
+                    />
+                  );
+                })
+              ) : (
+                <motion.img
+                  ref={(el) => {
+                    if (el && el.complete && el.naturalWidth > 0 && !readyUrls[slideImageSrc]) {
+                      markSrcReady(slideImageSrc, el);
+                    }
+                  }}
+                  src={slideImageSrc}
+                  alt=""
+                  aria-hidden="true"
+                  decoding="async"
+                  fetchPriority="high"
+                  onLoad={(e) => markSrcReady(slideImageSrc, e.currentTarget)}
+                  onError={() => {
+                    if (!imgErrors[slide.id] && slide.fallbackImageUrl) {
+                      setImgErrors((prev) => ({ ...prev, [slide.id]: true }));
+                    } else {
+                      markSrcReady(slideImageSrc);
+                    }
+                  }}
+                  initial={prefersReducedMotion ? false : cam.initial}
+                  animate={
+                    prefersReducedMotion
+                      ? { scale: 1 }
+                      : isIncoming && !slideReady
+                      ? cam.initial
+                      : cam.animate
+                  }
+                  transition={{ duration: 9, ease: 'easeOut' }}
+                  className="w-full h-full object-cover object-center"
+                />
+              )}
+            </motion.div>
+          );
+        })}
+
+        {/* Neutral Edge Scrims (preserve full luminance & colorimetry of 4K DA 2 artwork) */}
+        <div className="absolute inset-x-0 top-0 z-20 h-28 bg-gradient-to-b from-[#05070b]/72 via-[#05070b]/28 to-transparent pointer-events-none" />
+        <div className="absolute inset-x-0 bottom-0 z-20 h-[30%] bg-gradient-to-t from-[#05070b]/80 via-[#05070b]/28 to-transparent pointer-events-none" />
       </div>
 
       {/* Top Bar */}
-      <header className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-4 sm:pt-5 flex items-center justify-between gap-3">
+      <header className="relative z-20 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-4 sm:pt-5 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           {onBack && (
             <button
@@ -376,25 +510,25 @@ export default function CinematicPlayer({
                 soundManager.playClick();
                 onBack();
               }}
-              className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white bg-slate-950/35 hover:bg-slate-950/65 border border-white/[0.08] hover:border-white/[0.18] backdrop-blur-md transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-medium text-slate-200 hover:text-white bg-[#05070b]/55 hover:bg-[#05070b]/80 border border-white/[0.12] hover:border-white/[0.22] backdrop-blur-md transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Retour</span>
             </button>
           )}
           <div className="min-w-0">
-            <p className="text-[10px] sm:text-[11px] font-mono uppercase tracking-[0.2em] text-cyan-300/90 truncate">
+            <p className="text-[10px] sm:text-[11px] font-mono uppercase tracking-[0.2em] text-cyan-300 truncate drop-shadow-[0_1px_8px_rgba(0,0,0,0.85)]">
               {title}
             </p>
             {subtitle && (
-              <p className="text-xs text-slate-400 truncate hidden sm:block">{subtitle}</p>
+              <p className="text-xs text-slate-200/85 truncate hidden sm:block drop-shadow-[0_1px_8px_rgba(0,0,0,0.85)]">{subtitle}</p>
             )}
           </div>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
           {/* Slide Progress Indicators (clickable to revisit any slide) */}
-          <div className="hidden sm:flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-slate-950/35 border border-white/[0.08] backdrop-blur-md">
+          <div className="hidden sm:flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-[#05070b]/55 border border-white/[0.12] backdrop-blur-md">
             {slides.map((s, idx) => (
               <button
                 key={s.id}
@@ -407,11 +541,11 @@ export default function CinematicPlayer({
                     ? 'w-5 bg-cyan-400'
                     : idx < safeIndex
                     ? 'w-2 bg-emerald-400/75 hover:bg-emerald-300'
-                    : 'w-2 bg-white/20 hover:bg-white/40'
+                    : 'w-2 bg-white/25 hover:bg-white/45'
                 }`}
               />
             ))}
-            <span className="ml-1 text-[11px] font-mono text-slate-400 tabular-nums">
+            <span className="ml-1 text-[11px] font-mono text-slate-300 tabular-nums">
               {safeIndex + 1}/{slides.length}
             </span>
           </div>
@@ -424,7 +558,7 @@ export default function CinematicPlayer({
                 onToggleMute();
               }}
               aria-label={isMuted ? 'Activer le son' : 'Couper le son'}
-              className="w-8 h-8 inline-flex items-center justify-center rounded-lg bg-slate-950/35 hover:bg-slate-950/65 text-slate-300 hover:text-white border border-white/[0.08] hover:border-white/[0.18] backdrop-blur-md transition-colors cursor-pointer"
+              className="w-8 h-8 inline-flex items-center justify-center rounded-lg bg-[#05070b]/55 hover:bg-[#05070b]/80 text-slate-200 hover:text-white border border-white/[0.12] hover:border-white/[0.22] backdrop-blur-md transition-colors cursor-pointer"
             >
               {isMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
             </button>
@@ -433,16 +567,16 @@ export default function CinematicPlayer({
           <button
             type="button"
             onClick={handleSkip}
-            className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white bg-slate-950/35 hover:bg-slate-950/65 border border-white/[0.08] hover:border-white/[0.18] backdrop-blur-md transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-medium text-slate-200 hover:text-white bg-[#05070b]/55 hover:bg-[#05070b]/80 border border-white/[0.12] hover:border-white/[0.22] backdrop-blur-md transition-colors cursor-pointer"
           >
             <span>Passer</span>
-            <FastForward className="w-3 h-3 text-slate-400" />
+            <FastForward className="w-3 h-3 text-slate-300" />
           </button>
         </div>
       </header>
 
       {/* Bottom Narration Deck */}
-      <footer className="relative z-10 w-full max-w-4xl mx-auto px-4 sm:px-6 pb-5 sm:pb-7">
+      <footer className="relative z-20 w-full max-w-4xl mx-auto px-4 sm:px-6 pb-5 sm:pb-7">
         <div className="relative flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4">
           {/* Free-floating NAÏA outside her dialogue bubble (vanishes when HYDRA takes over) */}
           <AnimatePresence mode="popLayout">

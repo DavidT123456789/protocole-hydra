@@ -34,7 +34,7 @@ export interface OutletQuarterTurnValveProps {
  * - +90° (horizontal, aligned with pipe) = OPEN (releases flow downstream & triggers flowmeter test)
  *
  * Geometry calibrated from trimmed native WebPs:
- * - Body: 2348×764 (aspect 3.0733), pipe centerline & central brass hub strictly at (50%, 50%)
+ * - Body: 1440×539 (2026×759, aspect 2.6693), pipe centerline & central hub strictly at (50%, 50%)
  * - Handle: 554×2090 (aspect 0.2651), circular bottom pivot collar center strictly at (50%, 86.75%)
  */
 export default function OutletQuarterTurnValve({
@@ -234,12 +234,12 @@ export default function OutletQuarterTurnValve({
 
   return (
     <div
-      className={`relative aspect-[2348/764] select-none ${className}`}
+      className={`relative aspect-[2026/759] select-none ${className}`}
       data-testid="outlet-quarter-turn-valve"
       data-valve-open={isPhysicallyOpen ? 'true' : 'false'}
       data-angle-deg={Math.round(angleDeg)}
     >
-      {/* Fixed Inline Cast-Iron & Brass Flanged Valve Housing */}
+      {/* Fixed Inline Stainless Steel Flanged Valve Housing */}
       <img
         src={OUTLET_VALVE_BODY_SRC}
         alt="Vanne de sortie quart-de-tour sur la conduite"
@@ -259,7 +259,7 @@ export default function OutletQuarterTurnValve({
         <svg
           aria-hidden="true"
           viewBox="0 0 100 100"
-          className={`pointer-events-none absolute left-1/2 top-1/2 -translate-y-full w-[42%] aspect-square overflow-visible transition-opacity duration-200 ${
+          className={`pointer-events-none absolute left-1/2 top-1/2 -translate-y-full w-[48%] aspect-square overflow-visible transition-opacity duration-200 ${
             disabled
               ? 'opacity-20'
               : isHovered
@@ -268,18 +268,18 @@ export default function OutletQuarterTurnValve({
           }`}
         >
           <path
-            d="M 20.4 28.9 A 74 74 0 0 1 71.1 79.6"
+            d="M 22.6 21.2 A 82 82 0 0 1 69.5 56.5"
             fill="none"
             stroke={isError ? '#fb7185' : disabled ? '#94a3b8' : '#e6cd88'}
-            strokeWidth="2.4"
-            strokeDasharray="5 5"
+            strokeWidth="2.1"
+            strokeDasharray="4.5 5"
             strokeLinecap="round"
           />
           <path
-            d="M 64.5 74.5 L 71.5 80.5 L 76.5 73.0"
+            d="M 61.6 52.6 L 69.5 56.5 L 69.4 47.7"
             fill="none"
             stroke={isError ? '#fb7185' : disabled ? '#94a3b8' : '#e6cd88'}
-            strokeWidth="2.4"
+            strokeWidth="2.1"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
@@ -290,9 +290,9 @@ export default function OutletQuarterTurnValve({
       <div
         ref={pivotRef}
         data-testid="outlet-valve-pivot"
-        className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[14.5%] aspect-square pointer-events-none z-20"
+        className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[20%] aspect-square pointer-events-none z-20"
       >
-        {/* Subtle emerald lock ring or brass readiness halo right around the pivot collar */}
+        {/* Subtle emerald lock ring or amber readiness halo right around the pivot collar */}
         <span
           aria-hidden="true"
           className={`absolute -inset-1.5 rounded-full transition-all duration-300 ${
@@ -327,9 +327,9 @@ export default function OutletQuarterTurnValve({
               : { type: 'spring', stiffness: 260, damping: 20, mass: 0.9 }
           }
           style={{
-            transformOrigin: '50% 86.75%',
+            transformOrigin: '50% 83.5%',
           }}
-          className={`pointer-events-auto absolute left-0 bottom-0 w-full aspect-[554/2090] p-0 bg-transparent border-0 touch-none focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/90 rounded-full ${
+          className={`pointer-events-auto absolute left-0 bottom-0 w-full aspect-[802/2418] p-0 bg-transparent border-0 touch-none focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/90 rounded-full ${
             isLocked
               ? 'cursor-default'
               : disabled

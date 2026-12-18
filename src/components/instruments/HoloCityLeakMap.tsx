@@ -103,7 +103,7 @@ export default function HoloCityLeakMap({
       data-testid="level3-holo-map"
       className={`relative w-full ${
         compact ? 'min-h-[290px] sm:min-h-[340px] lg:min-h-0' : 'min-h-[360px] sm:min-h-[430px]'
-      } flex-1 bg-[#050f19] overflow-hidden select-none`}
+      } flex-1 bg-[#050f19] ${compact ? 'rounded-lg lg:rounded-none' : 'rounded-lg'} isolate overflow-hidden select-none`}
     >
       {/* Holographic City Blueprint Layer */}
       {!mapLoadError && (
@@ -261,7 +261,11 @@ export default function HoloCityLeakMap({
       </AnimatePresence>
 
       {/* Top HUD Controls: Left Tactile Jour 14h / Nuit 03h Switch + Right Relevés Drawer Button */}
-      <div className="pointer-events-none absolute inset-x-3 top-2.5 z-30 flex items-center justify-between gap-3">
+      <div
+        className={`pointer-events-none absolute ${
+          compact ? 'inset-x-3 lg:inset-x-9' : 'inset-x-3'
+        } top-2.5 z-30 flex items-center justify-between gap-3`}
+      >
         <div
           role="group"
           aria-label="Créneau horaire des relevés réseau"
@@ -511,9 +515,15 @@ export default function HoloCityLeakMap({
               initial={{ x: '100%' }}
               animate={{ x: 0, transition: { duration: 0.2, ease: EASE_OUT_EXPO } }}
               exit={{ x: '100%', transition: { duration: 0.16, ease: EASE_OUT_EXPO } }}
-              className="absolute top-0 right-0 bottom-0 z-40 w-[285px] sm:w-[315px] max-w-[88%] bg-[#06121e]/96 border-l border-cyan-400/30 shadow-[-12px_0_32px_rgba(0,0,0,0.65)] backdrop-blur-md flex flex-col"
+              className={`absolute top-0 right-0 bottom-0 z-40 w-[285px] sm:w-[315px] max-w-[88%] ${
+                compact ? 'rounded-r-lg lg:rounded-none' : 'rounded-r-lg'
+              } overflow-hidden bg-[#06121e]/96 border-l border-cyan-400/30 shadow-[-12px_0_32px_rgba(0,0,0,0.65)] backdrop-blur-md flex flex-col`}
             >
-              <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 border-b border-white/[0.08]">
+              <div
+                className={`flex items-center justify-between gap-2 ${
+                  compact ? 'px-3.5 lg:pr-7' : 'px-3.5'
+                } py-2.5 border-b border-white/[0.08]`}
+              >
                 <div className="min-w-0">
                   <div className="text-xs font-semibold text-white truncate">
                     Relevés réseau · {isNight ? '03h00 (Nuit)' : '14h00 (Jour)'}

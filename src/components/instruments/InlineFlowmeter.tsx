@@ -31,10 +31,10 @@ export interface InlineFlowmeterProps {
  * with live recessed LCD screen (digital readout + calibrated target bar) and status LED
  * rendered directly inside the instrument bezel.
  *
- * Measured geometry on trimmed 960×486 asset:
- * - LCD screen window: left 34.5%, top 53.0%, width 30.2%, height 25.8%
- * - LED bezel circle: center (65.1%, 43.2%), width 2.8% (square)
- * - Horizontal pipe centerline: top 55%..77% (center 66%)
+ * Measured geometry on trimmed 1440×733 (2026×1031) orthographic asset:
+ * - LCD screen window: left 35.88%, top 49.95%, width 27.59%, height 33.75%
+ * - LED bezel circle: center (66.46%, 46.56%), width 2.1% (square)
+ * - Horizontal pipe centerline: 67.36%
  */
 export default function InlineFlowmeter({
   measuredFlow,
@@ -125,7 +125,7 @@ export default function InlineFlowmeter({
 
     return (
       <div
-        className={`relative aspect-[960/486] select-none shrink-0 ${className}`}
+        className={`relative aspect-[2026/1031] select-none shrink-0 ${className}`}
         aria-hidden="true"
       >
         <img
@@ -134,13 +134,13 @@ export default function InlineFlowmeter({
           referrerPolicy="no-referrer"
           className="w-full h-full object-contain pointer-events-none drop-shadow-[0_4px_8px_rgba(0,0,0,0.75)]"
         />
-        <div className="absolute left-[34.6%] top-[53.2%] w-[30.0%] h-[25.4%] flex items-center justify-center rounded-[2px] overflow-hidden bg-[#060b12]/80">
+        <div className="absolute left-[35.88%] top-[49.95%] w-[27.59%] h-[33.75%] flex items-center justify-center rounded-[2px] overflow-hidden bg-[#060b12]/80">
           <span className={`font-mono font-bold tabular-nums text-[9px] leading-none tracking-tight ${screenTextClass}`}>
             {conduitReadout}
           </span>
         </div>
         <span
-          className={`absolute left-[65.1%] top-[43.6%] w-[2.6%] aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full transition-all duration-200 ${ledClass}`}
+          className={`absolute left-[66.46%] top-[46.56%] w-[2.4%] aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full transition-all duration-200 ${ledClass}`}
         />
       </div>
     );
@@ -212,7 +212,7 @@ export default function InlineFlowmeter({
         updateTooltipPos();
         setIsPinned((prev) => !prev);
       }}
-      className={`relative aspect-[960/486] select-none cursor-help rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70 ${className}`}
+      className={`relative aspect-[2026/1031] select-none cursor-help rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70 ${className}`}
       role="meter"
       aria-label="Débitmètre en ligne sur le collecteur"
       aria-describedby={showTooltip ? tooltipId : undefined}
@@ -284,18 +284,18 @@ export default function InlineFlowmeter({
         src={FLOWMETER_INLINE_IMG_SRC}
         alt="Débitmètre hydraulique monté sur la conduite"
         referrerPolicy="no-referrer"
-        className="w-full h-full object-contain pointer-events-none"
+        className="w-full h-full object-contain pointer-events-none drop-shadow-[0_4px_10px_rgba(0,0,0,0.65)]"
       />
 
-      {/* Live Status LED centered strictly inside the painted bezel socket (65.1%, 43.6%) */}
+      {/* Live Status LED centered strictly inside the painted bezel socket (66.46%, 46.56%) */}
       <span
         aria-hidden="true"
-        className={`absolute left-[65.1%] top-[43.6%] w-[2.25%] aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full transition-all duration-300 ${ledClass}`}
+        className={`absolute left-[66.46%] top-[46.56%] w-[2.1%] aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full transition-all duration-300 ${ledClass}`}
       />
 
       {/* Recessed LCD Screen Window */}
       <div
-        className={`absolute left-[34.7%] top-[53.3%] w-[29.8%] h-[25.2%] rounded-[4px] bg-[#070d14] overflow-hidden flex flex-col justify-between px-2 py-[3px] sm:px-2.5 sm:py-1 ${screenGlow}`}
+        className={`absolute left-[35.88%] top-[49.95%] w-[27.59%] h-[33.75%] rounded-[4px] bg-[#070d14] overflow-hidden flex flex-col justify-between px-1.5 py-[2px] sm:px-2 sm:py-[3px] ${screenGlow}`}
       >
         {/* Subtle LCD scanline sheen */}
         <div
@@ -311,11 +311,11 @@ export default function InlineFlowmeter({
             animate={{ scale: 1, opacity: 1 }}
             transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
             data-testid="flowmeter-readout"
-            className={`font-mono font-black tabular-nums tracking-tight text-sm sm:text-lg md:text-[20px] leading-none ${digitColor}`}
+            className={`font-mono font-black tabular-nums tracking-tight text-xs sm:text-sm md:text-[16px] lg:text-[17px] leading-none ${digitColor}`}
           >
             {measuredFlow === null ? '---' : measuredFlow}
           </motion.span>
-          <span className="font-mono font-bold text-[8px] sm:text-[9.5px] uppercase tracking-wider text-slate-400">
+          <span className="font-mono font-bold text-[7px] sm:text-[8px] uppercase tracking-wider text-slate-400">
             {unit}
           </span>
         </div>
@@ -340,7 +340,7 @@ export default function InlineFlowmeter({
             />
           </div>
 
-          <div className="flex items-center justify-between text-[7px] sm:text-[8px] font-mono tabular-nums leading-none text-slate-500">
+          <div className="flex items-center justify-between text-[6px] sm:text-[6.5px] md:text-[7px] font-mono tabular-nums whitespace-nowrap leading-none text-slate-500">
             <span>0</span>
             <span className="text-emerald-400/90 font-semibold">
               Cible {targetFlow}
