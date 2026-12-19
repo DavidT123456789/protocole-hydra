@@ -74,7 +74,7 @@ export const SECRET_VAULTS: SecretVaultConfig[] = [
     openSrc: '/v2/rooms/salle1/prop-caisse-gpu-open.webp',
     code: '418',
     wrongCodeHint:
-      'Code invalide. Relisez attentivement les relevés de la salle.',
+      'Code invalide. Relisez attentivement les documents de la salle.',
     rewardPoints: SECRET_VAULT_REWARD_POINTS,
   },
   {

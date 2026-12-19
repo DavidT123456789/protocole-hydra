@@ -49,7 +49,7 @@ export interface Evaluation {
 export const HINTS: Record<number, string | Record<number, string>> = {
   1: "Une fois les 18 L exprimés en millilitres, simplifiez les deux nombres par 100 (deux zéros de moins de chaque côté) : la division se fait alors facilement de tête !",
   2: "Plutôt que d'additionner les vannes ouvertes, soustrayez la cible au total (225 − 135 = 90 L/s) et cherchez 2 vannes dont la somme fait 90 !",
-  3: "Comparez chaque secteur au repos (~4,3 bar et ~5 L/min) : un usage nocturne prévu élève le débit seul, alors qu'une vraie fuite provoque en plus une chute de pression.",
+  3: "Consultez le relevé de 03h00 (et le journal nocturne si vous l'avez trouvé), puis comparez à la fois le débit et la pression.",
   4: "Procédez par élimination : écartez d'emblée le site dont la latence dépasse 40 ms, puis comparez les 3 systèmes de refroidissement sur les sites restants pour respecter à la fois le seuil d'eau et le PUE.",
   5: "Cherchez sur la courbe le creux suffisamment large sous la ligne pointillée, bien avant la remontée du pic matinal.",
   6: "Calculez l'ordre de grandeur : à 2,5 Wh par requête, le grand LLM (175B) dépasse seul le plafond de 50 kWh/jour dès 20 000 requêtes ! Réservez-le uniquement aux tâches rares et complexes.",

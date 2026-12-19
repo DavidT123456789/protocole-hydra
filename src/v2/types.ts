@@ -153,6 +153,8 @@ export interface InventoryItem {
   searchClue: string;
   summary: string;
   detail: string;
+  /** Annotation en marge (ex. note manuscrite ou référence de coffre secret), affichée en encart dédié dans l'inspection */
+  marginNote?: string;
   relatedLevel?: PlayableLevel;
   hintTip?: string;
   glossaryTerms?: string[];

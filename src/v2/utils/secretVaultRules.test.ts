@@ -62,12 +62,18 @@ test('digicode sanitization, validation, and embedded room document codes stay s
     sanitized: '23',
   });
 
-  const journal = ACT1_ITEMS.find((i) => i.id === 'journal-03h');
+  const plansBassin = ACT1_ITEMS.find((i) => i.id === 'rapport-bassin');
   const rapportBaie = SALLE2_ITEMS.find((i) => i.id === 'journal-baie');
   const noteJuridique = SALLE3_ITEMS.find((i) => i.id === 'avis-juridique');
-  assert.ok(journal?.detail.includes(getSecretVaultById('gpu_cost')!.code));
-  assert.ok(rapportBaie?.detail.includes(getSecretVaultById('mutualization')!.code));
-  assert.ok(noteJuridique?.detail.includes(getSecretVaultById('rebound')!.code));
+  const gpuCode = getSecretVaultById('gpu_cost')!.code;
+  const mutualizationCode = getSecretVaultById('mutualization')!.code;
+  const reboundCode = getSecretVaultById('rebound')!.code;
+  assert.ok(plansBassin?.marginNote?.includes(gpuCode));
+  assert.ok(rapportBaie?.marginNote?.includes(mutualizationCode));
+  assert.ok(noteJuridique?.marginNote?.includes(reboundCode));
+  assert.equal(plansBassin?.detail.includes(gpuCode), false);
+  assert.equal(rapportBaie?.detail.includes(mutualizationCode), false);
+  assert.equal(noteJuridique?.detail.includes(reboundCode), false);
   assert.ok(getSecretVaultById('gpu_cost')?.closedSrc.endsWith('.webp'));
   assert.ok(getSecretVaultById('mutualization')?.closedSrc.endsWith('.webp'));
   assert.ok(getSecretVaultById('rebound')?.openSrc.endsWith('.webp'));

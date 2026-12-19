@@ -196,11 +196,11 @@ export const ACT1_ITEMS: InventoryItem[] = [
     kind: 'clue',
     spriteUrl: '/v2/items/journal-03h.webp?v=2',
     searchClue: 'Un petit écran intégré sur le socle de la table centrale…',
-    summary: 'Historique municipal extrait du terminal de la table holo.',
+    summary: 'Relevé de quart nocturne extrait du terminal de la table holo.',
     detail:
-      "À 03h00, un lavage programmé de voirie et le circuit hospitalier fonctionnent en Centre-Ville : le débit y monte alors que la pression du réseau d'hydrologie reste nominale (≥ 4,0 bar). Note de garde : livraison matériel déposée au fond du couloir rouge (lot G-418).",
+      "Quart de nuit (03h00) — En journée, la consommation de la ville masque les fuites ; l'IA analyse donc le réseau la nuit, quand la ville dort. Opérations prévues à 03h00 : lavage de voirie et hôpital en Centre-Ville ; usines de la Zone Industrielle à l'arrêt dès 22h00.",
     relatedLevel: 3,
-    glossaryTerms: ['Hydrologie'],
+    glossaryTerms: ['IA'],
   },
   {
     id: 'rapport-bassin',
@@ -221,9 +221,10 @@ export const ACT1_ITEMS: InventoryItem[] = [
     searchClue: 'Des plans roulés posés contre le mur à droite du sas…',
     summary: 'Plans roulés posés contre le mur de droite près du sas.',
     detail:
-      "En période de basses eaux, les prélèvements évaporatifs des datacenters entrent directement en concurrence avec l'eau potable et les milieux aquatiques.",
-    hintTip: 'Chaque mégawatt dissipé par refroidissement évaporatif consomme plusieurs litres par minute.',
-    glossaryTerms: ['Datacenter', 'Hydrologie', 'Refroidissement'],
+      "Quand le niveau du fleuve est bas, le datacenter puise dans la même réserve que la ville : l'eau utilisée pour le refroidissement des serveurs s'évapore et manque directement à l'eau potable.",
+    marginNote:
+      'Note en marge : Caisse de matériel entreposée au fond du couloir rouge (lot G-418).',
+    glossaryTerms: ['Datacenter', 'Refroidissement', 'Serveur'],
   },
 ];
 

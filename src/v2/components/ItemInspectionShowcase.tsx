@@ -345,6 +345,9 @@ export default function ItemInspectionShowcase({
           undefined,
           linkedTerms
         );
+        const marginNoteContent = item.marginNote
+          ? linkGlossaryTermsInText(item.marginNote, undefined, linkedTerms)
+          : null;
         const hintTipContent =
           !isDiscovery && item.hintTip
             ? linkGlossaryTermsInText(item.hintTip, undefined, linkedTerms)
@@ -420,6 +423,7 @@ export default function ItemInspectionShowcase({
                           blocks: [
                             item.name,
                             item.detail,
+                            item.marginNote ?? '',
                             !isDiscovery && item.hintTip ? item.hintTip : '',
                           ].filter(Boolean),
                           emotion: 'neutral',
@@ -442,6 +446,12 @@ export default function ItemInspectionShowcase({
                 <p className="text-[15px] sm:text-base text-slate-200/95 leading-relaxed drop-shadow-[0_1px_6px_rgba(0,0,0,0.7)]">
                   {detailContent}
                 </p>
+
+                {marginNoteContent && (
+                  <p className="mt-4 pl-3.5 border-l-2 border-amber-300/50 text-left text-[13.5px] sm:text-sm italic text-amber-100/90 leading-relaxed drop-shadow-[0_1px_6px_rgba(0,0,0,0.7)]">
+                    {marginNoteContent}
+                  </p>
+                )}
 
                 {hintTipContent && (
                   <p

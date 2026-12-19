@@ -66,10 +66,10 @@ export const LEVEL3_SENSORS: readonly LeakSensorSpec[] = [
   {
     id: 'B',
     location: 'Centre-Ville',
-    note: 'Nettoyage voirie & hôpital programmés',
-    dayNote: 'Pic diurne : commerces, bureaux & hôpital',
+    note: 'Débit nocturne actif · Voir journal municipal',
+    dayNote: 'Pic de journée : commerces, bureaux & hôpital',
     pressureBar: 4.3,
-    nightFlowLpm: 26,
+    nightFlowLpm: 52,
     dayPressureBar: 3.8,
     dayFlowLpm: 74,
     xPct: 44.2,
@@ -79,10 +79,10 @@ export const LEVEL3_SENSORS: readonly LeakSensorSpec[] = [
   {
     id: 'C',
     location: 'Zone Industrielle',
-    note: 'Usines fermées la nuit',
+    note: 'Débit continu relevé · Activité nocturne à vérifier',
     dayNote: 'Usines en production active',
     pressureBar: 3.7,
-    nightFlowLpm: 46,
+    nightFlowLpm: 38,
     dayPressureBar: 4.0,
     dayFlowLpm: 62,
     xPct: 64.5,
@@ -168,7 +168,7 @@ export function evaluateLeakIsolation(sensorId: LeakSensorId): LeakIsolationVerd
       isCorrect: false,
       isFalsePositive: true,
       errorMessage:
-        "Faux positif : le débit nocturne (26 L/min) provient du nettoyage programmé, mais la pression du secteur reste stable à 4,3 bar.",
+        "Faux positif : le débit nocturne (52 L/min) provient du nettoyage programmé, mais la pression du secteur reste stable à 4,3 bar.",
     };
   }
 

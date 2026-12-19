@@ -31,6 +31,12 @@ test('LEVEL3_SENSORS defines 5 unique sectors with valid map coordinates and uni
   );
   assert.equal(lowPressureSensors.length, 1);
   assert.equal(lowPressureSensors[0].id, LEVEL3_LEAK_SENSOR_ID);
+
+  // False positive B must exceed leak C in raw night flow while keeping nominal pressure
+  const sensorB = getSensorById('B')!;
+  const sensorC = getSensorById('C')!;
+  assert.ok(sensorB.nightFlowLpm > sensorC.nightFlowLpm);
+  assert.ok(sensorB.pressureBar >= LEVEL3_NOMINAL_PRESSURE_BAR);
 });
 
 test('LEVEL3_NETWORK_CONDUITS connects valid sensor ids with exactly one leak trunk', () => {
@@ -72,7 +78,7 @@ test('getSensorReading switches cleanly between noisy daytime (14h00) and diagno
   const nightC = getSensorReading(sensorC, 'night');
 
   assert.equal(dayC.flowLpm, sensorC.dayFlowLpm);
-  assert.equal(nightC.flowLpm, 46);
+  assert.equal(nightC.flowLpm, 38);
   assert.equal(nightC.pressureBar, 3.7);
   assert.notEqual(dayC.note, nightC.note);
 });
@@ -85,10 +91,10 @@ test('gauge normalization and French telemetry formatters produce exact expected
 
   assert.equal(computeNightFlowFillPct(0, 75), 0);
   assert.equal(computeNightFlowFillPct(75, 75), 100);
-  assert.ok(computeNightFlowFillPct(46, 75) > computeNightFlowFillPct(26, 75));
+  assert.ok(computeNightFlowFillPct(52, 80) > computeNightFlowFillPct(38, 80));
 
   assert.equal(formatPressureBar(3.7), '3,7 bar');
-  assert.equal(formatNightFlowLpm(46), '46 L/min');
+  assert.equal(formatNightFlowLpm(38), '38 L/min');
   assert.equal(getSensorById('C')?.location, 'Zone Industrielle');
   assert.equal(getSensorById(null), null);
 });

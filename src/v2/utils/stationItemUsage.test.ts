@@ -391,11 +391,11 @@ describe('stationItemUsage', () => {
 
     for (const item of allItems) {
       assert.ok(item.detail.trim().length > 20, `Expected meaningful detail on ${item.id}`);
-      if (item.relatedLevel !== undefined && item.kind !== 'key') {
+      if (item.kind !== 'key') {
         assert.equal(
           item.hintTip,
           undefined,
-          `Puzzle-linked field note ${item.id} should not duplicate NAÏA hints via hintTip`
+          `Field note or archive ${item.id} should not duplicate NAÏA hints via hintTip`
         );
       }
     }

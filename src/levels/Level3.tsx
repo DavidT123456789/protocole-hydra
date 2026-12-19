@@ -190,9 +190,8 @@ export default function Level3({
           message={
             <>
               Le refroidissement d&apos;HYDRA est stabilisé, mais les réserves continuent de
-              baisser : une fuite souterraine aggrave la pénurie ! Comme le ferait une{' '}
-              <TechTerm term="IA" /> de détection, à toi de croiser la pression et le débit la
-              nuit, quand la ville dort, pour éviter les faux positifs.
+              baisser : une fuite souterraine aggrave la pénurie ! Inspectez le réseau municipal
+              et isolez le vrai secteur touché sans déclencher de faux positif.
             </>
           }
           reaction={errorMsg ? { message: errorMsg, emotion: 'alert' } : null}
@@ -202,9 +201,10 @@ export default function Level3({
                   title: 'FUITE ISOLÉE AVEC SUCCÈS',
                   message: (
                     <>
-                      Bien joué ! En croisant la chute de pression (3,7 bar) avec le débit nocturne
-                      anormal (46 L/min alors que les usines sont fermées), tu as reproduit la
-                      logique d&apos;une <TechTerm term="IA" /> de détection de fuites. Les équipes
+                      Bien joué ! En analysant le réseau la nuit (quand l&apos;activité de la ville
+                      ne masque plus les fuites) et en croisant la chute de pression (3,7 bar) avec
+                      le débit anormal (38 L/min, usines fermées), vous avez reproduit la logique
+                      d&apos;une <TechTerm term="IA" /> de détection de fuites. Les équipes
                       d&apos;intervention sont en route !
                     </>
                   ),
@@ -232,7 +232,7 @@ export default function Level3({
                   'Chute de pression détectée sur le réseau municipal. Pompage compensatoire maintenu pour sécuriser les serveurs.',
               }
         }
-        objective="Analysez les relevés du réseau et isolez le secteur présentant une fuite (chute de pression ET débit anormal)."
+        objective="Analysez les relevés du réseau et isolez le secteur présentant une fuite souterraine."
       >
         <div
           data-testid="level3-holotable-workspace"
@@ -476,7 +476,7 @@ export default function Level3({
                           label={
                             isErrorFlash
                               ? !isNight
-                                ? 'Relevé diurne · Réanalysez'
+                                ? 'Relevé de jour · Réanalysez'
                                 : 'Fausse piste · Réanalysez'
                               : inspectedSensor
                               ? `Isoler · ${inspectedSensor.location}`
@@ -503,7 +503,7 @@ export default function Level3({
                 <Wrench className="w-5 h-5" />
                 {isErrorFlash
                   ? !isNight
-                    ? 'RELEVÉ DIURNE : RÉANALYSEZ'
+                    ? 'RELEVÉ DE JOUR : RÉANALYSEZ'
                     : 'FAUSSE PISTE : RÉANALYSEZ'
                   : selectedSensor
                   ? `ISOLER LA FUITE (CAPTEUR ${selectedSensor})`
@@ -519,9 +519,10 @@ export default function Level3({
                 title="FUITE ISOLÉE AVEC SUCCÈS"
                 description={
                   <>
-                    Bien joué ! En croisant la chute de pression (3,7 bar) avec le débit nocturne
-                    anormal (46 L/min alors que les usines sont fermées), tu as reproduit la
-                    logique d&apos;une <TechTerm term="IA" /> de détection de fuites. Les équipes
+                    Bien joué ! En analysant le réseau la nuit (quand l&apos;activité de la ville
+                    ne masque plus les fuites) et en croisant la chute de pression (3,7 bar) avec
+                    le débit anormal (38 L/min, usines fermées), vous avez reproduit la logique
+                    d&apos;une <TechTerm term="IA" /> de détection de fuites. Les équipes
                     d&apos;intervention sont en route !
                   </>
                 }

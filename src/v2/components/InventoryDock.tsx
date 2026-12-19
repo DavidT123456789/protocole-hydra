@@ -101,8 +101,6 @@ function SlotPortalTooltip({
 
   const kickerLabel = isKeyReady
     ? 'Objet clé · Prêt'
-    : isClueActive
-    ? 'Utile pour cette énigme'
     : item?.kind === 'key'
     ? 'Objet clé'
     : item?.kind === 'lore'

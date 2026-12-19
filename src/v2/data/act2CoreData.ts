@@ -136,7 +136,9 @@ export const SALLE2_ITEMS: InventoryItem[] = [
     searchClue: "Un presse-papiers posé à droite sur l'établi de maintenance…",
     summary: 'Guide de lecture des journaux matériels (EDAC / SMART).',
     detail:
-      "En pleine charge IA, un GPU dépasse couramment 80 °C sans être en panne : ce sont les compteurs d'erreurs matérielles non corrigibles (CPU, RAM) qui signalent une défaillance réelle avant recyclage DEEE. — Note d'exploitation : baie auxiliaire de mutualisation scellée à gauche du cœur neural (code B-624).",
+      "En pleine charge IA, un GPU dépasse couramment 80 °C sans être en panne : ce sont les compteurs d'erreurs matérielles non corrigibles (CPU, RAM) qui signalent une défaillance réelle avant recyclage DEEE.",
+    marginNote:
+      "Note d'exploitation : Baie auxiliaire de mutualisation scellée à gauche du cœur neural (code B-624).",
     relatedLevel: 7,
     glossaryTerms: ['CPU', 'GPU', 'RAM', 'DEEE'],
   },

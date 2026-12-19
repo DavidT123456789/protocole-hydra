@@ -136,7 +136,9 @@ export const SALLE3_ITEMS: InventoryItem[] = [
     searchClue: 'Un classeur sombre avec onglet ambre sur le bureau central…',
     summary: 'Grille de contrôle réglementaire des clauses municipales.',
     detail:
-      "En droit municipal, seules les clauses encadrant l'IA par des seuils locaux, mesurables et vérifiés avant déploiement sont opposables ; les promesses vagues ou compensées ailleurs relèvent du greenwashing. — Annexe interne classée dans le caisson du bureau (réf. ARC-230).",
+      "En droit municipal, seules les clauses encadrant l'IA par des seuils locaux, mesurables et vérifiés avant déploiement sont opposables ; les promesses vagues ou compensées ailleurs relèvent du greenwashing.",
+    marginNote:
+      'Annexe interne classée dans le caisson du bureau (réf. ARC-230).',
     relatedLevel: 10,
     glossaryTerms: ['IA'],
   },
