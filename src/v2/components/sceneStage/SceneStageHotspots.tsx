@@ -54,7 +54,7 @@ export function getZoneTone(
           'border-cyan-300/85 bg-cyan-400/15 shadow-[0_0_16px_rgba(34,211,238,0.45)]',
         beaconDot: 'bg-cyan-200 shadow-[0_0_10px_rgba(34,211,238,0.95)]',
         focusRing: 'focus-visible:ring-cyan-300/75',
-        pill: 'bg-[#0b0f16]/72 border-cyan-300/28 text-cyan-50',
+        pill: 'bg-[#0b0f16]/90 border-cyan-300/28 text-cyan-50',
         subText,
       };
     case 'emerald':
@@ -70,7 +70,7 @@ export function getZoneTone(
           'border-emerald-300/85 bg-emerald-400/15 shadow-[0_0_16px_rgba(16,185,129,0.45)]',
         beaconDot: 'bg-emerald-200 shadow-[0_0_10px_rgba(16,185,129,0.95)]',
         focusRing: 'focus-visible:ring-emerald-300/75',
-        pill: 'bg-[#0b0f16]/72 border-emerald-300/26 text-emerald-100',
+        pill: 'bg-[#0b0f16]/90 border-emerald-300/26 text-emerald-100',
         subText,
       };
     case 'gold':
@@ -83,7 +83,7 @@ export function getZoneTone(
           'border-amber-300/85 bg-amber-400/15 shadow-[0_0_16px_rgba(251,191,36,0.45)]',
         beaconDot: 'bg-amber-200 shadow-[0_0_10px_rgba(251,191,36,0.95)]',
         focusRing: 'focus-visible:ring-amber-300/75',
-        pill: 'bg-[#0b0f16]/72 border-amber-300/30 text-amber-50',
+        pill: 'bg-[#0b0f16]/90 border-amber-300/30 text-amber-50',
         subText,
       };
     case 'locked':
@@ -96,7 +96,7 @@ export function getZoneTone(
           'border-white/40 bg-slate-900/30 shadow-[0_0_12px_rgba(148,163,184,0.3)]',
         beaconDot: 'bg-slate-200/90 shadow-[0_0_8px_rgba(226,232,240,0.7)]',
         focusRing: 'focus-visible:ring-white/55',
-        pill: 'bg-[#0b0f16]/68 border-white/[0.14] text-slate-200',
+        pill: 'bg-[#0b0f16]/88 border-white/[0.14] text-slate-200',
         subText,
       };
     default:
@@ -109,7 +109,7 @@ export function getZoneTone(
           'border-white/80 bg-white/12 shadow-[0_0_14px_rgba(241,245,249,0.35)]',
         beaconDot: 'bg-white shadow-[0_0_10px_rgba(255,255,255,0.9)]',
         focusRing: 'focus-visible:ring-white/70',
-        pill: 'bg-[#0b0f16]/72 border-white/[0.18] text-slate-100',
+        pill: 'bg-[#0b0f16]/90 border-white/[0.18] text-slate-100',
         subText,
       };
   }
@@ -231,7 +231,7 @@ export function HotspotLabelPill({
             ? { transform: `translate3d(${offset.dx}px, ${offset.dy}px, 0)` }
             : undefined
         }
-        className={`w-max max-w-[min(220px,80vw)] sm:whitespace-nowrap border backdrop-blur-md shadow-[0_6px_18px_rgba(0,0,0,0.34)] text-center transition-opacity duration-150 ${
+        className={`w-max max-w-[min(220px,80vw)] sm:whitespace-nowrap border shadow-[0_6px_18px_rgba(0,0,0,0.34)] text-center transition-opacity duration-150 ${
           subText ? 'rounded-xl px-3 py-1.5' : 'rounded-full px-3 py-1'
         } ${pillClassName}`}
       >
@@ -450,16 +450,25 @@ export function HotspotButtonList({
             data-hotspot-layer={hotspot.layer ?? 'far'}
             onClick={(e) => {
               e.stopPropagation();
+              setHoveredId(null);
               onHotspotClick(hotspot, e.currentTarget.getBoundingClientRect());
             }}
-            onMouseEnter={() => {
+            onPointerEnter={(e) => {
+              if (e.pointerType !== 'mouse') return;
               setHoveredId(hotspot.id);
               if (status !== 'locked') {
                 soundManager.playHotspotHover();
               }
             }}
-            onMouseLeave={() => setHoveredId(null)}
-            onFocus={() => setHoveredId(hotspot.id)}
+            onPointerLeave={(e) => {
+              if (e.pointerType !== 'mouse') return;
+              setHoveredId(null);
+            }}
+            onFocus={(e) => {
+              if (e.currentTarget.matches(':focus-visible')) {
+                setHoveredId(hotspot.id);
+              }
+            }}
             onBlur={() => setHoveredId(null)}
             aria-label={`${hotspot.label}${tone.subText ? ` (${tone.subText})` : ''}`}
             style={{

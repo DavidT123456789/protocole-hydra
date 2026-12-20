@@ -364,7 +364,7 @@ export default function ItemInspectionShowcase({
             aria-modal="true"
             aria-label={item.name}
             data-showcase-mode={mode}
-            className="fixed inset-0 z-[95] flex items-center justify-center p-5 sm:p-8 bg-[radial-gradient(ellipse_at_center,rgba(9,13,22,0.84)_0%,rgba(3,6,11,0.94)_100%)] backdrop-blur-[3px] overflow-y-auto"
+            className="fixed inset-0 z-[95] flex items-center justify-center p-5 sm:p-8 bg-[radial-gradient(ellipse_at_center,rgba(7,11,20,0.88)_0%,rgba(3,5,10,0.96)_100%)] overflow-y-auto"
           >
             {/* Frameless AAA Split Stage: Large BD Artifact Left · Clean Typography Right */}
             <div

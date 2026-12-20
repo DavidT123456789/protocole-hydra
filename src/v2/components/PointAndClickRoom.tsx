@@ -1189,12 +1189,19 @@ export default function PointAndClickRoom({
       ? 'sm:top-[64px] sm:right-5 sm:bottom-auto sm:left-auto'
       : 'sm:bottom-5 sm:right-5 sm:top-auto sm:left-auto';
 
+  const isStagePaused =
+    activePuzzleLevel !== null ||
+    showcaseSession !== null ||
+    activeSecretVault !== null ||
+    inspectedReportLevel !== null;
+
   return (
     <div className="fixed inset-0 w-screen h-[100dvh] overflow-hidden bg-[#05070b]">
       {/* Full-Screen 2.5D Room Stage */}
       <SceneStage25D
         fullScreen
         entryDolly={Boolean(room.entryDolly)}
+        paused={isStagePaused}
         alertImageUrl={room.alertImageUrl}
         stabilizedImageUrl={room.stabilizedImageUrl}
         parallaxPlanes={room.parallaxPlanes}
@@ -1264,9 +1271,9 @@ export default function PointAndClickRoom({
             {isNaiaOpen ? (
               <motion.div
                 key="naia-bubble-open"
-                initial={{ opacity: 0, x: -8, scale: 0.97 }}
-                animate={{ opacity: 1, x: 0, scale: 1 }}
-                exit={{ opacity: 0, x: -6, scale: 0.97 }}
+                initial={{ opacity: 0, x: -8 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -6 }}
                 transition={{ duration: 0.16 }}
                 onMouseEnter={clearAutoCollapseTimer}
                 className={`relative overflow-hidden mt-0.5 w-[min(22rem,calc(100vw-5.75rem))] sm:w-[356px] rounded-2xl rounded-tl-sm bd-hud-plate border transition-colors duration-300 ${naiaTheme.roomBubbleBorder} px-3.5 py-2.5 sm:px-4 sm:py-3`}

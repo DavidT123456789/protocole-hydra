@@ -242,6 +242,10 @@ function ParallaxPlane({
   const y = useTransform(smoothY, (ny) =>
     reducedMotion ? 0 : computeLayerOffset(ny, maxShiftY, layer.depth)
   );
+  const transform = useTransform(
+    [x, y],
+    ([lx, ly]: number[]) => `translate3d(${lx}px, ${ly}px, 0)`
+  );
 
   const safeScale = reducedMotion
     ? 1
@@ -280,8 +284,8 @@ function ParallaxPlane({
       onLoad={(e) => notifyDecoded(e.currentTarget)}
       onError={() => onLayerError(layer.id)}
       style={{
-        x,
-        y,
+        transform,
+        backfaceVisibility: 'hidden',
         width: `${overscanPct}%`,
         height: `${overscanPct}%`,
         left: `${offsetPct}%`,
@@ -320,6 +324,10 @@ function DepthLockedSlot({
   const y = useTransform(smoothY, (ny) =>
     reducedMotion ? 0 : computeLayerOffset(ny, maxShiftY, depth)
   );
+  const transform = useTransform(
+    [x, y],
+    ([lx, ly]: number[]) => `translate3d(${lx}px, ${ly}px, 0)`
+  );
   const safeScale = reducedMotion
     ? 1
     : computeSafeLayerScale(Math.max(maxShiftX, maxShiftY), depth, 720, explicitScale);
@@ -330,8 +338,8 @@ function DepthLockedSlot({
     <motion.div
       aria-hidden="true"
       style={{
-        x,
-        y,
+        transform,
+        backfaceVisibility: 'hidden',
         width: `${overscanPct}%`,
         height: `${overscanPct}%`,
         left: `${offsetPct}%`,

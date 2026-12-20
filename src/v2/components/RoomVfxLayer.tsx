@@ -11,6 +11,7 @@ export interface RoomVfxLayerProps {
   emitters: readonly RoomVfxEmitterConfig[];
   stage: number;
   reducedMotion?: boolean;
+  paused?: boolean;
 }
 
 /**
@@ -23,6 +24,7 @@ export default function RoomVfxLayer({
   emitters,
   stage,
   reducedMotion = false,
+  paused = false,
 }: RoomVfxLayerProps) {
   const groups = useMemo(
     () =>
@@ -48,7 +50,7 @@ export default function RoomVfxLayer({
           emitter.fadeInAtStage
         );
         const isActive = groupOpacity > 0;
-        const playState = reducedMotion || !isActive ? 'paused' : 'running';
+        const playState = reducedMotion || paused || !isActive ? 'paused' : 'running';
 
         return (
           <div

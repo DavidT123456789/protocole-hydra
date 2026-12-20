@@ -406,21 +406,11 @@ export default function DiegeticStationModal({
       >
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-0 z-0 backdrop-blur-[3px] [-webkit-mask-image:linear-gradient(90deg,black_0%,black_24%,transparent_48%)] [mask-image:linear-gradient(90deg,black_0%,black_24%,transparent_48%)] transition-opacity duration-300 ease-out will-change-[opacity] ${
-            showExitHover ? 'opacity-0' : 'opacity-100'
-          }`}
+          className="pointer-events-none absolute inset-0 z-0 bg-[linear-gradient(90deg,rgba(6,9,15,0.46)_0%,rgba(6,9,15,0.62)_22%,rgba(5,7,11,0.84)_44%,rgba(4,6,10,0.92)_68%,rgba(4,6,10,0.95)_100%)]"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-0 backdrop-blur-[3px] [-webkit-mask-image:linear-gradient(90deg,transparent_24%,black_48%,black_100%)] [mask-image:linear-gradient(90deg,transparent_24%,black_48%,black_100%)]"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-0 bg-[linear-gradient(90deg,rgba(6,9,15,0.32)_0%,rgba(6,9,15,0.48)_22%,rgba(5,7,11,0.78)_44%,rgba(4,6,10,0.88)_68%,rgba(4,6,10,0.92)_100%)]"
-        />
-        <div
-          aria-hidden="true"
-          className={`pointer-events-none absolute inset-0 z-0 bg-[linear-gradient(90deg,rgba(6,9,15,0.54)_0%,rgba(6,9,15,0.54)_22%,rgba(5,7,11,0.28)_36%,transparent_48%)] transition-opacity duration-300 ease-out will-change-[opacity] ${
+          className={`pointer-events-none absolute inset-0 z-0 bg-[linear-gradient(90deg,rgba(6,9,15,0.62)_0%,rgba(6,9,15,0.62)_22%,rgba(5,7,11,0.34)_36%,transparent_48%)] transition-opacity duration-300 ease-out will-change-[opacity] ${
             showExitHover ? 'opacity-0' : 'opacity-100'
           }`}
         />

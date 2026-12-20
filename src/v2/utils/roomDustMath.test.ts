@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildRoomDustMotes, type RoomDustZoneConfig } from './roomDustMath';
+import {
+  buildRoomDustMotes,
+  evaluateRoomDustMoteFrame,
+  type RoomDustZoneConfig,
+} from './roomDustMath';
 import { ACT1_STAGE_VISUALS } from '../data/act1Data';
 
 const SAMPLE_ZONE: RoomDustZoneConfig = {
@@ -146,4 +150,48 @@ test('ACT1_STAGE_VISUALS dustZones focus on exterior skylight shafts across far,
     assert.ok(m.stabilizedOpacity >= m.opacity && m.stabilizedOpacity <= 1);
     assert.ok(m.delaySec <= 0 && m.delaySec > -m.durationSec);
   }
+});
+
+test('evaluateRoomDustMoteFrame handles boundaries, stabilization tint, drift range, and wrap-around', () => {
+  const [mote] = buildRoomDustMotes([{ ...SAMPLE_ZONE, count: 1 }]);
+  assert.ok(mote);
+
+  const w = 1280;
+  const h = 720;
+
+  // Phase 0 (elapsedSec === delaySec) and phase 1 wrap to zero opacity
+  const atStart = evaluateRoomDustMoteFrame(mote, w, h, mote.delaySec, false);
+  const atWrap = evaluateRoomDustMoteFrame(mote, w, h, mote.delaySec + mote.durationSec, false);
+  assert.equal(atStart.opacity, 0);
+  assert.equal(atWrap.opacity, 0);
+  assert.ok(Math.abs(atStart.xPx - atWrap.xPx) < 1e-6);
+  assert.ok(Math.abs(atStart.yPx - atWrap.yPx) < 1e-6);
+  assert.equal(atStart.color, mote.alertColor);
+  assert.equal(atStart.style, mote.style);
+
+  // Mid-cycle hits peak opacity & stabilized mode switches color and opacity
+  const midTime = mote.delaySec + mote.durationSec * 0.5;
+  const midAlert = evaluateRoomDustMoteFrame(mote, w, h, midTime, false);
+  const midStab = evaluateRoomDustMoteFrame(mote, w, h, midTime, true);
+
+  assert.ok(Math.abs(midAlert.opacity - mote.opacity) < 1e-6);
+  assert.ok(Math.abs(midStab.opacity - mote.stabilizedOpacity) < 1e-6);
+  assert.equal(midStab.color, mote.stabilizedColor);
+  assert.ok(Number.isFinite(midAlert.xPx) && Number.isFinite(midAlert.yPx));
+  assert.ok(midAlert.radiusXPx > 0 && midAlert.radiusYPx > 0);
+
+  const expectedMidX = (mote.xPct + mote.dx2Cqw) * (w / 100);
+  const expectedMidY = (mote.yPct + mote.dy2Cqh) * (h / 100);
+  assert.ok(Math.abs(midAlert.xPx - expectedMidX) < 1e-6);
+  assert.ok(Math.abs(midAlert.yPx - expectedMidY) < 1e-6);
+
+  // Verify near-end approaches zero opacity
+  const nearEnd = evaluateRoomDustMoteFrame(
+    mote,
+    w,
+    h,
+    mote.delaySec + mote.durationSec * 0.999,
+    false
+  );
+  assert.ok(nearEnd.opacity < 0.01);
 });

@@ -1,5 +1,5 @@
 import React from 'react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import type { RoomInteractiveContainer } from '../../types';
 import { EASE_OUT_EXPO } from '../../../utils/motion';
 import { soundManager } from '../../../utils/soundManager';
@@ -71,16 +71,7 @@ export function LayerInteractiveContainers({
           (isContainerStabilized && container.stabilizedColorMatchFilter) ||
           container.colorMatchFilter ||
           'none';
-        const baseHoverFilter =
-          (isContainerStabilized && container.stabilizedHoverColorMatchFilter) ||
-          container.hoverColorMatchFilter;
-        const activeHoverFilter =
-          baseHoverFilter ??
-          (restFilter !== 'none'
-            ? `${restFilter} brightness(1.05)`
-            : 'brightness(1.08) contrast(1.03)');
-        const drawerFilter =
-          !isOpen && (isHovered || isCueActive) ? activeHoverFilter : restFilter;
+        const drawerFilter = restFilter;
         const visibilityTransition = prefersReducedMotion
           ? { duration: 0 }
           : isVisible
@@ -121,42 +112,55 @@ export function LayerInteractiveContainers({
               }}
               className="absolute inset-0 pointer-events-none select-none z-[12]"
             >
-              <motion.div
-                initial={false}
-                animate={{
-                  x: `${slideX}%`,
-                  y: `${slideY}%`,
-                  opacity: isVisible ? 1 : 0,
-                }}
-                transition={
-                  prefersReducedMotion
-                    ? { duration: 0 }
-                    : {
-                        x: { duration: slideDuration, ease: EASE_OUT_EXPO },
-                        y: { duration: slideDuration, ease: EASE_OUT_EXPO },
-                        opacity: visibilityTransition,
-                      }
-                }
-                className="absolute inset-0 w-full h-full pointer-events-none select-none"
-              >
-                <img
-                  data-container-open-visual={container.id}
-                  src={container.openPlaneSrc}
-                  alt=""
-                  aria-hidden="true"
-                  draggable={false}
-                  decoding="async"
-                  style={{
-                    filter: drawerFilter,
-                    transform: container.spriteTransform,
-                    transformOrigin: container.spriteTransformOrigin,
-                    transition: 'filter 300ms cubic-bezier(0.16, 1, 0.3, 1)',
-                  }}
-                  className={`absolute inset-0 w-full h-full object-cover pointer-events-none select-none ${
-                    isCueActive && !isHovered && !prefersReducedMotion ? 'animate-pulse' : ''
-                  }`}
-                />
-              </motion.div>
+              <AnimatePresence initial={false}>
+                {isVisible && (
+                  <motion.div
+                    key={`container-open-${container.id}`}
+                    initial={{
+                      x: `${container.closedOffsetPct.x}%`,
+                      y: `${container.closedOffsetPct.y}%`,
+                      opacity: 0,
+                    }}
+                    animate={{
+                      x: `${slideX}%`,
+                      y: `${slideY}%`,
+                      opacity: 1,
+                    }}
+                    exit={{
+                      x: `${container.closedOffsetPct.x}%`,
+                      y: `${container.closedOffsetPct.y}%`,
+                      opacity: 0,
+                    }}
+                    transition={
+                      prefersReducedMotion
+                        ? { duration: 0 }
+                        : {
+                            x: { duration: slideDuration, ease: EASE_OUT_EXPO },
+                            y: { duration: slideDuration, ease: EASE_OUT_EXPO },
+                            opacity: visibilityTransition,
+                          }
+                    }
+                    className="absolute inset-0 w-full h-full pointer-events-none select-none"
+                  >
+                    <img
+                      data-container-open-visual={container.id}
+                      src={container.openPlaneSrc}
+                      alt=""
+                      aria-hidden="true"
+                      draggable={false}
+                      decoding="async"
+                      style={{
+                        filter: drawerFilter,
+                        transform: container.spriteTransform,
+                        transformOrigin: container.spriteTransformOrigin,
+                      }}
+                      className={`absolute inset-0 w-full h-full object-cover pointer-events-none select-none ${
+                        isCueActive && !isHovered && !prefersReducedMotion ? 'animate-pulse' : ''
+                      }`}
+                    />
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
 
             {/* Interactive Toggle Button for Drawer Open / Close */}
@@ -172,14 +176,20 @@ export function LayerInteractiveContainers({
                 e.stopPropagation();
                 onToggleContainer?.(container.id);
               }}
-              onMouseEnter={() => {
+              onPointerEnter={(e) => {
+                if (e.pointerType !== 'mouse') return;
                 setHoveredId(container.id);
                 soundManager.playHotspotHover();
               }}
-              onMouseLeave={() => {
+              onPointerLeave={(e) => {
+                if (e.pointerType !== 'mouse') return;
                 setHoveredId(null);
               }}
-              onFocus={() => setHoveredId(container.id)}
+              onFocus={(e) => {
+                if (e.currentTarget.matches(':focus-visible')) {
+                  setHoveredId(container.id);
+                }
+              }}
               onBlur={() => setHoveredId(null)}
               style={{
                 left: `${hitbox.x}%`,

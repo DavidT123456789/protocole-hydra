@@ -99,6 +99,10 @@ function DepthPlaneTooltipMotionOverlay({
   const y = useTransform(smoothY, (ny) =>
     parallaxDisabled ? 0 : computeLayerOffset(ny, MULTI_PLANE_MAX_SHIFT_Y, plane.depth)
   );
+  const transform = useTransform(
+    [x, y],
+    ([lx, ly]: number[]) => `translate3d(${lx}px, ${ly}px, 0)`
+  );
 
   const hasHovered =
     hoveredId !== null &&
@@ -113,13 +117,12 @@ function DepthPlaneTooltipMotionOverlay({
     <motion.div
       data-tooltip-layer={plane.id}
       style={{
-        x,
-        y,
+        transform,
+        backfaceVisibility: 'hidden',
         width: `${overscanPct}%`,
         height: `${overscanPct}%`,
         left: `${offsetPct}%`,
         top: `${offsetPct}%`,
-        willChange: parallaxDisabled ? undefined : 'transform',
       }}
       className={`absolute pointer-events-none ${
         hasHovered ? 'z-[37]' : 'z-[36]'
@@ -168,8 +171,8 @@ function DepthPlaneTooltipMotionOverlay({
                 parallaxY={y}
                 pillClassName={
                   hasUncollectedItem && !isOpen
-                    ? 'bg-[#0b0f16]/72 border-white/[0.22] text-slate-100'
-                    : 'bg-[#0b0f16]/68 border-white/[0.14] text-slate-200'
+                    ? 'bg-[#0b0f16]/90 border-white/[0.22] text-slate-100'
+                    : 'bg-[#0b0f16]/88 border-white/[0.14] text-slate-200'
                 }
                 subText={isOpen ? container.openSubtitle : container.closedSubtitle}
               />
@@ -237,8 +240,8 @@ function DepthPlaneTooltipMotionOverlay({
           height: vault.height,
         };
         const pillClassName = isCompleted
-          ? 'bg-[#0b0f16]/72 border-emerald-300/28 text-emerald-100'
-          : 'bg-[#0b0f16]/72 border-amber-300/30 text-amber-50';
+          ? 'bg-[#0b0f16]/90 border-emerald-300/28 text-emerald-100'
+          : 'bg-[#0b0f16]/90 border-amber-300/30 text-amber-50';
 
         return (
           <div

@@ -16,6 +16,7 @@ export interface PipeWaterFlowLayerProps {
   config: RoomWaterFlowConfig;
   stage: number;
   reducedMotion?: boolean;
+  paused?: boolean;
 }
 
 const VERTEX_SHADER_SRC = `
@@ -403,11 +404,15 @@ export default function PipeWaterFlowLayer({
   config,
   stage,
   reducedMotion = false,
+  paused = false,
 }: PipeWaterFlowLayerProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageRef = useRef(stage);
   stageRef.current = stage;
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
+  const resumeRef = useRef<(() => void) | null>(null);
 
   const [isReady, setIsReady] = useState(false);
   const [box, setBox] = useState<CanvasBox>({ left: 0, top: 0, width: 0, height: 0 });
@@ -474,7 +479,7 @@ export default function PipeWaterFlowLayer({
       antialias: true,
       depth: false,
       stencil: false,
-      preserveDrawingBuffer: false,
+      preserveDrawingBuffer: true,
     });
     if (!gl) return;
 
@@ -550,7 +555,10 @@ export default function PipeWaterFlowLayer({
     };
 
     const tick = (now: number) => {
-      if (disposed) return;
+      if (disposed || pausedRef.current) {
+        rafId = null;
+        return;
+      }
       rafId = requestAnimationFrame(tick);
       if (typeof document !== 'undefined' && document.hidden) {
         lastNow = now;
@@ -564,7 +572,14 @@ export default function PipeWaterFlowLayer({
     const startLoopIfReady = () => {
       if (disposed || !hasAlertTex) return;
       renderFrame(0);
-      if (rafId === null) {
+      if (!pausedRef.current && rafId === null) {
+        lastNow = performance.now();
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    resumeRef.current = () => {
+      if (!disposed && !pausedRef.current && hasAlertTex && rafId === null) {
         lastNow = performance.now();
         rafId = requestAnimationFrame(tick);
       }
@@ -617,6 +632,7 @@ export default function PipeWaterFlowLayer({
 
     return () => {
       disposed = true;
+      resumeRef.current = null;
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       if (rafId !== null) {
         cancelAnimationFrame(rafId);
@@ -630,6 +646,12 @@ export default function PipeWaterFlowLayer({
       gl.deleteProgram(program);
     };
   }, [reducedMotion, plane.alertSrc, plane.stabilizedSrc, config.stabilizeAtStage, config.tubes.length, bounds, packed]);
+
+  useEffect(() => {
+    if (!paused) {
+      resumeRef.current?.();
+    }
+  }, [paused]);
 
   if (reducedMotion || config.tubes.length === 0) {
     return null;

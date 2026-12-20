@@ -68,6 +68,7 @@ interface SceneStage25DProps {
   onStageBackdropClick?: () => void;
   fullScreen?: boolean;
   entryDolly?: boolean;
+  paused?: boolean;
 }
 
 function resolveStageFromRatio(ratio: number, maxStage: number): number {
@@ -107,6 +108,7 @@ export default function SceneStage25D({
   onStageBackdropClick,
   fullScreen = true,
   entryDolly = false,
+  paused = false,
 }: SceneStage25DProps) {
   const prefersReducedMotion = Boolean(useReducedMotion());
   const stageRef = useRef<HTMLDivElement>(null);
@@ -588,6 +590,7 @@ export default function SceneStage25D({
                 scannerActive={scannerActive}
                 zoomOrigin={zoomOrigin}
                 stageRef={stageRef}
+                paused={paused}
               />
             ))}
             {standaloneDustGroups.map((group) => (
@@ -601,6 +604,7 @@ export default function SceneStage25D({
                 parallaxDisabled={parallaxDisabled}
                 isStabilized={globalCrossfadeOpacity >= 0.99}
                 reducedMotion={prefersReducedMotion}
+                paused={paused}
               />
             ))}
             {parallaxPlanes
@@ -730,6 +734,7 @@ export default function SceneStage25D({
       {needsAmbientCanvas && (
         <div
           aria-hidden="true"
+          style={{ contain: 'strict', transform: 'translateZ(0)' }}
           className="absolute inset-0 pointer-events-none overflow-hidden z-0"
         >
           <img

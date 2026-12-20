@@ -112,6 +112,94 @@ function pickColor(palette: readonly string[], hash: number): string {
   return palette[idx] ?? FALLBACK_COLOR;
 }
 
+export interface RoomDustMoteFrame {
+  xPx: number;
+  yPx: number;
+  radiusXPx: number;
+  radiusYPx: number;
+  opacity: number;
+  color: string;
+  style: RoomDustStyle;
+}
+
+function easeInOutCos(t: number): number {
+  const c = clamp01(t);
+  return 0.5 - 0.5 * Math.cos(Math.PI * c);
+}
+
+/**
+ * Evaluates a single dust mote's pixel position, radii, opacity, color, and style
+ * at `elapsedSec`, matching the 5-keyframe CSS animation (`0, 0.18, 0.50, 0.80, 1.00`)
+ * with cosine easing and negative-delay pre-population.
+ */
+export function evaluateRoomDustMoteFrame(
+  mote: RoomDustMoteDescriptor,
+  containerWidth: number,
+  containerHeight: number,
+  elapsedSec: number,
+  isStabilized: boolean
+): RoomDustMoteFrame {
+  const safeW = Number.isFinite(containerWidth) && containerWidth > 0 ? containerWidth : 1;
+  const safeH = Number.isFinite(containerHeight) && containerHeight > 0 ? containerHeight : 1;
+  const safeDuration = Math.max(0.01, mote.durationSec);
+  const safeElapsed = Number.isFinite(elapsedSec) ? elapsedSec : 0;
+  const p = fract((safeElapsed - mote.delaySec) / safeDuration);
+
+  let dxCqw: number;
+  let dyCqh: number;
+  let scale: number;
+  let alphaMul: number;
+
+  if (p < 0.18) {
+    const e = easeInOutCos(p / 0.18);
+    dxCqw = lerp(0, mote.dx1Cqw, e);
+    dyCqh = lerp(0, mote.dy1Cqh, e);
+    scale = lerp(mote.startScale, mote.midScale, e);
+    alphaMul = lerp(0, mote.twinkle1, e);
+  } else if (p < 0.5) {
+    const e = easeInOutCos((p - 0.18) / (0.5 - 0.18));
+    dxCqw = lerp(mote.dx1Cqw, mote.dx2Cqw, e);
+    dyCqh = lerp(mote.dy1Cqh, mote.dy2Cqh, e);
+    scale = lerp(mote.midScale, mote.peakScale, e);
+    alphaMul = lerp(mote.twinkle1, 1, e);
+  } else if (p < 0.8) {
+    const e = easeInOutCos((p - 0.5) / (0.8 - 0.5));
+    dxCqw = lerp(mote.dx2Cqw, mote.dx3Cqw, e);
+    dyCqh = lerp(mote.dy2Cqh, mote.dy3Cqh, e);
+    scale = lerp(mote.peakScale, mote.midScale, e);
+    alphaMul = lerp(1, mote.twinkle2, e);
+  } else {
+    const e = easeInOutCos((p - 0.8) / (1.0 - 0.8));
+    dxCqw = lerp(mote.dx3Cqw, mote.dx4Cqw, e);
+    dyCqh = lerp(mote.dy3Cqh, mote.dy4Cqh, e);
+    scale = lerp(mote.midScale, mote.startScale, e);
+    alphaMul = lerp(mote.twinkle2, 0, e);
+  }
+
+  const cqwPx = safeW / 100;
+  const cqhPx = safeH / 100;
+  const xPx = mote.xPct * cqwPx + dxCqw * cqwPx;
+  const yPx = mote.yPct * cqhPx + dyCqh * cqhPx;
+
+  const baseW = Math.min(mote.maxPx, Math.max(mote.minPx, mote.sizeCqw * cqwPx));
+  const baseH = Math.min(mote.maxHeightPx, Math.max(mote.minHeightPx, mote.heightCqw * cqwPx));
+  const radiusXPx = (baseW * scale) * 0.5;
+  const radiusYPx = (baseH * scale) * 0.5;
+
+  const baseOpacity = isStabilized ? mote.stabilizedOpacity : mote.opacity;
+  const opacity = clamp01(baseOpacity * alphaMul);
+
+  return {
+    xPx,
+    yPx,
+    radiusXPx,
+    radiusYPx,
+    opacity,
+    color: isStabilized ? mote.stabilizedColor : mote.alertColor,
+    style: mote.style,
+  };
+}
+
 /**
  * Generates deterministic, low-discrepancy floating dust mote descriptors
  * for GPU/CSS-composited ambient suspension layers welded to 2.5D depth planes.

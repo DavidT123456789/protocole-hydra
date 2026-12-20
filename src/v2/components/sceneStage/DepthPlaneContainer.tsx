@@ -1,5 +1,12 @@
 import React, { useEffect, useId, useMemo, useRef } from 'react';
-import { motion, AnimatePresence, useTransform, type MotionValue } from 'motion/react';
+import {
+  animate,
+  motion,
+  AnimatePresence,
+  useMotionValue,
+  useTransform,
+  type MotionValue,
+} from 'motion/react';
 import type {
   HotspotStatus,
   InventoryItem,
@@ -68,6 +75,7 @@ export interface DepthPlaneContainerProps {
   scannerActive: boolean;
   zoomOrigin: { x: number; y: number } | null;
   stageRef: React.RefObject<HTMLDivElement | null>;
+  paused?: boolean;
 }
 
 export function DepthPlaneContainer({
@@ -106,63 +114,57 @@ export function DepthPlaneContainer({
   scannerActive,
   zoomOrigin,
   stageRef,
+  paused = false,
 }: DepthPlaneContainerProps) {
   const svgIdPrefix = useId().replace(/:/g, '');
-  const entryDollyRef = useRef<HTMLDivElement | null>(null);
-  const entryAnimRef = useRef<Animation | null>(null);
   const hasPlayedEntryRef = useRef(false);
 
-  useEffect(() => {
-    const el = entryDollyRef.current;
-    return () => {
-      if (entryAnimRef.current) {
-        entryAnimRef.current.cancel();
-        entryAnimRef.current = null;
-      }
-      hasPlayedEntryRef.current = false;
-      if (el) {
-        el.style.transform = '';
-      }
-    };
-  }, []);
+  const initialEntryScale = useMemo(
+    () =>
+      entryDolly && !prefersReducedMotion
+        ? computeRoomEntryDollyStartScale(plane.depth, uniformScale)
+        : 1,
+    // Compute only once at mount so later viewport resizes do not replay the entry dolly.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+  const entryScale = useMotionValue(initialEntryScale);
 
   useEffect(() => {
-    const el = entryDollyRef.current;
     if (!entryDolly || prefersReducedMotion) {
-      if (entryAnimRef.current) {
-        entryAnimRef.current.cancel();
-        entryAnimRef.current = null;
-      }
-      if (el) {
-        el.style.transform = '';
-      }
+      entryScale.set(1);
       return;
     }
     if (hasPlayedEntryRef.current) return;
-    if (!el || typeof el.animate !== 'function') return;
-
     hasPlayedEntryRef.current = true;
     const startScale = computeRoomEntryDollyStartScale(plane.depth, uniformScale);
-    if (startScale >= 0.999) return;
-
-    const anim = el.animate(
-      [{ transform: `scale(${startScale})` }, { transform: 'scale(1)' }],
-      {
-        delay: 40,
-        duration: 1250,
-        easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)',
-        fill: 'both',
-      }
-    );
-    // Keep fill: 'both' active until unmount so Chromium avoids a 1-frame re-tiling flash.
-    entryAnimRef.current = anim;
-  }, [entryDolly, prefersReducedMotion, plane.depth, uniformScale]);
+    if (startScale >= 0.999) {
+      entryScale.set(1);
+      return;
+    }
+    entryScale.set(startScale);
+    const controls = animate(entryScale, 1, {
+      delay: 0.04,
+      duration: 1.25,
+      ease: [0.22, 0.61, 0.36, 1],
+    });
+    return () => {
+      controls.stop();
+    };
+  }, [entryDolly, prefersReducedMotion, plane.depth, uniformScale, entryScale]);
 
   const x = useTransform(smoothX, (nx) =>
     parallaxDisabled ? 0 : computeLayerOffset(nx, MULTI_PLANE_MAX_SHIFT_X, plane.depth)
   );
   const y = useTransform(smoothY, (ny) =>
     parallaxDisabled ? 0 : computeLayerOffset(ny, MULTI_PLANE_MAX_SHIFT_Y, plane.depth)
+  );
+  const planeTransform = useTransform(
+    [x, y, entryScale],
+    ([lx, ly, ls]: number[]) =>
+      Math.abs(ls - 1) > 0.0002
+        ? `translate3d(${lx}px, ${ly}px, 0) scale(${ls})`
+        : `translate3d(${lx}px, ${ly}px, 0)`
   );
 
   const isDecorativeFore = plane.id === 'fore';
@@ -225,25 +227,20 @@ export function DepthPlaneContainer({
         : '';
 
   return (
-    <div
-      ref={entryDollyRef}
-      style={{ transformOrigin: '50% 50%' }}
-      className={`absolute inset-0 pointer-events-none ${LAYER_Z_INDEX[plane.id]}`}
-    >
     <motion.div
       data-parallax-layer={plane.id}
       data-depth={plane.depth}
       data-holo-mode={holoMode !== 'none' ? holoMode : undefined}
       style={{
-        x,
-        y,
+        transform: planeTransform,
+        transformOrigin: '50% 50%',
+        backfaceVisibility: 'hidden',
         width: `${overscanPct}%`,
         height: `${overscanPct}%`,
         left: `${offsetPct}%`,
         top: `${offsetPct}%`,
-        willChange: parallaxDisabled || isCoarsePointer ? undefined : 'transform',
       }}
-      className="absolute pointer-events-none"
+      className={`absolute pointer-events-none ${LAYER_Z_INDEX[plane.id]}${paused ? ' room-animations-paused' : ''}`}
     >
       {/* Plane Imagery (optionally wrapped with continuous holographic breathing + alert flicker/glitch motion) */}
       <div className={`absolute inset-0 w-full h-full pointer-events-none ${planeAnimClass}`}>
@@ -258,8 +255,8 @@ export function DepthPlaneContainer({
           draggable={false}
         />
 
-        {/* Alert Hologram FX: brief chromatic horizontal micro-glitches + luminous wireframe scanline */}
-        {holoMode === 'alert' && (
+        {/* Alert Hologram FX: brief chromatic horizontal micro-glitches + luminous wireframe scanline (desktop only to spare tablet VRAM) */}
+        {holoMode === 'alert' && !isCoarsePointer && (
           <>
             <img
               src={plane.alertSrc}
@@ -365,6 +362,7 @@ export function DepthPlaneContainer({
           config={visualConfig.waterFlow}
           stage={stage}
           reducedMotion={prefersReducedMotion}
+          paused={paused}
         />
       )}
 
@@ -375,16 +373,18 @@ export function DepthPlaneContainer({
           emitters={planeSpriteVfx}
           stage={stage}
           reducedMotion={prefersReducedMotion}
+          paused={paused}
         />
       )}
 
-      {/* Pure CSS/GPU Suspended Dust Motes Welded to this Depth Plane (outside holo glitch wrapper) */}
+      {/* Pure Canvas Suspended Dust Motes Welded to this Depth Plane (outside holo glitch wrapper) */}
       {planeDustZones.length > 0 && (
         <RoomDustLayer
           planeId={plane.id}
           zones={planeDustZones}
           isStabilized={isFullyStabilized}
           reducedMotion={prefersReducedMotion}
+          paused={paused}
         />
       )}
 
@@ -526,14 +526,23 @@ export function DepthPlaneContainer({
               aria-label={`${vaultLabel} (${vaultSub})`}
               onClick={(e) => {
                 e.stopPropagation();
+                setHoveredId(null);
                 onSecretVaultClick?.(vault);
               }}
-              onMouseEnter={() => {
+              onPointerEnter={(e) => {
+                if (e.pointerType !== 'mouse') return;
                 setHoveredId(vaultKey);
                 soundManager.playHotspotHover();
               }}
-              onMouseLeave={() => setHoveredId(null)}
-              onFocus={() => setHoveredId(vaultKey)}
+              onPointerLeave={(e) => {
+                if (e.pointerType !== 'mouse') return;
+                setHoveredId(null);
+              }}
+              onFocus={(e) => {
+                if (e.currentTarget.matches(':focus-visible')) {
+                  setHoveredId(vaultKey);
+                }
+              }}
               onBlur={() => setHoveredId(null)}
               style={{
                 left: `${vault.left}%`,
@@ -567,10 +576,11 @@ export function DepthPlaneContainer({
         const screenState = resolveInteractiveScreenState(status, isEngaged);
         const transitionClass = prefersReducedMotion
           ? ''
-          : 'transition-[opacity,filter] duration-200 ease-out';
-        const glowTransitionClass = prefersReducedMotion
-          ? ''
-          : 'transition-opacity duration-300 ease-out';
+          : 'transition-opacity duration-200 ease-out';
+        const glowTransitionClass =
+          prefersReducedMotion || zoomOrigin
+            ? ''
+            : 'transition-opacity duration-300 ease-out';
         const quad = hotspot.hoverScreenQuad;
         const svgQuad = quad
           ? buildCoverAlignedSvgQuad(
@@ -620,8 +630,8 @@ export function DepthPlaneContainer({
             data-screen-state={screenState}
             className="absolute inset-0 pointer-events-none select-none z-[15]"
           >
-            {/* Real perspective-mirrored brushed-steel reflection using tightly-bounded SVG filters so fades run purely on the GPU compositor */}
-            {deskReflection && (
+            {/* Real perspective-mirrored brushed-steel reflection: tightly-bounded SVG filters on desktop, filter-free sharp reflection on coarse pointers */}
+            {deskReflection && !isCoarsePointer && (
               <>
                 <svg
                   viewBox={deskReflection.viewBox}
@@ -772,6 +782,68 @@ export function DepthPlaneContainer({
               </>
             )}
 
+            {deskReflection && isCoarsePointer && sharpOpacity > 0 && (
+              <svg
+                viewBox={deskReflection.viewBox}
+                preserveAspectRatio={deskReflection.preserveAspectRatio}
+                style={{
+                  mixBlendMode: 'screen',
+                  opacity: sharpOpacity,
+                }}
+                className={`absolute inset-0 w-full h-full pointer-events-none ${glowTransitionClass}`}
+                data-screen-reflection="sharp"
+              >
+                <defs>
+                  <clipPath id={sharpClipId}>
+                    <polygon points={deskReflection.clipPolygonPoints} />
+                  </clipPath>
+                  <linearGradient
+                    id={sharpGradId}
+                    x1={deskReflection.fadeLine.x1}
+                    y1={deskReflection.fadeLine.y1}
+                    x2={deskReflection.fadeLine.x2}
+                    y2={deskReflection.fadeLine.y2}
+                    gradientUnits="userSpaceOnUse"
+                  >
+                    <stop offset="0%" stopColor="white" stopOpacity="0.82" />
+                    <stop offset="45%" stopColor="white" stopOpacity="0.52" />
+                    <stop offset="85%" stopColor="white" stopOpacity="0.24" />
+                    <stop offset="100%" stopColor="white" stopOpacity="0.08" />
+                  </linearGradient>
+                  <mask
+                    id={sharpMaskId}
+                    maskUnits="userSpaceOnUse"
+                    x="0"
+                    y="0"
+                    width="100"
+                    height={deskReflection.viewBoxHeight}
+                  >
+                    <rect
+                      x="0"
+                      y="0"
+                      width="100"
+                      height={deskReflection.viewBoxHeight}
+                      fill={`url(#${sharpGradId})`}
+                    />
+                  </mask>
+                </defs>
+                <g clipPath={`url(#${sharpClipId})`}>
+                  <g mask={`url(#${sharpMaskId})`}>
+                    <image
+                      href={reflectionSrc}
+                      x="0"
+                      y="0"
+                      width="100"
+                      height={deskReflection.viewBoxHeight}
+                      preserveAspectRatio="none"
+                      transform={deskReflection.matrixTransform}
+                      opacity="1"
+                    />
+                  </g>
+                </g>
+              </svg>
+            )}
+
             {/* Always-mounted standby chassis so cross-fades never reveal a blank frame */}
             <img
               src={screens.offSrc}
@@ -799,11 +871,7 @@ export function DepthPlaneContainer({
                 draggable={false}
                 decoding="sync"
                 className={`absolute inset-0 w-full h-full object-cover ${transitionClass} ${
-                  screenState === 'active'
-                    ? isEngaged
-                      ? 'opacity-100 brightness-[1.09] contrast-[1.04]'
-                      : 'opacity-100'
-                    : 'opacity-0'
+                  screenState === 'active' ? 'opacity-100' : 'opacity-0'
                 }`}
               />
             )}
@@ -814,11 +882,7 @@ export function DepthPlaneContainer({
                 draggable={false}
                 decoding="sync"
                 className={`absolute inset-0 w-full h-full object-cover ${transitionClass} ${
-                  screenState === 'completed'
-                    ? isEngaged
-                      ? 'opacity-100 brightness-[1.08]'
-                      : 'opacity-100'
-                    : 'opacity-0'
+                  screenState === 'completed' ? 'opacity-100' : 'opacity-0'
                 }`}
               />
             )}
@@ -1068,6 +1132,5 @@ export function DepthPlaneContainer({
       </>
       )}
     </motion.div>
-    </div>
   );
 }

@@ -252,7 +252,7 @@ export default function SecretVaultModal({
             } max-h-[calc(100dvh-5.25rem)] overflow-y-auto rounded-2xl ${UI_SURFACES.modal}`}
           >
             {/* Header — Single-elevation, unboxed metadata */}
-            <div className="sticky top-0 z-20 flex items-start justify-between gap-4 px-5 sm:px-7 py-3 bg-[#10141c]/92 backdrop-blur-md border-b border-white/[0.08]">
+            <div className="sticky top-0 z-20 flex items-start justify-between gap-4 px-5 sm:px-7 py-3 bg-[#10141c]/96 border-b border-white/[0.08]">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono tracking-[0.08em] mb-1">
                   <span
