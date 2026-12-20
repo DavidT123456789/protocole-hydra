@@ -223,6 +223,74 @@ export default function SceneStage25D({
     };
   }, [pointerX, pointerY]);
 
+  useEffect(() => {
+    if (!hasMultiPlane || pointerInputPaused || typeof window === 'undefined') {
+      return;
+    }
+
+    const finishTouchDrag = (pointerId: number) => {
+      const drag = touchDragRef.current;
+      if (!drag || drag.pointerId !== pointerId) return;
+      const wasDragging = drag.isDragging;
+      touchDragRef.current = null;
+      if (wasDragging) {
+        suppressNextClickRef.current = true;
+        clearSuppressClickTimer();
+        suppressClickTimerRef.current = setTimeout(() => {
+          suppressNextClickRef.current = false;
+          suppressClickTimerRef.current = null;
+        }, 350);
+        clearTouchReturnTimer();
+        touchReturnTimerRef.current = setTimeout(() => {
+          touchReturnTimerRef.current = null;
+          pointerX.set(0);
+          pointerY.set(0);
+        }, TOUCH_PARALLAX_RETURN_DELAY_MS);
+      }
+    };
+
+    const onWindowPointerMove = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch') return;
+      const drag = touchDragRef.current;
+      if (!drag || drag.pointerId !== e.pointerId) return;
+      const dx = e.clientX - drag.startClientX;
+      const dy = e.clientY - drag.startClientY;
+      if (!drag.isDragging) {
+        if (!hasExceededDragThreshold(dx, dy)) return;
+        drag.isDragging = true;
+        suppressNextClickRef.current = true;
+        clearSuppressClickTimer();
+        setHoveredId((prev) => (prev === null ? prev : null));
+      }
+      const rect = stageRef.current?.getBoundingClientRect();
+      if (!rect || rect.width === 0 || rect.height === 0) return;
+      const next = computeTouchDragParallax(
+        dx,
+        dy,
+        rect.width,
+        rect.height,
+        drag.startNormX,
+        drag.startNormY
+      );
+      pointerX.set(next.x);
+      pointerY.set(next.y);
+    };
+
+    const onWindowPointerEnd = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch') return;
+      finishTouchDrag(e.pointerId);
+    };
+
+    window.addEventListener('pointermove', onWindowPointerMove, { passive: true });
+    window.addEventListener('pointerup', onWindowPointerEnd, { passive: true });
+    window.addEventListener('pointercancel', onWindowPointerEnd, { passive: true });
+    return () => {
+      window.removeEventListener('pointermove', onWindowPointerMove);
+      window.removeEventListener('pointerup', onWindowPointerEnd);
+      window.removeEventListener('pointercancel', onWindowPointerEnd);
+    };
+  }, [hasMultiPlane, pointerInputPaused, pointerX, pointerY]);
+
   const uniformOverscanScale = useMemo(() => {
     if (!parallaxPlanes || parallaxPlanes.length === 0) return 1.02;
     const maxDepth = Math.max(...parallaxPlanes.map((p) => p.depth), 0.25);
@@ -389,27 +457,6 @@ export default function SceneStage25D({
   const globalCrossfadeOpacity =
     crossfades[Math.min(stage, crossfades.length - 1)] ?? (stage >= maxStage ? 1 : 0);
 
-  const finishTouchDrag = (pointerId: number) => {
-    const drag = touchDragRef.current;
-    if (!drag || drag.pointerId !== pointerId) return;
-    const wasDragging = drag.isDragging;
-    touchDragRef.current = null;
-    if (wasDragging) {
-      suppressNextClickRef.current = true;
-      clearSuppressClickTimer();
-      suppressClickTimerRef.current = setTimeout(() => {
-        suppressNextClickRef.current = false;
-        suppressClickTimerRef.current = null;
-      }, 350);
-      clearTouchReturnTimer();
-      touchReturnTimerRef.current = setTimeout(() => {
-        touchReturnTimerRef.current = null;
-        pointerX.set(0);
-        pointerY.set(0);
-      }, TOUCH_PARALLAX_RETURN_DELAY_MS);
-    }
-  };
-
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (
       pointerInputPaused ||
@@ -432,38 +479,7 @@ export default function SceneStage25D({
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (pointerInputPaused) return;
-    if (e.pointerType === 'touch') {
-      const drag = touchDragRef.current;
-      if (!drag || drag.pointerId !== e.pointerId) return;
-      const dx = e.clientX - drag.startClientX;
-      const dy = e.clientY - drag.startClientY;
-      if (!drag.isDragging) {
-        if (!hasExceededDragThreshold(dx, dy)) return;
-        drag.isDragging = true;
-        suppressNextClickRef.current = true;
-        clearSuppressClickTimer();
-        setHoveredId(null);
-        try {
-          e.currentTarget.setPointerCapture?.(e.pointerId);
-        } catch {
-          // Ignore environments that reject pointer capture on synthetic events
-        }
-      }
-      const rect = stageRef.current?.getBoundingClientRect();
-      if (!rect || rect.width === 0 || rect.height === 0) return;
-      const next = computeTouchDragParallax(
-        dx,
-        dy,
-        rect.width,
-        rect.height,
-        drag.startNormX,
-        drag.startNormY
-      );
-      pointerX.set(next.x);
-      pointerY.set(next.y);
-      return;
-    }
+    if (pointerInputPaused || e.pointerType === 'touch') return;
     clearTouchReturnTimer();
     const rect = stageRef.current?.getBoundingClientRect();
     if (!rect || rect.width === 0 || rect.height === 0) return;
@@ -471,12 +487,6 @@ export default function SceneStage25D({
     const ny = clamp((e.clientY - rect.top) / rect.height - 0.5, -0.5, 0.5);
     pointerX.set(nx);
     pointerY.set(ny);
-  };
-
-  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType === 'touch') {
-      finishTouchDrag(e.pointerId);
-    }
   };
 
   const handlePointerLeave = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -505,12 +515,9 @@ export default function SceneStage25D({
       data-stage-mode={hasMultiPlane ? 'multi-plane-25d' : 'single-plane'}
       data-viewport-fit={fullScreen ? viewportLayout.mode : 'framed'}
       onClick={() => onStageBackdropClick?.()}
-      onClickCapture={handleClickCapture}
-      onPointerDown={handlePointerDown}
+      onClickCapture={!fullScreen ? handleClickCapture : undefined}
+      onPointerDown={!fullScreen ? handlePointerDown : undefined}
       onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-      onPointerCancel={handlePointerUp}
-      onLostPointerCapture={handlePointerUp}
       onPointerLeave={handlePointerLeave}
       style={
         fullScreen
@@ -713,9 +720,11 @@ export default function SceneStage25D({
   return (
     <div
       onClick={() => onStageBackdropClick?.()}
+      onClickCapture={handleClickCapture}
+      onPointerDown={handlePointerDown}
       className={`fixed inset-0 w-screen h-[100dvh] overflow-hidden bg-[#05070b] flex justify-center select-none ${
         viewportLayout.verticalAlign === 'bottom' ? 'items-end' : 'items-center'
-      }`}
+      }${touchDragEnabled ? ' touch-none' : ''}`}
     >
       {/* Subtle Deep Ambient Canvas (only mounted on tall/extreme-ultrawide viewports where margins exist) */}
       {needsAmbientCanvas && (
