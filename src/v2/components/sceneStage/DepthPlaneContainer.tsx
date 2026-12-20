@@ -154,13 +154,7 @@ export function DepthPlaneContainer({
         fill: 'both',
       }
     );
-    anim.onfinish = () => {
-      if (entryAnimRef.current === anim) {
-        el.style.transform = '';
-        anim.cancel();
-        entryAnimRef.current = null;
-      }
-    };
+    // Keep fill: 'both' active until unmount so Chromium avoids a 1-frame re-tiling flash.
     entryAnimRef.current = anim;
   }, [entryDolly, prefersReducedMotion, plane.depth, uniformScale]);
 
@@ -207,6 +201,9 @@ export function DepthPlaneContainer({
       ),
     [visualConfig.revealMasks, plane.id]
   );
+  const isCoarsePointer =
+    typeof window !== 'undefined' &&
+    Boolean(window.matchMedia?.('(pointer: coarse)').matches);
   const activeScale = parallaxDisabled ? 1 : uniformScale;
   const overscanPct = activeScale * 100;
   const offsetPct = -((activeScale - 1) * 50);
@@ -244,7 +241,7 @@ export function DepthPlaneContainer({
         height: `${overscanPct}%`,
         left: `${offsetPct}%`,
         top: `${offsetPct}%`,
-        willChange: parallaxDisabled ? undefined : 'transform',
+        willChange: parallaxDisabled || isCoarsePointer ? undefined : 'transform',
       }}
       className="absolute pointer-events-none"
     >
@@ -592,10 +589,28 @@ export function DepthPlaneContainer({
         const scatterClipId = `${svgIdPrefix}-refl-scatter-clip-${safeHotspotId}`;
         const scatterGradId = `${svgIdPrefix}-refl-scatter-grad-${safeHotspotId}`;
         const scatterMaskId = `${svgIdPrefix}-refl-scatter-mask-${safeHotspotId}`;
+        const scatterFilterId = `${svgIdPrefix}-refl-scatter-filter-${safeHotspotId}`;
         const sharpClipId = `${svgIdPrefix}-refl-sharp-clip-${safeHotspotId}`;
         const sharpGradId = `${svgIdPrefix}-refl-sharp-grad-${safeHotspotId}`;
         const sharpMaskId = `${svgIdPrefix}-refl-sharp-mask-${safeHotspotId}`;
+        const sharpFilterId = `${svgIdPrefix}-refl-sharp-filter-${safeHotspotId}`;
         const ambientGlassId = `${svgIdPrefix}-ambient-glass-${safeHotspotId}`;
+
+        const reflectionSrc =
+          status === 'locked'
+            ? screens.lockedHoverSrc
+            : status === 'completed'
+              ? screens.completedSrc
+              : screens.activeSrc;
+        const scatterOpacity = screenState === 'off' ? 0 : 0.34;
+        const sharpOpacity =
+          screenState === 'alert'
+            ? 0.82
+            : screenState === 'active'
+              ? 0.8
+              : screenState === 'completed'
+                ? 0.78
+                : 0;
 
         return (
           <div
@@ -605,7 +620,7 @@ export function DepthPlaneContainer({
             data-screen-state={screenState}
             className="absolute inset-0 pointer-events-none select-none z-[15]"
           >
-            {/* Real perspective-mirrored brushed-steel reflection derived from the active screen sprite */}
+            {/* Real perspective-mirrored brushed-steel reflection using tightly-bounded SVG filters so fades run purely on the GPU compositor */}
             {deskReflection && (
               <>
                 <svg
@@ -613,12 +628,24 @@ export function DepthPlaneContainer({
                   preserveAspectRatio={deskReflection.preserveAspectRatio}
                   style={{
                     mixBlendMode: 'screen',
-                    filter: 'blur(clamp(5px, 0.42vw, 11px)) saturate(1.1)',
+                    opacity: scatterOpacity,
                   }}
-                  className="absolute inset-0 w-full h-full pointer-events-none"
+                  className={`absolute inset-0 w-full h-full pointer-events-none ${glowTransitionClass}`}
                   data-screen-reflection="scatter"
                 >
                   <defs>
+                    <filter
+                      id={scatterFilterId}
+                      filterUnits="userSpaceOnUse"
+                      colorInterpolationFilters="sRGB"
+                      x={deskReflection.filterBounds.x}
+                      y={deskReflection.filterBounds.y}
+                      width={deskReflection.filterBounds.width}
+                      height={deskReflection.filterBounds.height}
+                    >
+                      <feGaussianBlur stdDeviation="0.52" />
+                      <feColorMatrix type="saturate" values="1.1" />
+                    </filter>
                     <clipPath id={scatterClipId}>
                       <polygon points={deskReflection.clipPolygonPoints} />
                     </clipPath>
@@ -651,41 +678,20 @@ export function DepthPlaneContainer({
                       />
                     </mask>
                   </defs>
-                  <g clipPath={`url(#${scatterClipId})`}>
-                    <g mask={`url(#${scatterMaskId})`}>
-                      <image
-                        href={screens.lockedHoverSrc}
-                        x="0"
-                        y="0"
-                        width="100"
-                        height={deskReflection.viewBoxHeight}
-                        preserveAspectRatio="none"
-                        transform={deskReflection.matrixTransform}
-                        className={glowTransitionClass}
-                        style={{ opacity: screenState === 'alert' ? 0.34 : 0 }}
-                      />
-                      <image
-                        href={screens.activeSrc}
-                        x="0"
-                        y="0"
-                        width="100"
-                        height={deskReflection.viewBoxHeight}
-                        preserveAspectRatio="none"
-                        transform={deskReflection.matrixTransform}
-                        className={glowTransitionClass}
-                        style={{ opacity: screenState === 'active' ? 0.34 : 0 }}
-                      />
-                      <image
-                        href={screens.completedSrc}
-                        x="0"
-                        y="0"
-                        width="100"
-                        height={deskReflection.viewBoxHeight}
-                        preserveAspectRatio="none"
-                        transform={deskReflection.matrixTransform}
-                        className={glowTransitionClass}
-                        style={{ opacity: screenState === 'completed' ? 0.34 : 0 }}
-                      />
+                  <g filter={`url(#${scatterFilterId})`}>
+                    <g clipPath={`url(#${scatterClipId})`}>
+                      <g mask={`url(#${scatterMaskId})`}>
+                        <image
+                          href={reflectionSrc}
+                          x="0"
+                          y="0"
+                          width="100"
+                          height={deskReflection.viewBoxHeight}
+                          preserveAspectRatio="none"
+                          transform={deskReflection.matrixTransform}
+                          opacity="1"
+                        />
+                      </g>
                     </g>
                   </g>
                 </svg>
@@ -695,12 +701,24 @@ export function DepthPlaneContainer({
                   preserveAspectRatio={deskReflection.preserveAspectRatio}
                   style={{
                     mixBlendMode: 'screen',
-                    filter: 'blur(clamp(1.7px, 0.135vw, 3.4px)) saturate(1.15)',
+                    opacity: sharpOpacity,
                   }}
-                  className="absolute inset-0 w-full h-full pointer-events-none"
+                  className={`absolute inset-0 w-full h-full pointer-events-none ${glowTransitionClass}`}
                   data-screen-reflection="sharp"
                 >
                   <defs>
+                    <filter
+                      id={sharpFilterId}
+                      filterUnits="userSpaceOnUse"
+                      colorInterpolationFilters="sRGB"
+                      x={deskReflection.filterBounds.x}
+                      y={deskReflection.filterBounds.y}
+                      width={deskReflection.filterBounds.width}
+                      height={deskReflection.filterBounds.height}
+                    >
+                      <feGaussianBlur stdDeviation="0.16" />
+                      <feColorMatrix type="saturate" values="1.15" />
+                    </filter>
                     <clipPath id={sharpClipId}>
                       <polygon points={deskReflection.clipPolygonPoints} />
                     </clipPath>
@@ -734,41 +752,20 @@ export function DepthPlaneContainer({
                       />
                     </mask>
                   </defs>
-                  <g clipPath={`url(#${sharpClipId})`}>
-                    <g mask={`url(#${sharpMaskId})`}>
-                      <image
-                        href={screens.lockedHoverSrc}
-                        x="0"
-                        y="0"
-                        width="100"
-                        height={deskReflection.viewBoxHeight}
-                        preserveAspectRatio="none"
-                        transform={deskReflection.matrixTransform}
-                        className={glowTransitionClass}
-                        style={{ opacity: screenState === 'alert' ? 0.82 : 0 }}
-                      />
-                      <image
-                        href={screens.activeSrc}
-                        x="0"
-                        y="0"
-                        width="100"
-                        height={deskReflection.viewBoxHeight}
-                        preserveAspectRatio="none"
-                        transform={deskReflection.matrixTransform}
-                        className={glowTransitionClass}
-                        style={{ opacity: screenState === 'active' ? 0.8 : 0 }}
-                      />
-                      <image
-                        href={screens.completedSrc}
-                        x="0"
-                        y="0"
-                        width="100"
-                        height={deskReflection.viewBoxHeight}
-                        preserveAspectRatio="none"
-                        transform={deskReflection.matrixTransform}
-                        className={glowTransitionClass}
-                        style={{ opacity: screenState === 'completed' ? 0.78 : 0 }}
-                      />
+                  <g filter={`url(#${sharpFilterId})`}>
+                    <g clipPath={`url(#${sharpClipId})`}>
+                      <g mask={`url(#${sharpMaskId})`}>
+                        <image
+                          href={reflectionSrc}
+                          x="0"
+                          y="0"
+                          width="100"
+                          height={deskReflection.viewBoxHeight}
+                          preserveAspectRatio="none"
+                          transform={deskReflection.matrixTransform}
+                          opacity="1"
+                        />
+                      </g>
                     </g>
                   </g>
                 </svg>
@@ -780,47 +777,51 @@ export function DepthPlaneContainer({
               src={screens.offSrc}
               alt=""
               draggable={false}
-              decoding="async"
+              decoding="sync"
               className="absolute inset-0 w-full h-full object-cover"
             />
-            {/* Locked Hover -> Amber Diagnostic / Alert */}
-            <img
-              src={screens.lockedHoverSrc}
-              alt=""
-              draggable={false}
-              decoding="async"
-              className={`absolute inset-0 w-full h-full object-cover ${transitionClass} ${
-                screenState === 'alert' ? 'opacity-100' : 'opacity-0'
-              }`}
-            />
-            {/* Unlocked / Active -> Cyan Telemetry UI */}
-            <img
-              src={screens.activeSrc}
-              alt=""
-              draggable={false}
-              decoding="async"
-              className={`absolute inset-0 w-full h-full object-cover ${transitionClass} ${
-                screenState === 'active'
-                  ? isEngaged
-                    ? 'opacity-100 brightness-[1.09] contrast-[1.04]'
-                    : 'opacity-100'
-                  : 'opacity-0'
-              }`}
-            />
-            {/* Completed -> Tactical Hydrological Radar Map */}
-            <img
-              src={screens.completedSrc}
-              alt=""
-              draggable={false}
-              decoding="async"
-              className={`absolute inset-0 w-full h-full object-cover ${transitionClass} ${
-                screenState === 'completed'
-                  ? isEngaged
-                    ? 'opacity-100 brightness-[1.08]'
-                    : 'opacity-100'
-                  : 'opacity-0'
-              }`}
-            />
+            {/* Mount only the single state sprite relevant to the current hotspot status */}
+            {status === 'locked' && (
+              <img
+                src={screens.lockedHoverSrc}
+                alt=""
+                draggable={false}
+                decoding="sync"
+                className={`absolute inset-0 w-full h-full object-cover ${transitionClass} ${
+                  screenState === 'alert' ? 'opacity-100' : 'opacity-0'
+                }`}
+              />
+            )}
+            {status !== 'locked' && status !== 'completed' && (
+              <img
+                src={screens.activeSrc}
+                alt=""
+                draggable={false}
+                decoding="sync"
+                className={`absolute inset-0 w-full h-full object-cover ${transitionClass} ${
+                  screenState === 'active'
+                    ? isEngaged
+                      ? 'opacity-100 brightness-[1.09] contrast-[1.04]'
+                      : 'opacity-100'
+                    : 'opacity-0'
+                }`}
+              />
+            )}
+            {status === 'completed' && (
+              <img
+                src={screens.completedSrc}
+                alt=""
+                draggable={false}
+                decoding="sync"
+                className={`absolute inset-0 w-full h-full object-cover ${transitionClass} ${
+                  screenState === 'completed'
+                    ? isEngaged
+                      ? 'opacity-100 brightness-[1.08]'
+                      : 'opacity-100'
+                    : 'opacity-0'
+                }`}
+              />
+            )}
 
             {/* Single unified soft diagonal glass sheen shared identically across all 4 screen states */}
             {svgQuad && (

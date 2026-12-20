@@ -250,6 +250,7 @@ export interface CoverAlignedDeskReflection {
   matrixTransform: string;
   clipPolygonPoints: string;
   fadeLine: { x1: number; y1: number; x2: number; y2: number };
+  filterBounds: { x: number; y: number; width: number; height: number };
 }
 
 function fmtMatrix(n: number): number {
@@ -303,6 +304,11 @@ export function buildCoverAlignedDeskReflection(
   const e = d0[0] - (a * s0[0] + c * s0[1]);
   const f = d0[1] - (b * s0[0] + d * s0[1]);
 
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+
   const clipPolygonPoints = config.clipPolygonPoints
     .trim()
     .split(/\s+/)
@@ -311,10 +317,32 @@ export function buildCoverAlignedDeskReflection(
       const x = Number(rawX);
       const y = Number(rawY);
       if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
-      return `${fmtCoord(x)},${fmtCoord(y * scaleY)}`;
+      const py = y * scaleY;
+      minX = Math.min(minX, x);
+      minY = Math.min(minY, py);
+      maxX = Math.max(maxX, x);
+      maxY = Math.max(maxY, py);
+      return `${fmtCoord(x)},${fmtCoord(py)}`;
     })
     .filter((entry): entry is string => entry !== null)
     .join(' ');
+
+  const blurPad = 3;
+  const filterBounds =
+    Number.isFinite(minX) && Number.isFinite(maxX) && Number.isFinite(minY) && Number.isFinite(maxY)
+      ? (() => {
+          const x = Math.max(0, fmtCoord(minX - blurPad));
+          const y = Math.max(0, fmtCoord(minY - blurPad));
+          const right = Math.min(100, fmtCoord(maxX + blurPad));
+          const bottom = Math.min(viewBoxHeight, fmtCoord(maxY + blurPad));
+          return {
+            x,
+            y,
+            width: Math.max(0, fmtCoord(right - x)),
+            height: Math.max(0, fmtCoord(bottom - y)),
+          };
+        })()
+      : { x: 0, y: 0, width: 100, height: viewBoxHeight };
 
   const fadeStart = projectPoint(config.fadeStart);
   const fadeEnd = projectPoint(config.fadeEnd);
@@ -331,6 +359,7 @@ export function buildCoverAlignedDeskReflection(
       x2: fmtCoord(fadeEnd[0]),
       y2: fmtCoord(fadeEnd[1]),
     },
+    filterBounds,
   };
 }
 

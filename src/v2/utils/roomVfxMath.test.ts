@@ -325,6 +325,12 @@ test('buildCoverAlignedDeskReflection projects affine matrix, clip polygon, and 
   assert.ok(Math.abs(result.fadeLine.x2 - 13.2) < 1e-3);
   assert.ok(Math.abs(result.fadeLine.y2 - 96.89 * scaleY) < 1e-3);
 
+  assert.ok(result.filterBounds.x >= 0 && result.filterBounds.y >= 0);
+  assert.ok(result.filterBounds.x + result.filterBounds.width <= 100);
+  assert.ok(result.filterBounds.y + result.filterBounds.height <= 56.25);
+  assert.ok(result.filterBounds.width > 0 && result.filterBounds.width < 30, `expected tight width < 30, got ${result.filterBounds.width}`);
+  assert.ok(result.filterBounds.height > 0 && result.filterBounds.height < 25, `expected tight height < 25, got ${result.filterBounds.height}`);
+
   // Degenerate collinear source triangle returns null
   const degenerate = buildCoverAlignedDeskReflection({
     ...config,

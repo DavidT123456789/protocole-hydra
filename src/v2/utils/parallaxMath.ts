@@ -199,6 +199,61 @@ export function formatDollyTransformCss(
   return `translate3d(${transform.shiftXPct}%, ${transform.shiftYPct}%, 0) scale(${transform.scale})`;
 }
 
+export const TOUCH_PARALLAX_DRAG_THRESHOLD_PX = 8;
+export const TOUCH_PARALLAX_RETURN_DELAY_MS = 420;
+
+/**
+ * Détermine si un déplacement tactile dépasse le seuil minimal distinguant
+ * un glissement de parallaxe d'un simple tap.
+ */
+export function hasExceededDragThreshold(
+  deltaX: number,
+  deltaY: number,
+  thresholdPx = TOUCH_PARALLAX_DRAG_THRESHOLD_PX
+): boolean {
+  if (!Number.isFinite(deltaX) || !Number.isFinite(deltaY)) return false;
+  const safeThreshold =
+    Number.isFinite(thresholdPx) && thresholdPx > 0
+      ? thresholdPx
+      : TOUCH_PARALLAX_DRAG_THRESHOLD_PX;
+  return Math.hypot(deltaX, deltaY) >= safeThreshold;
+}
+
+/**
+ * Convertit un glissement tactile relatif (deltaX, deltaY en pixels) en coordonnées
+ * pointeur normalisées dans [-0.5, 0.5] avec un signe de manipulation directe :
+ * glisser le doigt à droite fait suivre le premier plan vers la droite.
+ */
+export function computeTouchDragParallax(
+  deltaX: number,
+  deltaY: number,
+  referenceWidth: number,
+  referenceHeight: number,
+  startX = 0,
+  startY = 0,
+  travelFraction = 0.35
+): { x: number; y: number } {
+  const dx = Number.isFinite(deltaX) ? deltaX : 0;
+  const dy = Number.isFinite(deltaY) ? deltaY : 0;
+  const safeStartX = Number.isFinite(startX) ? clamp(startX, -0.5, 0.5) : 0;
+  const safeStartY = Number.isFinite(startY) ? clamp(startY, -0.5, 0.5) : 0;
+  const safeW = Number.isFinite(referenceWidth) && referenceWidth > 0 ? referenceWidth : 1280;
+  const safeH = Number.isFinite(referenceHeight) && referenceHeight > 0 ? referenceHeight : 720;
+  const safeFraction = clamp(
+    Number.isFinite(travelFraction) ? Math.abs(travelFraction) : 0.35,
+    0.15,
+    1
+  );
+
+  const spanX = clamp(safeW * safeFraction, 110, 300);
+  const spanY = clamp(safeH * safeFraction, 70, 200);
+
+  return {
+    x: normalizeZero(clamp(safeStartX - (dx / spanX) * 0.5, -0.5, 0.5)),
+    y: normalizeZero(clamp(safeStartY - (dy / spanY) * 0.5, -0.5, 0.5)),
+  };
+}
+
 /**
  * Calcule l'échelle de départ (< 1) d'un léger mouvement d'avancée à l'entrée d'une salle,
  * bornée par l'overscan disponible afin de ne jamais révéler de bord noir.

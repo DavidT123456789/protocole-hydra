@@ -19,7 +19,13 @@ import type { BonusMissionId } from '../../components/BonusMissions';
 import type { SecretVaultConfig } from '../utils/secretVaultRules';
 import { ACT1_STAGE_VISUALS } from '../data/act1Data';
 import { EASE_OUT_EXPO } from '../../utils/motion';
-import { clamp, computeViewportOverscanScale } from '../utils/parallaxMath';
+import {
+  TOUCH_PARALLAX_RETURN_DELAY_MS,
+  clamp,
+  computeTouchDragParallax,
+  computeViewportOverscanScale,
+  hasExceededDragThreshold,
+} from '../utils/parallaxMath';
 import { computeFullScreenStageLayout } from '../utils/viewportStageMath';
 import {
   HotspotButtonList,
@@ -104,7 +110,32 @@ export default function SceneStage25D({
 }: SceneStage25DProps) {
   const prefersReducedMotion = Boolean(useReducedMotion());
   const stageRef = useRef<HTMLDivElement>(null);
+  const touchDragRef = useRef<{
+    pointerId: number;
+    startClientX: number;
+    startClientY: number;
+    startNormX: number;
+    startNormY: number;
+    isDragging: boolean;
+  } | null>(null);
+  const suppressNextClickRef = useRef(false);
+  const suppressClickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const touchReturnTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+
+  const clearTouchReturnTimer = () => {
+    if (touchReturnTimerRef.current !== null) {
+      clearTimeout(touchReturnTimerRef.current);
+      touchReturnTimerRef.current = null;
+    }
+  };
+
+  const clearSuppressClickTimer = () => {
+    if (suppressClickTimerRef.current !== null) {
+      clearTimeout(suppressClickTimerRef.current);
+      suppressClickTimerRef.current = null;
+    }
+  };
   const [fallbackStageSize, setFallbackStageSize] = useState({ width: 0, height: 0 });
   const [viewportLayout, setViewportLayout] = useState(() =>
     typeof window !== 'undefined'
@@ -166,6 +197,10 @@ export default function SceneStage25D({
 
   useEffect(() => {
     if (pointerInputPaused) {
+      clearTouchReturnTimer();
+      clearSuppressClickTimer();
+      touchDragRef.current = null;
+      suppressNextClickRef.current = false;
       pointerX.set(0);
       pointerY.set(0);
     }
@@ -173,11 +208,19 @@ export default function SceneStage25D({
 
   useEffect(() => {
     const resetPointer = () => {
+      clearTouchReturnTimer();
+      clearSuppressClickTimer();
+      touchDragRef.current = null;
+      suppressNextClickRef.current = false;
       pointerX.set(0);
       pointerY.set(0);
     };
     window.addEventListener('blur', resetPointer);
-    return () => window.removeEventListener('blur', resetPointer);
+    return () => {
+      window.removeEventListener('blur', resetPointer);
+      clearTouchReturnTimer();
+      clearSuppressClickTimer();
+    };
   }, [pointerX, pointerY]);
 
   const uniformOverscanScale = useMemo(() => {
@@ -346,8 +389,82 @@ export default function SceneStage25D({
   const globalCrossfadeOpacity =
     crossfades[Math.min(stage, crossfades.length - 1)] ?? (stage >= maxStage ? 1 : 0);
 
+  const finishTouchDrag = (pointerId: number) => {
+    const drag = touchDragRef.current;
+    if (!drag || drag.pointerId !== pointerId) return;
+    const wasDragging = drag.isDragging;
+    touchDragRef.current = null;
+    if (wasDragging) {
+      suppressNextClickRef.current = true;
+      clearSuppressClickTimer();
+      suppressClickTimerRef.current = setTimeout(() => {
+        suppressNextClickRef.current = false;
+        suppressClickTimerRef.current = null;
+      }, 350);
+      clearTouchReturnTimer();
+      touchReturnTimerRef.current = setTimeout(() => {
+        touchReturnTimerRef.current = null;
+        pointerX.set(0);
+        pointerY.set(0);
+      }, TOUCH_PARALLAX_RETURN_DELAY_MS);
+    }
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (
+      pointerInputPaused ||
+      !hasMultiPlane ||
+      e.pointerType !== 'touch' ||
+      !e.isPrimary ||
+      touchDragRef.current !== null
+    ) {
+      return;
+    }
+    clearTouchReturnTimer();
+    touchDragRef.current = {
+      pointerId: e.pointerId,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      startNormX: pointerX.get(),
+      startNormY: pointerY.get(),
+      isDragging: false,
+    };
+  };
+
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (pointerInputPaused || e.pointerType === 'touch') return;
+    if (pointerInputPaused) return;
+    if (e.pointerType === 'touch') {
+      const drag = touchDragRef.current;
+      if (!drag || drag.pointerId !== e.pointerId) return;
+      const dx = e.clientX - drag.startClientX;
+      const dy = e.clientY - drag.startClientY;
+      if (!drag.isDragging) {
+        if (!hasExceededDragThreshold(dx, dy)) return;
+        drag.isDragging = true;
+        suppressNextClickRef.current = true;
+        clearSuppressClickTimer();
+        setHoveredId(null);
+        try {
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+        } catch {
+          // Ignore environments that reject pointer capture on synthetic events
+        }
+      }
+      const rect = stageRef.current?.getBoundingClientRect();
+      if (!rect || rect.width === 0 || rect.height === 0) return;
+      const next = computeTouchDragParallax(
+        dx,
+        dy,
+        rect.width,
+        rect.height,
+        drag.startNormX,
+        drag.startNormY
+      );
+      pointerX.set(next.x);
+      pointerY.set(next.y);
+      return;
+    }
+    clearTouchReturnTimer();
     const rect = stageRef.current?.getBoundingClientRect();
     if (!rect || rect.width === 0 || rect.height === 0) return;
     const nx = clamp((e.clientX - rect.left) / rect.width - 0.5, -0.5, 0.5);
@@ -356,15 +473,31 @@ export default function SceneStage25D({
     pointerY.set(ny);
   };
 
-  const handlePointerLeave = () => {
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'touch') {
+      finishTouchDrag(e.pointerId);
+    }
+  };
+
+  const handlePointerLeave = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'touch') return;
     pointerX.set(0);
     pointerY.set(0);
+  };
+
+  const handleClickCapture = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!suppressNextClickRef.current) return;
+    e.preventDefault();
+    e.stopPropagation();
+    suppressNextClickRef.current = false;
+    clearSuppressClickTimer();
   };
 
   const pulseTarget =
     visualConfig.pulseTargets[stage] ??
     visualConfig.pulseTargets[1] ?? { x: '50%', y: '50%' };
   const isEmeraldPulse = visualConfig.pulseTone === 'emerald';
+  const touchDragEnabled = hasMultiPlane && !pointerInputPaused;
 
   const stageContent = (
     <div
@@ -372,7 +505,12 @@ export default function SceneStage25D({
       data-stage-mode={hasMultiPlane ? 'multi-plane-25d' : 'single-plane'}
       data-viewport-fit={fullScreen ? viewportLayout.mode : 'framed'}
       onClick={() => onStageBackdropClick?.()}
+      onClickCapture={handleClickCapture}
+      onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerUp}
+      onLostPointerCapture={handlePointerUp}
       onPointerLeave={handlePointerLeave}
       style={
         fullScreen
@@ -384,8 +522,8 @@ export default function SceneStage25D({
       }
       className={
         fullScreen
-          ? 'relative shrink-0 overflow-hidden bg-[#05070b] select-none z-10'
-          : 'relative w-full aspect-video mx-auto rounded-2xl sm:rounded-3xl overflow-hidden border border-white/15 bg-[#05070b] shadow-[0_28px_80px_rgba(0,0,0,0.82)] select-none'
+          ? `relative shrink-0 overflow-hidden bg-[#05070b] select-none z-10${touchDragEnabled ? ' touch-none' : ''}`
+          : `relative w-full aspect-video mx-auto rounded-2xl sm:rounded-3xl overflow-hidden border border-white/15 bg-[#05070b] shadow-[0_28px_80px_rgba(0,0,0,0.82)] select-none${touchDragEnabled ? ' touch-none' : ''}`
       }
     >
       {/* Outer Camera Zoom Rig (zooms smoothly into clicked station; neutral at rest) */}

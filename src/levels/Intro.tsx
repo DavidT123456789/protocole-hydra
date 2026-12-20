@@ -488,7 +488,11 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
             {/* Upper panoramic stage holding the title lockup (fades out when Scene 0 opens so the panoramic city breathes) */}
             <div
               className={`flex-1 min-h-0 flex flex-col items-center justify-center py-2 ${
-                isNaiaRevealed ? 'overflow-hidden pointer-events-none' : ''
+                isNaiaRevealed
+                  ? isRevealActive && !isDiving
+                    ? 'overflow-hidden touch-none'
+                    : 'overflow-hidden pointer-events-none'
+                  : ''
               }`}
             >
               <motion.div

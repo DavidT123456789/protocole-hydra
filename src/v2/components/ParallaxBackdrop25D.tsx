@@ -9,6 +9,7 @@ import {
 } from 'motion/react';
 import type { ParallaxDollyLayerConfig, ParallaxLayer } from '../types';
 import {
+  TOUCH_PARALLAX_RETURN_DELAY_MS,
   clamp,
   combineParallaxInput,
   computeAmbientDrift,
@@ -16,8 +17,13 @@ import {
   computeDollyLayerTransform,
   computeLayerOffset,
   computeSafeLayerScale,
+  computeTouchDragParallax,
   formatDollyTransformCss,
+  hasExceededDragThreshold,
 } from '../utils/parallaxMath';
+
+const INTERACTIVE_TOUCH_TARGET_SELECTOR =
+  'button, a, input, textarea, select, label, [role="button"], [role="dialog"], [data-no-parallax-drag]';
 
 export type ParallaxCameraStage = 'splash' | 'revealed' | 'diving';
 
@@ -453,6 +459,22 @@ export default function ParallaxBackdrop25D({
 
     let driftX = 0;
     let driftY = 0;
+    let touchReturnTimer: ReturnType<typeof setTimeout> | null = null;
+    let touchDrag: {
+      pointerId: number;
+      startClientX: number;
+      startClientY: number;
+      startNormX: number;
+      startNormY: number;
+      isDragging: boolean;
+    } | null = null;
+
+    const clearTouchReturnTimer = () => {
+      if (touchReturnTimer !== null) {
+        clearTimeout(touchReturnTimer);
+        touchReturnTimer = null;
+      }
+    };
 
     const syncTarget = () => {
       targetX.set(combineParallaxInput(rawPointerRef.current.x, driftX));
@@ -460,15 +482,55 @@ export default function ParallaxBackdrop25D({
     };
 
     const resetPointer = () => {
+      clearTouchReturnTimer();
+      touchDrag = null;
       rawPointerRef.current = { x: 0, y: 0 };
       syncTarget();
     };
 
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch' || !e.isPrimary || touchDrag !== null) return;
+      if (
+        e.target instanceof Element &&
+        e.target.closest(INTERACTIVE_TOUCH_TARGET_SELECTOR)
+      ) {
+        return;
+      }
+      clearTouchReturnTimer();
+      touchDrag = {
+        pointerId: e.pointerId,
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        startNormX: rawPointerRef.current.x,
+        startNormY: rawPointerRef.current.y,
+        isDragging: false,
+      };
+    };
+
     const onPointerMove = (e: PointerEvent) => {
-      if (e.pointerType === 'touch') return;
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       if (vw <= 0 || vh <= 0) return;
+      if (e.pointerType === 'touch') {
+        if (!touchDrag || touchDrag.pointerId !== e.pointerId) return;
+        const dx = e.clientX - touchDrag.startClientX;
+        const dy = e.clientY - touchDrag.startClientY;
+        if (!touchDrag.isDragging) {
+          if (!hasExceededDragThreshold(dx, dy)) return;
+          touchDrag.isDragging = true;
+        }
+        rawPointerRef.current = computeTouchDragParallax(
+          dx,
+          dy,
+          vw,
+          vh,
+          touchDrag.startNormX,
+          touchDrag.startNormY
+        );
+        syncTarget();
+        return;
+      }
+      clearTouchReturnTimer();
       rawPointerRef.current = {
         x: clamp(e.clientX / vw - 0.5, -0.5, 0.5),
         y: clamp(e.clientY / vh - 0.5, -0.5, 0.5),
@@ -476,18 +538,48 @@ export default function ParallaxBackdrop25D({
       syncTarget();
     };
 
+    const onPointerEnd = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch') return;
+      if (!touchDrag || touchDrag.pointerId !== e.pointerId) return;
+      const wasDragging = touchDrag.isDragging;
+      touchDrag = null;
+      if (wasDragging) {
+        clearTouchReturnTimer();
+        touchReturnTimer = setTimeout(() => {
+          touchReturnTimer = null;
+          rawPointerRef.current = { x: 0, y: 0 };
+          syncTarget();
+        }, TOUCH_PARALLAX_RETURN_DELAY_MS);
+      }
+    };
+
+    window.addEventListener('pointerdown', onPointerDown, { passive: true });
     window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('pointerup', onPointerEnd, { passive: true });
+    window.addEventListener('pointercancel', onPointerEnd, { passive: true });
     document.addEventListener('mouseleave', resetPointer);
     window.addEventListener('blur', resetPointer);
 
     let rafId = 0;
     let startMs: number | null = null;
+    let lastDriftTickMs = 0;
+
+    const isCoarsePointer =
+      typeof window !== 'undefined' &&
+      Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+    const driftScale = isCoarsePointer ? 0.75 : 1;
+    const minDriftIntervalMs = isCoarsePointer ? 32 : 0;
 
     const tickAmbient = (nowMs: number) => {
       if (startMs === null) startMs = nowMs;
-      if (!document.hidden) {
+      if (!document.hidden && nowMs - lastDriftTickMs >= minDriftIntervalMs) {
+        lastDriftTickMs = nowMs;
         const elapsedSec = (nowMs - startMs) / 1000;
-        const drift = computeAmbientDrift(elapsedSec, ambientAmplitudeX, ambientAmplitudeY);
+        const drift = computeAmbientDrift(
+          elapsedSec,
+          ambientAmplitudeX * driftScale,
+          ambientAmplitudeY * driftScale
+        );
         driftX = drift.x;
         driftY = drift.y;
         syncTarget();
@@ -495,16 +587,16 @@ export default function ParallaxBackdrop25D({
       rafId = window.requestAnimationFrame(tickAmbient);
     };
 
-    const isCoarsePointer =
-      typeof window !== 'undefined' &&
-      Boolean(window.matchMedia?.('(pointer: coarse)').matches);
-
-    if (ambientDrift && !isCoarsePointer) {
+    if (ambientDrift) {
       rafId = window.requestAnimationFrame(tickAmbient);
     }
 
     return () => {
+      clearTouchReturnTimer();
+      window.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerEnd);
+      window.removeEventListener('pointercancel', onPointerEnd);
       document.removeEventListener('mouseleave', resetPointer);
       window.removeEventListener('blur', resetPointer);
       if (rafId) window.cancelAnimationFrame(rafId);

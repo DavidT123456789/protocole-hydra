@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  TOUCH_PARALLAX_DRAG_THRESHOLD_PX,
   combineParallaxInput,
   computeAmbientDrift,
   computeDollyFadeTiming,
@@ -8,8 +9,10 @@ import {
   computeLayerOffset,
   computeRoomEntryDollyStartScale,
   computeSafeLayerScale,
+  computeTouchDragParallax,
   computeViewportOverscanScale,
   formatDollyTransformCss,
+  hasExceededDragThreshold,
 } from './parallaxMath.ts';
 
 test('computeLayerOffset clamps normalized pointer to [-0.5, 0.5]', () => {
@@ -192,5 +195,61 @@ test('computeRoomEntryDollyStartScale decreases with depth and protects overscan
   const nanDepth = computeRoomEntryDollyStartScale(Number.NaN, 1.07);
   assert.ok(nanDepth < 1 && nanDepth >= 0.98);
   assert.ok(1.07 * nanDepth >= 1.002);
+});
+
+test('hasExceededDragThreshold distinguishes taps from parallax drags and rejects non-finite deltas', () => {
+  assert.equal(hasExceededDragThreshold(0, 0), false);
+  assert.equal(hasExceededDragThreshold(TOUCH_PARALLAX_DRAG_THRESHOLD_PX - 1, 0), false);
+  assert.equal(hasExceededDragThreshold(5, 5), false); // hypot ~7.07 < 8
+  assert.equal(hasExceededDragThreshold(TOUCH_PARALLAX_DRAG_THRESHOLD_PX, 0), true);
+  assert.equal(hasExceededDragThreshold(0, -TOUCH_PARALLAX_DRAG_THRESHOLD_PX), true);
+  assert.equal(hasExceededDragThreshold(6, 6), true); // hypot ~8.49 >= 8
+  assert.equal(hasExceededDragThreshold(4, 0, 4), true);
+  assert.equal(hasExceededDragThreshold(3, 0, 4), false);
+  assert.equal(hasExceededDragThreshold(Number.NaN, 10), false);
+  assert.equal(hasExceededDragThreshold(10, Number.POSITIVE_INFINITY), false);
+});
+
+test('computeTouchDragParallax preserves start offset on zero drag and uses direct manipulation sign', () => {
+  const neutral = computeTouchDragParallax(0, 0, 390, 219, 0, 0);
+  assert.equal(Object.is(neutral.x, 0), true);
+  assert.equal(Object.is(neutral.y, 0), true);
+
+  const preserved = computeTouchDragParallax(0, 0, 390, 219, 0.25, -0.2);
+  assert.deepEqual(preserved, { x: 0.25, y: -0.2 });
+
+  const draggedRightDown = computeTouchDragParallax(60, 40, 390, 219, 0, 0);
+  assert.ok(draggedRightDown.x < 0);
+  assert.ok(draggedRightDown.y < 0);
+  assert.ok(computeLayerOffset(draggedRightDown.x, 28, 1) > 0);
+  assert.ok(computeLayerOffset(draggedRightDown.y, 14, 1) > 0);
+});
+
+test('computeTouchDragParallax adapts span across mobile and desktop screens and clamps safely', () => {
+  // Mobile 390px: spanX = 390 * 0.35 = 136.5 -> ~137px reaches full -0.5 travel
+  const mobileFull = computeTouchDragParallax(137, 0, 390, 219);
+  assert.equal(mobileFull.x, -0.5);
+
+  const mobileOver = computeTouchDragParallax(-999, 999, 390, 219);
+  assert.deepEqual(mobileOver, { x: 0.5, y: -0.5 });
+
+  // Desktop 1440px: spanX capped at 300px
+  const desktopHalf = computeTouchDragParallax(150, 0, 1440, 810);
+  assert.ok(Math.abs(desktopHalf.x - -0.25) < 1e-9);
+  const desktopFull = computeTouchDragParallax(300, 0, 1440, 810);
+  assert.equal(desktopFull.x, -0.5);
+
+  // Compact vertical stage 390x219: spanY = clamp(219 * 0.35, 70, 200) = 76.65
+  const compactY = computeTouchDragParallax(0, 77, 390, 219);
+  assert.equal(compactY.y, -0.5);
+
+  // Relative drag starting mid-offset moves smoothly without jumping
+  const fromMid = computeTouchDragParallax(150, -100, 1440, 810, 0.25, -0.2);
+  assert.ok(Math.abs(fromMid.x - 0) < 1e-9);
+  assert.ok(Math.abs(fromMid.y - 0.05) < 1e-9);
+
+  // Non-finite or zero dimensions and NaN deltas stay finite
+  const safeFallback = computeTouchDragParallax(Number.NaN, Number.POSITIVE_INFINITY, 0, -50, Number.NaN, Number.NaN);
+  assert.deepEqual(safeFallback, { x: 0, y: 0 });
 });
 

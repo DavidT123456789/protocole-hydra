@@ -1423,14 +1423,27 @@ export default function App() {
       { preferStabilized }
     );
 
-    pinActiveImageUrls([...plan.critical, ...plan.deferred]);
+    pinActiveImageUrls(plan.critical);
     preloadImageUrls(plan.critical, 'high');
-    preloadImageUrls(plan.deferred, 'normal');
 
-    if (isVisiting || plan.next.length === 0) {
-      return;
-    }
-    return preloadImageUrls(plan.next, isNearRoomExit ? 'normal' : 'idle');
+    let cancelDeferred: (() => void) | null = null;
+    const deferredTimer = window.setTimeout(() => {
+      cancelDeferred = preloadImageUrls(
+        plan.deferred,
+        isNearRoomExit ? 'normal' : 'idle'
+      );
+    }, 1500);
+
+    const cancelNext =
+      !isVisiting && plan.next.length > 0
+        ? preloadImageUrls(plan.next, isNearRoomExit ? 'normal' : 'idle')
+        : null;
+
+    return () => {
+      window.clearTimeout(deferredTimer);
+      cancelDeferred?.();
+      cancelNext?.();
+    };
   }, [displayedRoomConfig, activeRoom, visitingRoom, roomReadyToExit, level]);
 
   // Warm Game Over backdrop only when player is down to their last life
