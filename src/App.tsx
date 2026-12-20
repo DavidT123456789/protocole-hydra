@@ -227,19 +227,23 @@ export default function App() {
   useEffect(() => {
     if (level === 0) {
       if (isTitleSplash) return;
-      preloadLevel(1);
-      preloadLevel(2);
-      if (savedGameInfo?.level && savedGameInfo.level > 0 && savedGameInfo.level <= OUTRO_LEVEL) {
-        preloadLevel(savedGameInfo.level);
-        preloadLevel(savedGameInfo.level + 1);
-      }
-      if (
-        savedGameInfo?.actCheckpointLevel &&
-        savedGameInfo.actCheckpointLevel > 0 &&
-        savedGameInfo.actCheckpointLevel <= OUTRO_LEVEL
-      ) {
-        preloadLevel(savedGameInfo.actCheckpointLevel);
-      }
+      // Defer heavy room/4K preloads until after the 1.35s intro reveal zoom completes
+      const timer = window.setTimeout(() => {
+        preloadLevel(1);
+        preloadLevel(2);
+        if (savedGameInfo?.level && savedGameInfo.level > 0 && savedGameInfo.level <= OUTRO_LEVEL) {
+          preloadLevel(savedGameInfo.level);
+          preloadLevel(savedGameInfo.level + 1);
+        }
+        if (
+          savedGameInfo?.actCheckpointLevel &&
+          savedGameInfo.actCheckpointLevel > 0 &&
+          savedGameInfo.actCheckpointLevel <= OUTRO_LEVEL
+        ) {
+          preloadLevel(savedGameInfo.actCheckpointLevel);
+        }
+      }, 1600);
+      return () => window.clearTimeout(timer);
     } else if (level >= 1 && level < OUTRO_LEVEL) {
       preloadLevel(level + 1);
       preloadLevel(level + 2);

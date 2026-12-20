@@ -17,6 +17,8 @@ export interface HydraSmokeCanvasProps {
   reducedMotion?: boolean;
   /** Pauses canvas animation when occluded (e.g., behind splash screen) */
   paused?: boolean;
+  /** Draws Frame 0 statically without running the 30fps loop (e.g., during reveal zoom) */
+  freezeAnimation?: boolean;
 }
 
 const FRAME_INTERVAL_MS = 33; // ~30 fps cap to save tablet GPU bandwidth
@@ -51,6 +53,7 @@ export default function HydraSmokeCanvas({
   pass,
   reducedMotion = false,
   paused = false,
+  freezeAnimation = false,
 }: HydraSmokeCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -202,7 +205,7 @@ export default function HydraSmokeCanvas({
 
     const handleSpriteReady = () => {
       if (disposed) return;
-      if (paused || reducedMotion) {
+      if (paused || reducedMotion || freezeAnimation) {
         if (!paused) drawFrame(elapsedAtPauseSec);
       } else {
         lastDrawMs = -Infinity;
@@ -219,7 +222,7 @@ export default function HydraSmokeCanvas({
       };
     }
 
-    if (reducedMotion) {
+    if (reducedMotion || freezeAnimation) {
       drawFrame(0);
       return () => {
         disposed = true;
@@ -246,7 +249,7 @@ export default function HydraSmokeCanvas({
       disposed = true;
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [isReady, cover, crop, emitters, puffsByEmitter, paused, reducedMotion]);
+  }, [isReady, cover, crop, emitters, puffsByEmitter, paused, reducedMotion, freezeAnimation]);
 
   return (
     <div

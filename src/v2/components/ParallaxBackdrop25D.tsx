@@ -129,13 +129,8 @@ function DollyPlaneFrame({
             fill: 'both',
           }
         );
-        anim.onfinish = () => {
-          if (activeAnimsRef.current[0] === anim) {
-            el.style.transform = restTransform;
-            anim.cancel();
-            activeAnimsRef.current = [];
-          }
-        };
+        // Keep fill: 'both' active so Chromium holds the compositor layer at restTransform
+        // without a 1-frame re-tiling flash from cancelling the animation on finish.
         activeAnimsRef.current = [anim];
       } else {
         el.style.transform = restTransform;
@@ -219,7 +214,8 @@ interface ParallaxPlaneProps {
   maxShiftY: number;
   reducedMotion: boolean;
   fetchPriority?: 'high' | 'low' | 'auto';
-  onLayerError: () => void;
+  onLayerReady?: (layerId: string) => void;
+  onLayerError: (layerId: string) => void;
 }
 
 function ParallaxPlane({
@@ -230,8 +226,10 @@ function ParallaxPlane({
   maxShiftY,
   reducedMotion,
   fetchPriority = 'auto',
+  onLayerReady,
   onLayerError,
 }: ParallaxPlaneProps) {
+  const imgRef = useRef<HTMLImageElement | null>(null);
   const x = useTransform(smoothX, (nx) =>
     reducedMotion ? 0 : computeLayerOffset(nx, maxShiftX, layer.depth)
   );
@@ -245,15 +243,36 @@ function ParallaxPlane({
   const overscanPct = safeScale * 100;
   const offsetPct = -((safeScale - 1) * 50);
 
+  const notifyDecoded = (img: HTMLImageElement | null) => {
+    if (!onLayerReady) return;
+    if (img && typeof img.decode === 'function') {
+      img
+        .decode()
+        .catch(() => {})
+        .finally(() => onLayerReady(layer.id));
+    } else {
+      onLayerReady(layer.id);
+    }
+  };
+
+  useEffect(() => {
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth > 0) {
+      notifyDecoded(img);
+    }
+  }, [layer.id, layer.src]);
+
   return (
     <motion.img
+      ref={imgRef}
       src={layer.src}
       alt=""
       aria-hidden="true"
       draggable={false}
-      decoding="async"
+      decoding="sync"
       fetchPriority={fetchPriority}
-      onError={onLayerError}
+      onLoad={(e) => notifyDecoded(e.currentTarget)}
+      onError={() => onLayerError(layer.id)}
       style={{
         x,
         y,
@@ -356,6 +375,8 @@ export interface ParallaxBackdrop25DProps {
   diveEase?: string;
   /** Point de fuite CSS transform-origin de la caméra multiplan */
   diveOrigin?: string;
+  /** Appelé une fois que tous les plans montés sont chargés et décodés */
+  onLayersReady?: () => void;
   onFallbackError?: () => void;
   className?: string;
   children?: React.ReactNode;
@@ -384,6 +405,7 @@ export default function ParallaxBackdrop25D({
   diveDurationSec = DEFAULT_DIVE_DURATION_SEC,
   diveEase = DEFAULT_DIVE_EASE,
   diveOrigin = DEFAULT_DIVE_ORIGIN,
+  onLayersReady,
   onFallbackError,
   className = '',
   children,
@@ -391,6 +413,24 @@ export default function ParallaxBackdrop25D({
   const prefersReducedMotion = Boolean(useReducedMotion());
   const [hasLayerError, setHasLayerError] = useState(false);
   const isDiving = cameraStage === 'diving';
+  const onLayersReadyRef = useRef(onLayersReady);
+  onLayersReadyRef.current = onLayersReady;
+  const readyLayersRef = useRef<Set<string>>(new Set());
+  const reportedReadyRef = useRef(false);
+
+  useEffect(() => {
+    readyLayersRef.current.clear();
+    reportedReadyRef.current = false;
+  }, [mountLayers, layers.length]);
+
+  const markLayerSettled = (layerId: string) => {
+    if (reportedReadyRef.current) return;
+    readyLayersRef.current.add(layerId);
+    if (readyLayersRef.current.size >= layers.length) {
+      reportedReadyRef.current = true;
+      onLayersReadyRef.current?.();
+    }
+  };
 
   const rawPointerRef = useRef({ x: 0, y: 0 });
   const targetX = useMotionValue(0);
@@ -536,7 +576,11 @@ export default function ParallaxBackdrop25D({
               maxShiftY={maxShiftY}
               reducedMotion={prefersReducedMotion}
               fetchPriority={layerFetchPriority}
-              onLayerError={() => setHasLayerError(true)}
+              onLayerReady={markLayerSettled}
+              onLayerError={(id) => {
+                setHasLayerError(true);
+                markLayerSettled(id);
+              }}
             />
             {betweenLayersSlot && betweenLayerIndex === index && (
               <DepthLockedSlot

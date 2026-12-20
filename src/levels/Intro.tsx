@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, type FormEvent } from 'react';
+import { useState, useEffect, useRef, useCallback, type FormEvent } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { Trophy } from 'lucide-react';
 import NaiaDialogue from '../components/NaiaDialogue';
@@ -92,12 +92,29 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
     return false;
   });
   const [shouldAnimateReveal, setShouldAnimateReveal] = useState(() => !isNaiaRevealed);
+  const [layersDecodedForReveal, setLayersDecodedForReveal] = useState(() => isNaiaRevealed);
+  const [isRevealZooming, setIsRevealZooming] = useState(false);
   const [name, setName] = useState('');
   const [introBeat, setIntroBeat] = useState<'greeting' | 'name'>('greeting');
   const [briefingAgentName, setBriefingAgentName] = useState<string | null>(null);
   const [launchDive, setLaunchDive] = useState<null | { kind: 'prologue'; agentName: string }>(null);
   const launchTimerRef = useRef<number | null>(null);
+  const revealRafRef = useRef<{ first: number | null; second: number | null }>({
+    first: null,
+    second: null,
+  });
   const lastReturnTokenRef = useRef(returnToMenuToken ?? 0);
+
+  const cancelRevealRafs = useCallback(() => {
+    if (revealRafRef.current.first !== null) {
+      window.cancelAnimationFrame(revealRafRef.current.first);
+      revealRafRef.current.first = null;
+    }
+    if (revealRafRef.current.second !== null) {
+      window.cancelAnimationFrame(revealRafRef.current.second);
+      revealRafRef.current.second = null;
+    }
+  }, []);
   const [splashCompositeLoaded, setSplashCompositeLoaded] = useState(
     () => isNaiaRevealed || isImageDecoded(TITLE_HD_COMPOSITE)
   );
@@ -108,19 +125,23 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
     if (returnToMenuToken === undefined || returnToMenuToken === lastReturnTokenRef.current) return;
     lastReturnTokenRef.current = returnToMenuToken;
     if (!isDiving) {
+      cancelRevealRafs();
       setIsNaiaRevealed(false);
+      setLayersDecodedForReveal(false);
+      setIsRevealZooming(false);
       setIntroBeat('greeting');
     }
-  }, [returnToMenuToken, isDiving]);
+  }, [returnToMenuToken, isDiving, cancelRevealRafs]);
 
   useEffect(() => {
     return () => {
+      cancelRevealRafs();
       if (launchTimerRef.current !== null) {
         window.clearTimeout(launchTimerRef.current);
         launchTimerRef.current = null;
       }
     };
-  }, []);
+  }, [cancelRevealRafs]);
 
   const savedResumeRoom =
     hasSavedGame && savedGameInfo && savedGameInfo.level >= 1 && savedGameInfo.level <= TOTAL_PLAYABLE_LEVELS
@@ -164,18 +185,71 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
     };
   }, [isNaiaRevealed, splashCompositeLoaded]);
 
-  // Once the visible splash backdrop is ready, decode the 5 parallax layers cleanly, then warm the likely next screen on idle
+  const isRevealActive =
+    isNaiaRevealed && (layersDecodedForReveal || !shouldAnimateReveal || Boolean(prefersReducedMotion));
+
+  const handleLayersReady = useCallback(() => {
+    cancelRevealRafs();
+    // Wait 2 frames so Chromium Android uploads the decoded 4K textures to the GPU compositor
+    // before dissolving the splash blur overlay and launching the reveal zoom.
+    revealRafRef.current.first = window.requestAnimationFrame(() => {
+      revealRafRef.current.first = null;
+      revealRafRef.current.second = window.requestAnimationFrame(() => {
+        revealRafRef.current.second = null;
+        setLayersDecodedForReveal(true);
+      });
+    });
+  }, [cancelRevealRafs]);
+
+  // Safety timeout so the reveal never stalls if a layer decode event is delayed
+  useEffect(() => {
+    if (!isNaiaRevealed) {
+      cancelRevealRafs();
+      return;
+    }
+    if (layersDecodedForReveal) return;
+    const timer = window.setTimeout(() => {
+      cancelRevealRafs();
+      setLayersDecodedForReveal(true);
+    }, 1200);
+    return () => {
+      window.clearTimeout(timer);
+      cancelRevealRafs();
+    };
+  }, [isNaiaRevealed, layersDecodedForReveal, cancelRevealRafs]);
+
+  // Freeze smoke canvas updates & defer heavy background preloads during the 1.35s reveal zoom
+  useEffect(() => {
+    if (!isRevealActive || !shouldAnimateReveal || prefersReducedMotion) {
+      setIsRevealZooming(false);
+      return;
+    }
+    setIsRevealZooming(true);
+    const timer = window.setTimeout(() => setIsRevealZooming(false), 1450);
+    return () => window.clearTimeout(timer);
+  }, [isRevealActive, shouldAnimateReveal, prefersReducedMotion]);
+
+  // Once the visible splash backdrop is ready, decode the 4 parallax layers cleanly, then warm the likely next screen on idle
   useEffect(() => {
     if (!splashCompositeLoaded) return;
     const layerUrls = [...TITLE_PARALLAX_LAYERS.map((l) => l.src), ...SMOKE_PUFF_URLS];
     preloadImageUrls(layerUrls, isNaiaRevealed ? 'high' : 'normal');
+
+    if (isRevealZooming) return;
 
     const idleTargets = savedResumeRoom
       ? getRoomAssetUrls(savedResumeRoom, 'alert')
       : getCinematicAssetUrls(PROLOGUE_CINEMATIC.slice(0, 2));
 
     return preloadImageUrls(idleTargets, 'idle');
-  }, [splashCompositeLoaded, isNaiaRevealed, savedResumeRoom]);
+  }, [splashCompositeLoaded, isNaiaRevealed, isRevealZooming, savedResumeRoom]);
+
+  // Warm prologue slides only after the reveal zoom settles
+  useEffect(() => {
+    if (!isRevealActive || isRevealZooming) return;
+    preloadImageUrls(getCinematicAssetUrls(PROLOGUE_CINEMATIC.slice(0, 2)), 'high');
+    preloadImageUrls(getCinematicAssetUrls(PROLOGUE_CINEMATIC.slice(2)), 'normal');
+  }, [isRevealActive, isRevealZooming]);
 
   useEffect(() => {
     onBriefingOpenChange?.(briefingAgentName !== null || launchDive !== null);
@@ -214,12 +288,13 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
     setIntroBeat('greeting');
     setShouldAnimateReveal(true);
     setIsNaiaRevealed(true);
-    warmPrologueStart();
   };
 
   const handleReturnToMenu = () => {
     if (isDiving) return;
     setIsNaiaRevealed(false);
+    setLayersDecodedForReveal(false);
+    setIsRevealZooming(false);
     setIntroBeat('greeting');
   };
 
@@ -280,7 +355,7 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
     }, 760);
   };
 
-  const cameraStage = isDiving ? 'diving' : isNaiaRevealed ? 'revealed' : 'splash';
+  const cameraStage = isDiving ? 'diving' : isRevealActive ? 'revealed' : 'splash';
 
   return (
     <AnimatePresence>
@@ -321,7 +396,7 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
             fallbackSrc={TITLE_HD_COMPOSITE}
             maxShiftX={34}
             maxShiftY={14}
-            ambientDrift={isNaiaRevealed && !isDiving}
+            ambientDrift={isRevealActive && !isDiving}
             ambientAmplitudeX={0.17}
             ambientAmplitudeY={0.10}
             mountLayers={isNaiaRevealed}
@@ -333,6 +408,7 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
             revealDelayMs={60}
             diveDurationSec={0.86}
             diveOrigin="50% 50%"
+            onLayersReady={handleLayersReady}
             betweenLayerIndex={1}
             betweenLayersSlot={
               isNaiaRevealed ? (
@@ -347,23 +423,23 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
                     pass="front"
                     reducedMotion={Boolean(prefersReducedMotion)}
                     paused={!isNaiaRevealed || isDiving}
+                    freezeAnimation={isRevealZooming}
                   />
                 </>
               ) : null
             }
             className="fixed inset-0 z-0 pointer-events-none select-none overflow-hidden"
           >
-            {/* Progressive Unblur Layer: cached blurred HD composite that smoothly dissolves on Start and unmounts once sharp */}
+            {/* Progressive Unblur Layer: cached blurred HD composite that smoothly dissolves once parallax layers finish decoding */}
             <AnimatePresence>
-              {!isNaiaRevealed && (
+              {!isRevealActive && (
                 <motion.div
                   key="splash-blur-overlay"
                   aria-hidden="true"
                   initial={false}
-                  animate={{ opacity: 1, scale: 1 }}
+                  animate={{ opacity: 1 }}
                   exit={{
                     opacity: 0,
-                    scale: 1.035,
                     transition: {
                       duration: prefersReducedMotion ? 0 : 0.65,
                       ease: EASE_OUT_EXPO,
@@ -554,19 +630,10 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
                       </button>
                     )}
                   </motion.div>
-                ) : !isDiving ? (
+                ) : isRevealActive && !isDiving ? (
                   <motion.div
                     key="naia-command-deck"
-                    initial={prefersReducedMotion ? false : { opacity: 0, y: 22 }}
-                    animate={{
-                      opacity: 1,
-                      y: 0,
-                      transition: {
-                        duration: 0.58,
-                        delay: 0.12,
-                        ease: EASE_OUT_EXPO,
-                      },
-                    }}
+                    initial={false}
                     exit={
                       prefersReducedMotion
                         ? undefined
@@ -580,7 +647,7 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
                   >
                     <NaiaDialogue
                       variant="deck"
-                      disableEntryMotion
+                      deckEntryDelaySec={0.12}
                       hideHintButton
                     emotion={introBeat === 'greeting' ? 'alert' : 'neutral'}
                     avatarStatusNote={
