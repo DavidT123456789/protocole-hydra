@@ -52,6 +52,7 @@ export function NaiaAvatar({
       ? 'w-16 h-[84px] sm:w-[74px] sm:h-[98px]'
       : 'w-9 h-12 sm:w-10 sm:h-13';
 
+  const isLargeAvatar = size === 'xl' || size === 'lg';
   const [isHovered, setIsHovered] = useState(false);
   const [isPinned, setIsPinned] = useState(false);
   const isOpen = isHovered || isPinned;
@@ -170,7 +171,9 @@ export function NaiaAvatar({
         onMouseDown={(e) => e.preventDefault()}
         onPointerDown={(e) => e.stopPropagation()}
         onClick={handleActivate}
-        className={`group relative ${dims} shrink-0 flex items-center justify-center select-none cursor-pointer bg-transparent border-0 p-0 focus:outline-none focus-visible:outline-none`}
+        className={`group relative ${dims} shrink-0 flex items-center justify-center select-none cursor-pointer bg-transparent border-0 p-0 focus:outline-none focus-visible:outline-none ${
+          isLargeAvatar ? 'rounded-full focus-visible:ring-2 focus-visible:ring-cyan-300/70' : ''
+        }`}
       >
         <div
           className={`w-full h-full relative flex items-center justify-center ${
@@ -203,20 +206,36 @@ export function NaiaAvatar({
                 isSpeaking && !prefersReducedMotion ? 'naia-speak-bob' : ''
               }`}
             >
-              <div
-                className={`absolute inset-x-0.5 inset-y-1.5 rounded-full blur-md transition-all duration-300 pointer-events-none ${theme.glow} ${
-                  isActive ? 'scale-125 opacity-100' : 'scale-100 opacity-85'
-                } group-focus-visible:scale-150 group-focus-visible:opacity-100`}
-              />
+              {isLargeAvatar ? (
+                <>
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -inset-1.5 rounded-full bg-[radial-gradient(ellipse_58%_64%_at_50%_58%,rgba(2,6,23,0.72)_0%,rgba(2,6,23,0.26)_55%,transparent_78%)]"
+                  />
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      background: `radial-gradient(ellipse 56% 62% at 50% 56%, ${theme.stroke}48 0%, ${theme.stroke}1c 48%, transparent 78%)`,
+                    }}
+                    className={`pointer-events-none absolute -inset-1 rounded-full transition-all duration-300 ${
+                      isActive ? 'scale-115 opacity-100' : 'scale-100 opacity-80'
+                    }`}
+                  />
+                </>
+              ) : (
+                <div
+                  className={`absolute inset-x-0.5 inset-y-1.5 rounded-full blur-md transition-all duration-300 pointer-events-none ${theme.glow} ${
+                    isActive ? 'scale-125 opacity-100' : 'scale-100 opacity-85'
+                  } group-focus-visible:scale-150 group-focus-visible:opacity-100`}
+                />
+              )}
               <svg
                 viewBox="10 0 44 59"
-                className={`w-full h-full relative z-10 overflow-visible transition-[filter] duration-300 ${
-                  size === 'xl'
-                    ? 'drop-shadow-[0_10px_26px_rgba(2,6,23,0.92)]'
-                    : size === 'lg'
-                    ? 'drop-shadow-[0_6px_18px_rgba(2,6,23,0.92)]'
-                    : theme.dropShadow
-                } ${theme.focusDropShadow}`}
+                className={`w-full h-full relative z-10 overflow-visible ${
+                  isLargeAvatar
+                    ? ''
+                    : `transition-[filter] duration-300 ${theme.dropShadow} ${theme.focusDropShadow}`
+                }`}
               >
                 <defs>
                   <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">

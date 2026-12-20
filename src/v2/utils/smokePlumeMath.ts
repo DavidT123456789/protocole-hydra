@@ -212,6 +212,147 @@ export function getEmittersForPass(pass: SmokePass): SmokeEmitterConfig[] {
  * Cool slate shadow clouds are ordered behind warm crimson-underlit clouds so
  * the glowing furnace highlights pop naturally against dark night smoke.
  */
+export interface SmokeCanvasCropRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+export interface SmokePuffFrame {
+  /** Horizontal center position in cover draw-rect pixel coordinates */
+  x: number;
+  /** Vertical center position in cover draw-rect pixel coordinates */
+  y: number;
+  /** Scale multiplier relative to puff.boxWidthFrac * drawWidth */
+  scale: number;
+  /** Drawn pixel size (square sprite width/height) before flipX */
+  sizePx: number;
+  /** Rotation angle in radians */
+  rotationRad: number;
+  /** Opacity in [0..1] */
+  opacity: number;
+  /** Normalized lifecycle progress in [0..1) */
+  phase: number;
+}
+
+const SMOKE_KEYFRAMES = [
+  { t: 0.00, dx: 0.00, yMix: 0.00, sway:  0.00, rot: 0.00, scaleMix: 0.00, alpha: 1.00 },
+  { t: 0.12, dx: 0.02, yMix: 0.12, sway:  0.08, rot: 0.10, scaleMix: 0.07, alpha: 0.78 },
+  { t: 0.28, dx: 0.16, yMix: 0.30, sway: -0.48, rot: 0.32, scaleMix: 0.28, alpha: 0.50 },
+  { t: 0.54, dx: 0.48, yMix: 0.58, sway:  0.92, rot: 0.62, scaleMix: 0.60, alpha: 0.24 },
+  { t: 0.78, dx: 0.78, yMix: 0.82, sway: -0.72, rot: 0.86, scaleMix: 0.86, alpha: 0.09 },
+  { t: 1.00, dx: 1.00, yMix: 1.00, sway:  0.00, rot: 1.00, scaleMix: 1.00, alpha: 0.00 },
+] as const;
+
+const DEG_TO_RAD = Math.PI / 180;
+
+/**
+ * Computes a tight pixel bounding box around all active smoke emitters (including
+ * peak wind drift, sway, and puff radius), intersected with the container bounds.
+ */
+export function computeSmokeCanvasCropRect(
+  emitters: readonly SmokeEmitterConfig[],
+  cover: CoverRect,
+  containerWidth: number,
+  containerHeight: number
+): SmokeCanvasCropRect {
+  if (
+    emitters.length === 0 ||
+    cover.drawWidth <= 0 ||
+    cover.drawHeight <= 0 ||
+    containerWidth <= 0 ||
+    containerHeight <= 0
+  ) {
+    return { left: 0, top: 0, width: 0, height: 0 };
+  }
+
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+
+  for (const emitter of emitters) {
+    const ox = cover.offsetX + emitter.x * cover.drawWidth;
+    const oy = cover.offsetY + emitter.y * cover.drawHeight;
+    const maxDriftX = Math.max(0, emitter.driftX * 1.18 * cover.drawWidth);
+    const minDriftX = Math.min(0, emitter.driftX * 1.18 * cover.drawWidth);
+    const maxSwayX = Math.abs(emitter.swayAmp) * 1.45 * cover.drawWidth;
+    const maxRiseY = Math.abs(emitter.driftY) * 1.14 * cover.drawHeight;
+    const peakRadius = emitter.endSize * 1.10 * 1.16 * 0.56 * cover.drawWidth;
+
+    minX = Math.min(minX, ox + minDriftX - maxSwayX - peakRadius);
+    maxX = Math.max(maxX, ox + maxDriftX + maxSwayX + peakRadius);
+    minY = Math.min(minY, oy - maxRiseY - peakRadius);
+    maxY = Math.max(maxY, oy + 4);
+  }
+
+  const left = Math.max(0, Math.floor(minX));
+  const top = Math.max(0, Math.floor(minY));
+  const right = Math.min(containerWidth, Math.ceil(maxX));
+  const bottom = Math.min(containerHeight, Math.ceil(maxY));
+
+  return {
+    left,
+    top,
+    width: Math.max(0, right - left),
+    height: Math.max(0, bottom - top),
+  };
+}
+
+/**
+ * Evaluates a single smoke puff's interpolated transform & opacity at `elapsedSec`,
+ * matching the 6-stop keyframe curve previously driven by CSS `@keyframes hydra-smoke-plume`.
+ */
+export function evaluateSmokePuffFrame(
+  puff: SmokePuffDescriptor,
+  spawnYPx: number,
+  drawWidth: number,
+  drawHeight: number,
+  elapsedSec: number
+): SmokePuffFrame {
+  const safeDuration = puff.durationSec > 0 ? puff.durationSec : 1;
+  const safeElapsed = Number.isFinite(elapsedSec) ? elapsedSec : 0;
+  const phase = fract((safeElapsed - puff.delaySec) / safeDuration);
+
+  type SmokeKeyframe = (typeof SMOKE_KEYFRAMES)[number];
+  let k0: SmokeKeyframe = SMOKE_KEYFRAMES[0];
+  let k1: SmokeKeyframe = SMOKE_KEYFRAMES[SMOKE_KEYFRAMES.length - 1];
+  for (let i = 0; i < SMOKE_KEYFRAMES.length - 1; i++) {
+    if (phase >= SMOKE_KEYFRAMES[i].t && phase <= SMOKE_KEYFRAMES[i + 1].t) {
+      k0 = SMOKE_KEYFRAMES[i];
+      k1 = SMOKE_KEYFRAMES[i + 1];
+      break;
+    }
+  }
+
+  const span = k1.t - k0.t;
+  const u = span > 0 ? (phase - k0.t) / span : 0;
+
+  const dxMix = k0.dx + (k1.dx - k0.dx) * u;
+  const yMix = k0.yMix + (k1.yMix - k0.yMix) * u;
+  const swayMix = k0.sway + (k1.sway - k0.sway) * u;
+  const rotMix = k0.rot + (k1.rot - k0.rot) * u;
+  const scaleMix = k0.scaleMix + (k1.scaleMix - k0.scaleMix) * u;
+  const alphaMix = k0.alpha + (k1.alpha - k0.alpha) * u;
+
+  const dxPx = puff.driftXFrac * drawWidth;
+  const dyPx = puff.driftYFrac * drawHeight;
+  const swayPx = puff.swayFrac * drawWidth;
+  const scale = puff.startScale + (puff.endScale - puff.startScale) * scaleMix;
+  const sizePx = puff.boxWidthFrac * drawWidth * scale;
+
+  return {
+    x: puff.originX * drawWidth + dxPx * dxMix + swayPx * swayMix,
+    y: puff.originY * drawHeight + spawnYPx + (dyPx - spawnYPx) * yMix,
+    scale,
+    sizePx,
+    rotationRad: (puff.startRotDeg + puff.deltaRotDeg * rotMix) * DEG_TO_RAD,
+    opacity: puff.opacity * alphaMix,
+    phase,
+  };
+}
+
 export function buildSmokePuffDescriptors(pass: SmokePass): SmokePuffDescriptor[] {
   const emitters = getEmittersForPass(pass);
   const descriptors: SmokePuffDescriptor[] = [];

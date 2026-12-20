@@ -129,6 +129,12 @@
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
   }
 
+  .bd-chassis-surface {
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, rgba(0, 0, 0, 0.12) 100%);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+
   .bd-hud-plate {
     background-color: rgba(11, 15, 22, 0.62);
     -webkit-backdrop-filter: blur(14px);
@@ -322,68 +328,6 @@
 .v2-room-stage-fullscreen {
   width: min(100vw, calc(100dvh * 16 / 9));
   height: min(100dvh, calc(100vw * 9 / 16));
-}
-
-.hydra-smoke-puff {
-  position: absolute;
-  aspect-ratio: 1 / 1;
-  pointer-events: none;
-  user-select: none;
-  animation-name: hydra-smoke-plume;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
-}
-
-@keyframes hydra-smoke-plume {
-  0% {
-    transform: translate(-50%, calc(-50% + var(--spawn-y, 0px))) rotate(var(--r0)) scale(calc(var(--s0) * var(--fx)), var(--s0));
-    opacity: var(--op);
-  }
-  12% {
-    transform: translate(
-        calc(-50% + var(--dx) * 0.02 + var(--sway) * 0.08),
-        calc(-50% + var(--spawn-y, 0px) + (var(--dy) - var(--spawn-y, 0px)) * 0.12)
-      )
-      rotate(calc(var(--r0) + var(--dr) * 0.10))
-      scale(calc(var(--s1) * var(--fx)), var(--s1));
-    opacity: calc(var(--op) * 0.78);
-  }
-  28% {
-    transform: translate(
-        calc(-50% + var(--dx) * 0.16 - var(--sway) * 0.48),
-        calc(-50% + var(--spawn-y, 0px) + (var(--dy) - var(--spawn-y, 0px)) * 0.30)
-      )
-      rotate(calc(var(--r0) + var(--dr) * 0.32))
-      scale(calc(var(--s2) * var(--fx)), var(--s2));
-    opacity: calc(var(--op) * 0.50);
-  }
-  54% {
-    transform: translate(
-        calc(-50% + var(--dx) * 0.48 + var(--sway) * 0.92),
-        calc(-50% + var(--spawn-y, 0px) + (var(--dy) - var(--spawn-y, 0px)) * 0.58)
-      )
-      rotate(calc(var(--r0) + var(--dr) * 0.62))
-      scale(calc(var(--s3) * var(--fx)), var(--s3));
-    opacity: calc(var(--op) * 0.24);
-  }
-  78% {
-    transform: translate(
-        calc(-50% + var(--dx) * 0.78 - var(--sway) * 0.72),
-        calc(-50% + var(--spawn-y, 0px) + (var(--dy) - var(--spawn-y, 0px)) * 0.82)
-      )
-      rotate(calc(var(--r0) + var(--dr) * 0.86))
-      scale(calc(var(--s4) * var(--fx)), var(--s4));
-    opacity: calc(var(--op) * 0.09);
-  }
-  100% {
-    transform: translate(
-        calc(-50% + var(--dx)),
-        calc(-50% + var(--dy))
-      )
-      rotate(calc(var(--r0) + var(--dr)))
-      scale(calc(var(--s5) * var(--fx)), var(--s5));
-    opacity: 0;
-  }
 }
 
 .room-vfx-sprite {
@@ -1236,7 +1180,6 @@ input[type="range"]:disabled {
 
 .naia-float {
   animation: naia-float 3.4s ease-in-out infinite;
-  will-change: transform;
 }
 
 @keyframes naia-antenna-idle {
@@ -1255,11 +1198,9 @@ input[type="range"]:disabled {
 @keyframes naia-antenna-active {
   0%, 100% {
     opacity: 1;
-    transform: scale(1);
   }
   50% {
     opacity: 0.3;
-    transform: scale(1.35);
   }
 }
 

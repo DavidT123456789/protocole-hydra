@@ -313,7 +313,7 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
           initial={{ opacity: 0 }}
           animate={{ opacity: 1, transition: { duration: 0.25, ease: EASE_OUT_EXPO } }}
           exit={{ opacity: 0, transition: { duration: 0.32, ease: EASE_IN_OUT } }}
-          className="w-full"
+          className="w-full flex-1 min-h-0 flex flex-col"
         >
           {/* Full-Bleed 4-Plane 2.5D HD Command-Room Backdrop */}
           <ParallaxBackdrop25D
@@ -340,7 +340,7 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
                   {!prefersReducedMotion && !isDiving && (
                     <div aria-hidden="true" className="absolute inset-0 pointer-events-none">
                       {/* Subtle HYDRA red thermal breath locked to the HYDRA plane */}
-                      <div className="absolute right-[16%] top-[52%] w-64 h-36 rounded-full bg-[radial-gradient(circle,rgba(239,68,68,0.22)_0%,transparent_72%)] blur-3xl animate-pulse" />
+                      <div className="absolute right-[16%] top-[52%] w-80 h-48 rounded-full bg-[radial-gradient(circle,rgba(239,68,68,0.22)_0%,rgba(239,68,68,0.08)_40%,transparent_72%)] animate-pulse" />
                     </div>
                   )}
                   <HydraSmokeCanvas
@@ -405,177 +405,183 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
           {/* Open Cinematic Title Screen: Screen 1 (Main Menu) -> Screen 2 (Scene 0: 2-beat NAÏA Opening) */}
           <div
             onClick={!isNaiaRevealed && !hasSavedGame ? handleStartNewGameScene : undefined}
-            className={`relative z-10 min-h-[calc(100dvh-8.75rem)] flex flex-col justify-between max-w-5xl w-full mx-auto px-1 sm:px-4 font-sans ${
+            className={`relative z-10 flex-1 min-h-0 flex flex-col max-w-5xl w-full mx-auto px-1 sm:px-4 font-sans ${
               !isNaiaRevealed && !hasSavedGame ? 'cursor-pointer' : ''
             } ${isDiving ? 'pointer-events-none' : ''}`}
           >
-            {/* Title & Subtitle Lockup (fades out when Scene 0 opens so the panoramic city breathes) */}
-            <motion.div
-              animate={
-                isNaiaRevealed || isDiving
-                  ? {
-                      opacity: 0,
-                      y: prefersReducedMotion ? 0 : -14,
-                      transition: { duration: 0.32, ease: EASE_IN_OUT },
-                    }
-                  : { opacity: 1, y: 0, transition: { duration: 0.28, ease: EASE_OUT_EXPO } }
-              }
-              className={`text-center mt-[17vh] sm:mt-[20vh] space-y-2.5 ${
-                isNaiaRevealed ? 'pointer-events-none' : ''
+            {/* Upper panoramic stage holding the title lockup (fades out when Scene 0 opens so the panoramic city breathes) */}
+            <div
+              className={`flex-1 min-h-0 flex flex-col items-center justify-center py-2 ${
+                isNaiaRevealed ? 'overflow-hidden pointer-events-none' : ''
               }`}
             >
-              <h1 className="text-4xl sm:text-6xl font-black tracking-tight text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.92)]">
-                <motion.span
-                  initial={
-                    prefersReducedMotion
-                      ? false
-                      : {
-                          opacity: 0,
-                          y: isInitialLaunch ? 8 : 4,
-                        }
-                  }
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{
-                    duration: isInitialLaunch ? 0.48 : 0.24,
-                    delay: isInitialLaunch ? 0.12 : 0.04,
-                    ease: EASE_OUT_EXPO,
-                  }}
-                  className="block font-mono text-xs sm:text-[13px] font-bold uppercase tracking-[0.34em] text-cyan-300 mb-1.5 drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]"
-                >
-                  PROTOCOLE
-                </motion.span>
-                <motion.span
-                  initial={
-                    prefersReducedMotion
-                      ? false
-                      : {
-                          opacity: 0,
-                          y: isInitialLaunch ? 12 : 6,
-                        }
-                  }
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{
-                    duration: isInitialLaunch ? 0.54 : 0.26,
-                    delay: isInitialLaunch ? 0.2 : 0.07,
-                    ease: EASE_OUT_EXPO,
-                  }}
-                  className="inline-block tracking-[0.06em]"
-                >
-                  HYDRA
-                </motion.span>
-              </h1>
-              <motion.p
-                initial={prefersReducedMotion ? false : { opacity: 0, y: isInitialLaunch ? 8 : 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  duration: isInitialLaunch ? 0.46 : 0.24,
-                  delay: isInitialLaunch ? 0.28 : 0.1,
-                  ease: EASE_OUT_EXPO,
-                }}
-                className="text-xs sm:text-sm font-medium text-slate-200/90 drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]"
+              <motion.div
+                aria-hidden={isNaiaRevealed || undefined}
+                animate={
+                  isNaiaRevealed || isDiving
+                    ? {
+                        opacity: 0,
+                        y: prefersReducedMotion ? 0 : -14,
+                        transition: { duration: 0.32, ease: EASE_IN_OUT },
+                      }
+                    : { opacity: 1, y: 0, transition: { duration: 0.28, ease: EASE_OUT_EXPO } }
+                }
+                className={`text-center space-y-2 sm:space-y-2.5 ${
+                  isNaiaRevealed ? 'pointer-events-none' : ''
+                }`}
               >
-                Escape game · IA &amp; Eau · <span className="font-semibold tabular-nums text-white">{MISSION_ACTS.length}&nbsp;actes</span> ·{' '}
-                <span className="font-semibold tabular-nums text-white">{TOTAL_PLAYABLE_LEVELS}&nbsp;niveaux</span>
-              </motion.p>
-            </motion.div>
-
-            {/* Open Panoramic Breathing Room */}
-            <div className="flex-1 min-h-[48px] sm:min-h-[96px]" aria-hidden="true" />
-
-            {/* Screen 1: Single Main Menu (Reprendre / Nouvelle partie) | Screen 2: Scene 0 (2-beat NAÏA Opening) */}
-            <AnimatePresence mode="wait">
-              {!isNaiaRevealed ? (
-                <motion.div
-                  key="splash-cta"
-                  initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+                <h1 className="text-4xl sm:text-6xl font-black tracking-tight text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.92)]">
+                  <motion.span
+                    initial={
+                      prefersReducedMotion
+                        ? false
+                        : {
+                            opacity: 0,
+                            y: isInitialLaunch ? 8 : 4,
+                          }
+                    }
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: isInitialLaunch ? 0.48 : 0.24,
+                      delay: isInitialLaunch ? 0.12 : 0.04,
+                      ease: EASE_OUT_EXPO,
+                    }}
+                    className="block font-mono text-xs sm:text-[13px] font-bold uppercase tracking-[0.34em] text-cyan-300 mb-1.5 drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]"
+                  >
+                    PROTOCOLE
+                  </motion.span>
+                  <motion.span
+                    initial={
+                      prefersReducedMotion
+                        ? false
+                        : {
+                            opacity: 0,
+                            y: isInitialLaunch ? 12 : 6,
+                          }
+                    }
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: isInitialLaunch ? 0.54 : 0.26,
+                      delay: isInitialLaunch ? 0.2 : 0.07,
+                      ease: EASE_OUT_EXPO,
+                    }}
+                    className="inline-block tracking-[0.06em]"
+                  >
+                    HYDRA
+                  </motion.span>
+                </h1>
+                <motion.p
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: isInitialLaunch ? 8 : 4 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 10, scale: 0.96, transition: { duration: 0.22, ease: EASE_IN_OUT } }}
                   transition={{
-                    duration: isInitialLaunch ? 0.52 : 0.28,
-                    delay: isInitialLaunch ? 0.34 : 0.12,
+                    duration: isInitialLaunch ? 0.46 : 0.24,
+                    delay: isInitialLaunch ? 0.28 : 0.1,
                     ease: EASE_OUT_EXPO,
                   }}
-                  className="w-full flex flex-col items-center gap-2.5 pb-[10vh] sm:pb-[12vh]"
+                  className="text-xs sm:text-sm font-medium text-slate-200/90 drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]"
                 >
-                  <div className="flex flex-col items-center gap-0.5">
-                    <button
-                      type="button"
-                      data-start="true"
-                      onMouseEnter={hasSavedGame ? warmSavedRoom : warmPrologueStart}
-                      onFocus={hasSavedGame ? warmSavedRoom : warmPrologueStart}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (hasSavedGame && onLoadGame) {
-                          handleResumeFromMenu();
-                        } else {
-                          handleStartNewGameScene();
-                        }
-                      }}
-                      className="group relative inline-flex items-center justify-center gap-2.5 px-5 py-2.5 rounded-full font-medium text-sm sm:text-[15px] tracking-[0.04em] text-white/95 hover:text-white bg-transparent hover:bg-white/[0.06] transition-all duration-200 active:opacity-80 cursor-pointer whitespace-nowrap drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-300/60"
-                    >
-                      {hasSavedGame && onLoadGame && isFinished && (
-                        <Trophy className="w-3.5 h-3.5 text-emerald-300/90 shrink-0 transition-transform duration-200 group-hover:scale-105" />
-                      )}
-                      <span>
-                        {hasSavedGame && onLoadGame
-                          ? isFinished
-                            ? 'Voir le dossier final'
-                            : 'Reprendre'
-                          : 'Commencer'}
-                      </span>
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-x-4 bottom-1 h-px bg-gradient-to-r from-transparent via-cyan-300/55 to-transparent group-hover:via-cyan-200/90 transition-all duration-200"
-                      />
-                    </button>
+                  Escape game · IA &amp; Eau · <span className="font-semibold tabular-nums text-white">{MISSION_ACTS.length}&nbsp;actes</span> ·{' '}
+                  <span className="font-semibold tabular-nums text-white">{TOTAL_PLAYABLE_LEVELS}&nbsp;niveaux</span>
+                </motion.p>
+              </motion.div>
+            </div>
 
-                    {saveCaption && (
-                      <span className="font-mono text-[11px] tracking-[0.02em] text-slate-300/60 drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
-                        {saveCaption}
-                      </span>
-                    )}
-                  </div>
-
-                  {hasSavedGame && onLoadGame && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleStartNewGameScene();
-                      }}
-                      className="mt-1.5 text-xs font-normal tracking-[0.02em] text-slate-300/70 hover:text-white/95 px-3 py-1 rounded-full hover:bg-white/[0.05] transition-colors cursor-pointer drop-shadow-[0_1px_8px_rgba(0,0,0,0.8)]"
-                    >
-                      Nouvelle partie
-                    </button>
-                  )}
-                </motion.div>
-              ) : !isDiving ? (
-                <motion.div
-                  key="naia-command-deck"
-                  initial={prefersReducedMotion ? false : { opacity: 0, y: 22 }}
-                  animate={{
-                    opacity: 1,
-                    y: 0,
-                    transition: {
-                      duration: 0.58,
-                      delay: 0.12,
+            {/* Bottom Action Stage: Screen 1 (Main Menu) | Screen 2 (Scene 0: 2-beat NAÏA Opening) */}
+            <div className="shrink-0 w-full">
+              <AnimatePresence mode="wait">
+                {!isNaiaRevealed ? (
+                  <motion.div
+                    key="splash-cta"
+                    initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 10, scale: 0.96, transition: { duration: 0.22, ease: EASE_IN_OUT } }}
+                    transition={{
+                      duration: isInitialLaunch ? 0.52 : 0.28,
+                      delay: isInitialLaunch ? 0.34 : 0.12,
                       ease: EASE_OUT_EXPO,
-                    },
-                  }}
-                  exit={
-                    prefersReducedMotion
-                      ? undefined
-                      : {
-                          opacity: 0,
-                          y: 12,
-                          transition: { duration: 0.14, ease: EASE_IN_OUT },
-                        }
-                  }
-                  className="w-full max-w-3xl mx-auto pb-1 sm:pb-2"
-                >
-                  <NaiaDialogue
-                    variant="deck"
-                    hideHintButton
+                    }}
+                    className="w-full flex flex-col items-center gap-2 pb-[clamp(0.75rem,5dvh,4.5rem)]"
+                  >
+                    <div className="flex flex-col items-center gap-0.5">
+                      <button
+                        type="button"
+                        data-start="true"
+                        onMouseEnter={hasSavedGame ? warmSavedRoom : warmPrologueStart}
+                        onFocus={hasSavedGame ? warmSavedRoom : warmPrologueStart}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (hasSavedGame && onLoadGame) {
+                            handleResumeFromMenu();
+                          } else {
+                            handleStartNewGameScene();
+                          }
+                        }}
+                        className="group relative inline-flex items-center justify-center gap-2.5 px-5 py-2.5 rounded-full font-medium text-sm sm:text-[15px] tracking-[0.04em] text-white/95 hover:text-white bg-transparent hover:bg-white/[0.06] transition-all duration-200 active:opacity-80 cursor-pointer whitespace-nowrap drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-300/60"
+                      >
+                        {hasSavedGame && onLoadGame && isFinished && (
+                          <Trophy className="w-3.5 h-3.5 text-emerald-300/90 shrink-0 transition-transform duration-200 group-hover:scale-105" />
+                        )}
+                        <span>
+                          {hasSavedGame && onLoadGame
+                            ? isFinished
+                              ? 'Voir le dossier final'
+                              : 'Reprendre'
+                            : 'Commencer'}
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-x-4 bottom-1 h-px bg-gradient-to-r from-transparent via-cyan-300/55 to-transparent group-hover:via-cyan-200/90 transition-all duration-200"
+                        />
+                      </button>
+
+                      {saveCaption && (
+                        <span className="font-mono text-[11px] tracking-[0.02em] text-slate-300/60 drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
+                          {saveCaption}
+                        </span>
+                      )}
+                    </div>
+
+                    {hasSavedGame && onLoadGame && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleStartNewGameScene();
+                        }}
+                        className="mt-1 text-xs font-normal tracking-[0.02em] text-slate-300/70 hover:text-white/95 px-3 py-1 rounded-full hover:bg-white/[0.05] transition-colors cursor-pointer drop-shadow-[0_1px_8px_rgba(0,0,0,0.8)]"
+                      >
+                        Nouvelle partie
+                      </button>
+                    )}
+                  </motion.div>
+                ) : !isDiving ? (
+                  <motion.div
+                    key="naia-command-deck"
+                    initial={prefersReducedMotion ? false : { opacity: 0, y: 22 }}
+                    animate={{
+                      opacity: 1,
+                      y: 0,
+                      transition: {
+                        duration: 0.58,
+                        delay: 0.12,
+                        ease: EASE_OUT_EXPO,
+                      },
+                    }}
+                    exit={
+                      prefersReducedMotion
+                        ? undefined
+                        : {
+                            opacity: 0,
+                            y: 12,
+                            transition: { duration: 0.14, ease: EASE_IN_OUT },
+                          }
+                    }
+                    className="w-full max-w-3xl mx-auto pb-1 sm:pb-2"
+                  >
+                    <NaiaDialogue
+                      variant="deck"
+                      disableEntryMotion
+                      hideHintButton
                     emotion={introBeat === 'greeting' ? 'alert' : 'neutral'}
                     avatarStatusNote={
                       introBeat === 'greeting'
@@ -625,7 +631,7 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
                             onFocus={warmPrologueStart}
                             onChange={(e) => setName(e.target.value)}
                             placeholder="Votre prénom ou nom de code"
-                            className="flex-1 min-w-0 h-9.5 sm:h-9 bg-white/[0.03] hover:bg-white/[0.05] focus:bg-white/[0.07] border border-white/[0.10] hover:border-white/[0.18] rounded-full px-4 text-white text-center sm:text-left font-sans text-[13px] placeholder:text-slate-400/75 focus:outline-none focus:border-cyan-300/45 transition-colors"
+                            className="w-full sm:w-auto sm:flex-1 min-w-0 h-9.5 sm:h-9 bg-white/[0.03] hover:bg-white/[0.05] focus:bg-white/[0.07] border border-white/[0.10] hover:border-white/[0.18] rounded-full px-4 text-white text-center sm:text-left font-sans text-[13px] placeholder:text-slate-400/75 focus:outline-none focus:border-cyan-300/45 transition-colors"
                             maxLength={20}
                           />
                           <button
@@ -643,7 +649,8 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
                   />
                 </motion.div>
               ) : null}
-            </AnimatePresence>
+              </AnimatePresence>
+            </div>
           </div>
         </motion.div>
       )}

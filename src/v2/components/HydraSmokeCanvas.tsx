@@ -1,9 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   HYDRA_SCENE_HEIGHT,
   HYDRA_SCENE_WIDTH,
+  SMOKE_PUFF_URLS,
   buildSmokePuffDescriptors,
   computeObjectCoverRect,
+  computeSmokeCanvasCropRect,
+  evaluateSmokePuffFrame,
   getEmittersForPass,
   type CoverRect,
   type SmokePass,
@@ -12,14 +15,37 @@ import {
 export interface HydraSmokeCanvasProps {
   pass: SmokePass;
   reducedMotion?: boolean;
-  /** Pauses CSS animation when occluded (e.g., behind splash screen) */
+  /** Pauses canvas animation when occluded (e.g., behind splash screen) */
   paused?: boolean;
 }
 
+const FRAME_INTERVAL_MS = 33; // ~30 fps cap to save tablet GPU bandwidth
+const MAX_CANVAS_DPR = 1.5;
+
+const spriteCache = new Map<string, HTMLImageElement>();
+
+function loadSmokeSprite(url: string, onReady: () => void): HTMLImageElement {
+  const cached = spriteCache.get(url);
+  if (cached) {
+    if (!cached.complete) {
+      cached.addEventListener('load', onReady, { once: true });
+    }
+    return cached;
+  }
+
+  const img = new Image();
+  img.decoding = 'async';
+  img.addEventListener('load', onReady, { once: true });
+  img.src = url;
+  spriteCache.set(url, img);
+  return img;
+}
+
 /**
- * Pure GPU/compositor-driven painted smoke plumes locked to the exact
- * `object-cover object-center` rect of hd-layer-3-hydra.webp (3840x2160).
- * Zero requestAnimationFrame loop and zero canvas re-rasterization per frame.
+ * Single tightly-cropped GPU-friendly <canvas> rendering painted smoke plumes
+ * locked to the exact `object-cover object-center` rect of hd-layer-3-hydra.webp (3840x2160).
+ * Replaces 128 CSS-animated <img> nodes and 4 full-viewport mask-image render passes
+ * that can exhaust mobile/tablet Chromium compositor tile memory.
  */
 export default function HydraSmokeCanvas({
   pass,
@@ -27,11 +53,13 @@ export default function HydraSmokeCanvas({
   paused = false,
 }: HydraSmokeCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const [cover, setCover] = useState<CoverRect>({
-    offsetX: 0,
-    offsetY: 0,
-    drawWidth: 0,
-    drawHeight: 0,
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [layout, setLayout] = useState<{
+    cover: CoverRect;
+    crop: { left: number; top: number; width: number; height: number };
+  }>({
+    cover: { offsetX: 0, offsetY: 0, drawWidth: 0, drawHeight: 0 },
+    crop: { left: 0, top: 0, width: 0, height: 0 },
   });
 
   const emitters = useMemo(() => getEmittersForPass(pass), [pass]);
@@ -54,19 +82,25 @@ export default function HydraSmokeCanvas({
       const width = el.clientWidth;
       const height = el.clientHeight;
       if (width <= 0 || height <= 0) return;
-      const next = computeObjectCoverRect(
+      const nextCover = computeObjectCoverRect(
         width,
         height,
         HYDRA_SCENE_WIDTH,
         HYDRA_SCENE_HEIGHT
       );
-      setCover((prev) =>
-        Math.abs(prev.drawWidth - next.drawWidth) < 0.5 &&
-        Math.abs(prev.drawHeight - next.drawHeight) < 0.5 &&
-        Math.abs(prev.offsetX - next.offsetX) < 0.5 &&
-        Math.abs(prev.offsetY - next.offsetY) < 0.5
+      const nextCrop = computeSmokeCanvasCropRect(emitters, nextCover, width, height);
+
+      setLayout((prev) =>
+        Math.abs(prev.cover.drawWidth - nextCover.drawWidth) < 0.5 &&
+        Math.abs(prev.cover.drawHeight - nextCover.drawHeight) < 0.5 &&
+        Math.abs(prev.cover.offsetX - nextCover.offsetX) < 0.5 &&
+        Math.abs(prev.cover.offsetY - nextCover.offsetY) < 0.5 &&
+        Math.abs(prev.crop.left - nextCrop.left) < 0.5 &&
+        Math.abs(prev.crop.top - nextCrop.top) < 0.5 &&
+        Math.abs(prev.crop.width - nextCrop.width) < 0.5 &&
+        Math.abs(prev.crop.height - nextCrop.height) < 0.5
           ? prev
-          : next
+          : { cover: nextCover, crop: nextCrop }
       );
     };
 
@@ -74,10 +108,145 @@ export default function HydraSmokeCanvas({
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateRect) : null;
     ro?.observe(el);
     return () => ro?.disconnect();
-  }, []);
+  }, [emitters]);
 
-  const isReady = cover.drawWidth > 0 && cover.drawHeight > 0;
-  const playState = reducedMotion || paused ? 'paused' : 'running';
+  const { cover, crop } = layout;
+  const isReady = cover.drawWidth > 0 && cover.drawHeight > 0 && crop.width > 0 && crop.height > 0;
+
+  useEffect(() => {
+    if (!isReady) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const dpr = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, MAX_CANVAS_DPR);
+    const backingW = Math.max(1, Math.round(crop.width * dpr));
+    const backingH = Math.max(1, Math.round(crop.height * dpr));
+    if (canvas.width !== backingW || canvas.height !== backingH) {
+      canvas.width = backingW;
+      canvas.height = backingH;
+    }
+
+    let disposed = false;
+    let rafId = 0;
+    let startMs: number | null = null;
+    let lastDrawMs = -Infinity;
+    let elapsedAtPauseSec = 0;
+
+    const drawFrame = (elapsedSec: number) => {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, crop.width, crop.height);
+
+      const relOffsetX = cover.offsetX - crop.left;
+      const relOffsetY = cover.offsetY - crop.top;
+
+      for (const emitter of emitters) {
+        const emitterPuffs = puffsByEmitter.get(emitter.id);
+        if (!emitterPuffs || emitterPuffs.length === 0) continue;
+
+        const mouthClipY = relOffsetY + emitter.y * cover.drawHeight;
+        if (mouthClipY <= 0) continue;
+
+        const spawnYPx =
+          emitter.startSize * 0.40 * cover.drawWidth + cover.drawWidth * 0.0015;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, crop.width, mouthClipY);
+        ctx.clip();
+
+        for (const p of emitterPuffs) {
+          const sprite = spriteCache.get(p.spriteUrl);
+          if (!sprite || !sprite.complete || sprite.naturalWidth === 0) continue;
+
+          const frame = evaluateSmokePuffFrame(
+            p,
+            spawnYPx,
+            cover.drawWidth,
+            cover.drawHeight,
+            elapsedSec
+          );
+          if (frame.opacity <= 0.003 || frame.sizePx <= 0.5) continue;
+
+          const drawX = relOffsetX + frame.x;
+          const drawY = relOffsetY + frame.y;
+          const half = frame.sizePx * 0.5;
+
+          // Skip puffs completely outside the visible crop rect
+          if (
+            drawX + half < 0 ||
+            drawX - half > crop.width ||
+            drawY + half < 0 ||
+            drawY - half > mouthClipY
+          ) {
+            continue;
+          }
+
+          ctx.save();
+          ctx.globalAlpha = frame.opacity;
+          ctx.translate(drawX, drawY);
+          if (frame.rotationRad !== 0) {
+            ctx.rotate(frame.rotationRad);
+          }
+          if (p.flipX === -1) {
+            ctx.scale(-1, 1);
+          }
+          ctx.drawImage(sprite, -half, -half, frame.sizePx, frame.sizePx);
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+    };
+
+    const handleSpriteReady = () => {
+      if (disposed) return;
+      if (paused || reducedMotion) {
+        if (!paused) drawFrame(elapsedAtPauseSec);
+      } else {
+        lastDrawMs = -Infinity;
+      }
+    };
+
+    for (const url of SMOKE_PUFF_URLS) {
+      loadSmokeSprite(url, handleSpriteReady);
+    }
+
+    if (paused) {
+      return () => {
+        disposed = true;
+      };
+    }
+
+    if (reducedMotion) {
+      drawFrame(0);
+      return () => {
+        disposed = true;
+      };
+    }
+
+    // Immediate frame 0 so plumes are visible without waiting for the next 33ms tick
+    drawFrame(0);
+
+    const tick = (nowMs: number) => {
+      if (disposed) return;
+      if (startMs === null) startMs = nowMs;
+      if (!document.hidden && nowMs - lastDrawMs >= FRAME_INTERVAL_MS) {
+        lastDrawMs = nowMs;
+        elapsedAtPauseSec = (nowMs - startMs) / 1000;
+        drawFrame(elapsedAtPauseSec);
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+
+    return () => {
+      disposed = true;
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [isReady, cover, crop, emitters, puffsByEmitter, paused, reducedMotion]);
 
   return (
     <div
@@ -89,84 +258,16 @@ export default function HydraSmokeCanvas({
       className="absolute inset-0 pointer-events-none select-none overflow-hidden"
     >
       {isReady && (
-        <div
+        <canvas
+          ref={canvasRef}
           style={{
-            left: `${cover.offsetX}px`,
-            top: `${cover.offsetY}px`,
-            width: `${cover.drawWidth}px`,
-            height: `${cover.drawHeight}px`,
+            left: `${crop.left}px`,
+            top: `${crop.top}px`,
+            width: `${crop.width}px`,
+            height: `${crop.height}px`,
           }}
           className="absolute pointer-events-none select-none"
-        >
-          {emitters.map((emitter) => {
-            const emitterPuffs = puffsByEmitter.get(emitter.id) ?? [];
-            // Feathered vertical mask matching the dark oval chimney mouth:
-            // completely hidden below the front lip, softly emerging across the mouth opening
-            const maskBottomPct = Math.max(0, (1 - (emitter.y + 0.0025)) * 100).toFixed(3);
-            const maskTopPct = Math.max(0, (1 - (emitter.y - 0.0020)) * 100).toFixed(3);
-            const mouthMask = `linear-gradient(to top, transparent 0%, transparent ${maskBottomPct}%, black ${maskTopPct}%, black 100%)`;
-            // Spawn each puff completely below the mask lip (proportionally scaled) so wraparound is never visible
-            const spawnYPx = (emitter.startSize * 0.40 * cover.drawWidth + cover.drawWidth * 0.0015).toFixed(1);
-            return (
-              <div
-                key={emitter.id}
-                style={{
-                  maskImage: mouthMask,
-                  WebkitMaskImage: mouthMask,
-                }}
-                className="absolute inset-0 pointer-events-none select-none"
-              >
-                {emitterPuffs.map((p) => {
-                  const dxPx = (p.driftXFrac * cover.drawWidth).toFixed(1);
-                  const dyPx = (p.driftYFrac * cover.drawHeight).toFixed(1);
-                  const swayPx = (p.swayFrac * cover.drawWidth).toFixed(1);
-                  const s0 = p.startScale.toFixed(3);
-                  const s1 = (p.startScale + (p.endScale - p.startScale) * 0.07).toFixed(3);
-                  const s2 = (p.startScale + (p.endScale - p.startScale) * 0.28).toFixed(3);
-                  const s3 = (p.startScale + (p.endScale - p.startScale) * 0.60).toFixed(3);
-                  const s4 = (p.startScale + (p.endScale - p.startScale) * 0.86).toFixed(3);
-                  const s5 = p.endScale.toFixed(3);
-
-                  const style = {
-                    left: `${(p.originX * 100).toFixed(3)}%`,
-                    top: `${(p.originY * 100).toFixed(3)}%`,
-                    width: `${(p.boxWidthFrac * 100).toFixed(3)}%`,
-                    animationDuration: `${p.durationSec}s`,
-                    animationDelay: `${p.delaySec}s`,
-                    animationPlayState: playState,
-                    '--spawn-y': `${spawnYPx}px`,
-                    '--dx': `${dxPx}px`,
-                    '--dy': `${dyPx}px`,
-                    '--sway': `${swayPx}px`,
-                    '--s0': s0,
-                    '--s1': s1,
-                    '--s2': s2,
-                    '--s3': s3,
-                    '--s4': s4,
-                    '--s5': s5,
-                    '--r0': `${p.startRotDeg}deg`,
-                    '--dr': `${p.deltaRotDeg}deg`,
-                    '--fx': String(p.flipX),
-                    '--op': String(p.opacity),
-                  } as CSSProperties;
-
-                  return (
-                    <img
-                      key={p.key}
-                      src={p.spriteUrl}
-                      alt=""
-                      aria-hidden="true"
-                      draggable={false}
-                      decoding="async"
-                      style={style}
-                      className="hydra-smoke-puff"
-                    />
-                  );
-                })}
-              </div>
-            );
-          })}
-        </div>
+        />
       )}
     </div>
   );

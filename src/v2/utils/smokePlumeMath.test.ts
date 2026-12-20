@@ -7,6 +7,8 @@ import {
   SMOKE_PUFF_URLS,
   buildSmokePuffDescriptors,
   computeObjectCoverRect,
+  computeSmokeCanvasCropRect,
+  evaluateSmokePuffFrame,
   getEmittersForPass,
 } from './smokePlumeMath';
 
@@ -77,4 +79,59 @@ test('buildSmokePuffDescriptors produces pre-staggered continuous overlapping pu
       assert.equal(p.durationSec, prevDuration, 'puffs in same chimney share exact duration to prevent gaps');
     }
   }
+});
+
+test('computeSmokeCanvasCropRect tightly bounds all emitters inside container', () => {
+  const containerW = 1280;
+  const containerH = 720;
+  const cover = computeObjectCoverRect(containerW, containerH);
+  const emitters = getEmittersForPass('front');
+  const crop = computeSmokeCanvasCropRect(emitters, cover, containerW, containerH);
+
+  assert.ok(crop.left >= 0 && crop.top >= 0, 'crop origin stays inside container');
+  assert.ok(crop.left + crop.width <= containerW, 'crop right stays inside container');
+  assert.ok(crop.top + crop.height <= containerH, 'crop bottom stays inside container');
+  assert.ok(crop.width > 0 && crop.height > 0, 'crop has non-zero area');
+
+  const fullArea = containerW * containerH;
+  const cropArea = crop.width * crop.height;
+  assert.ok(cropArea < fullArea * 0.45, `expected tight crop (<45% viewport), got ${(cropArea / fullArea * 100).toFixed(1)}%`);
+
+  // Empty inputs return zero crop
+  assert.deepEqual(computeSmokeCanvasCropRect([], cover, containerW, containerH), {
+    left: 0,
+    top: 0,
+    width: 0,
+    height: 0,
+  });
+});
+
+test('evaluateSmokePuffFrame pre-populates t=0, rises and expands, and wraps cleanly', () => {
+  const puffs = buildSmokePuffDescriptors('front');
+  const puff = puffs[0];
+  const drawW = 1280;
+  const drawH = 720;
+  const spawnY = 12;
+
+  const atZero = evaluateSmokePuffFrame(puff, spawnY, drawW, drawH, 0);
+  assert.ok(atZero.phase > 0 && atZero.phase < 1, 'negative delay pre-populates frame 0');
+  assert.ok(atZero.opacity > 0 && atZero.opacity <= puff.opacity);
+
+  const atPeriod = evaluateSmokePuffFrame(puff, spawnY, drawW, drawH, puff.durationSec);
+  assert.ok(Math.abs(atPeriod.phase - atZero.phase) < 1e-6, 'phase wraps modulo durationSec');
+  assert.ok(Math.abs(atPeriod.x - atZero.x) < 1e-4, 'x wraps cleanly');
+  assert.ok(Math.abs(atPeriod.y - atZero.y) < 1e-4, 'y wraps cleanly');
+
+  // Evaluate at start vs near end by shifting elapsedSec relative to delaySec
+  const tStart = puff.delaySec;
+  const tMid = puff.delaySec + puff.durationSec * 0.54;
+  const tEnd = puff.delaySec + puff.durationSec * 0.999;
+
+  const fStart = evaluateSmokePuffFrame(puff, spawnY, drawW, drawH, tStart);
+  const fMid = evaluateSmokePuffFrame(puff, spawnY, drawW, drawH, tMid);
+  const fEnd = evaluateSmokePuffFrame(puff, spawnY, drawW, drawH, tEnd);
+
+  assert.ok(fMid.y < fStart.y && fEnd.y < fMid.y, 'puff rises monotonically upward');
+  assert.ok(fMid.sizePx > fStart.sizePx && fEnd.sizePx > fMid.sizePx, 'puff expands as it climbs');
+  assert.ok(fEnd.opacity < 0.01, 'puff fades to transparent at end of lifecycle');
 });

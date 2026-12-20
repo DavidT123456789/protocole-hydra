@@ -1380,6 +1380,7 @@ export default function App() {
     if (activeRoomId) handleRoomExit(activeRoomId);
   }, [activeRoomId, handleRoomExit]);
 
+  const isIntroScreen = level === 0;
   const isActiveRoom25D = Boolean(
     activeRoom && lives > 0 && activeCinematic === null
   );
@@ -1447,6 +1448,8 @@ export default function App() {
       className={
         isViewingRoom25D
           ? 'h-[100dvh] w-full bg-[#05070b] text-slate-200 font-sans flex flex-col items-center p-0 overflow-hidden relative'
+          : isIntroScreen
+          ? 'h-[100dvh] w-full bg-[#05070b] text-slate-200 font-sans flex flex-col items-center overflow-x-hidden overflow-y-auto relative'
           : 'min-h-screen bg-[#05070b] text-slate-200 font-sans flex flex-col items-center p-4 pb-2 overflow-hidden relative'
       }
     >
@@ -1557,7 +1560,9 @@ export default function App() {
       {/* Main Content Area */}
       <motion.main 
         className={`w-full relative ${
-          level > 0 && level < OUTRO_LEVEL && lives > 0
+          isIntroScreen
+            ? `flex-1 min-h-0 flex flex-col px-4 ${isTitleSplash ? 'pt-3 pb-1' : 'pt-12 sm:pt-14 pb-1'}`
+            : level > 0 && level < OUTRO_LEVEL && lives > 0
             ? isViewingRoom25D
               ? 'flex-1 h-full p-0'
               : 'flex-1 pt-14 md:pt-[68px] pb-6'
@@ -1689,18 +1694,24 @@ export default function App() {
       {/* Background moved to the top for z-index layering */}
 
       {!isViewingRoom25D &&
-        (level === 0 && isTitleSplash ? (
+        (isIntroScreen ? (
           <motion.footer
-            initial={prefersReducedMotion ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
+            initial={prefersReducedMotion ? false : isTitleSplash ? { opacity: 0 } : { opacity: 0, y: 6 }}
+            animate={isTitleSplash ? { opacity: 1 } : { opacity: 1, y: 0 }}
             transition={{ duration: 0.45, ease: EASE_OUT_EXPO }}
-            className="fixed bottom-5 left-1/2 -translate-x-1/2 z-20 pointer-events-none"
+            className={`shrink-0 w-full max-w-4xl mx-auto flex justify-center relative z-20 ${
+              isTitleSplash ? 'pt-1 pb-3 sm:pb-4' : 'pt-1 pb-2.5 sm:pb-3'
+            }`}
           >
             <button
               type="button"
               onClick={handleFooterCreditClick}
               aria-label="Crédits de l’équipe Constellation Echo et accès enseignant"
-              className="pointer-events-auto text-[11px] font-sans text-slate-400/60 hover:text-slate-200/85 px-3 py-1 rounded-md cursor-pointer select-none transition-colors"
+              className={`text-[11px] font-sans px-3 py-1 rounded-md cursor-pointer select-none transition-colors ${
+                isTitleSplash
+                  ? 'text-slate-400/60 hover:text-slate-200/85'
+                  : 'text-slate-500/75 hover:text-slate-300/90'
+              }`}
             >
               Réalisé par la constellation Echo
             </button>
@@ -1710,9 +1721,7 @@ export default function App() {
             initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45, ease: EASE_OUT_EXPO }}
-            className={`w-full max-w-4xl mx-auto flex justify-center relative z-20 ${
-              level === 0 ? 'pt-0 pb-2' : 'pt-2'
-            }`}
+            className="w-full max-w-4xl mx-auto flex justify-center relative z-20 pt-2"
           >
             <button
               type="button"

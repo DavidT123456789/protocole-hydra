@@ -55,6 +55,7 @@ interface NaiaDialogueProps {
   hintStep?: number;
   typingDelayMs?: number;
   variant?: 'default' | 'deck' | 'minimal';
+  disableEntryMotion?: boolean;
   deckActionSlot?: React.ReactNode;
   deckFooterSlot?: React.ReactNode;
   avatarStatusNote?: string;
@@ -72,6 +73,7 @@ export default function NaiaDialogue({
   hintStep,
   typingDelayMs = 0,
   variant = 'default',
+  disableEntryMotion = false,
   deckActionSlot,
   deckFooterSlot,
   avatarStatusNote,
@@ -503,37 +505,35 @@ export default function NaiaDialogue({
   );
 
   if (variant === 'deck') {
-    return (
-      <motion.div
-        ref={rootRef}
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3, ease: EASE_OUT_EXPO }}
-        className="w-full font-sans scroll-mt-20"
-      >
-        <div className="relative flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4">
-          {/* Free-floating NAÏA outside her dialogue chassis */}
-          <motion.div
-            key={activeChannel}
-            initial={prefersReducedMotion ? false : { scale: 0.94 }}
-            animate={{ scale: 1 }}
-            transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
-            className="shrink-0 self-start sm:self-center pl-2 sm:pl-0 -mb-3 sm:mb-0 relative z-20"
-          >
-            <NaiaAvatar
-              emotion={effectiveEmotion}
-              size="xl"
-              isSpeaking={isSpeaking}
-              isMuted={isAudioMuted}
-              tooltipBoundaryRef={rootRef}
-              onToggleSpeech={speechAvailable ? handleToggleSpeech : undefined}
-              statusNote={activeChannel === 'briefing' ? avatarStatusNote : undefined}
-            />
-          </motion.div>
+    const deckInner = (
+      <div className="relative flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4">
+        {/* Free-floating NAÏA outside her dialogue chassis */}
+        <motion.div
+          key={activeChannel}
+          initial={prefersReducedMotion ? false : { scale: 0.94 }}
+          animate={{ scale: 1 }}
+          transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
+          className="shrink-0 self-start sm:self-center pl-2 sm:pl-0 -mb-3 sm:mb-0 relative z-20"
+        >
+          <NaiaAvatar
+            emotion={effectiveEmotion}
+            size="xl"
+            isSpeaking={isSpeaking}
+            isMuted={isAudioMuted}
+            tooltipBoundaryRef={rootRef}
+            onToggleSpeech={speechAvailable ? handleToggleSpeech : undefined}
+            statusNote={activeChannel === 'briefing' ? avatarStatusNote : undefined}
+          />
+        </motion.div>
 
-          <div className="flex-1 min-w-0">
+        <div className="flex-1 min-w-0">
+          <div
+            className={`relative rounded-2xl border ${currentTheme.deckBorder} shadow-[0_24px_60px_rgba(0,0,0,0.65)] transition-colors duration-300`}
+          >
+            {/* Dedicated backdrop-filter layer decoupled from foreground text/controls to prevent Android Chrome partial-damage glitches */}
             <div
-              className={`relative rounded-2xl bg-[#0c1018]/72 bd-chassis border ${currentTheme.deckBorder} overflow-hidden transition-colors duration-300`}
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[#0c1018]/78 bd-chassis-surface overflow-hidden"
             >
               {/* Top specular hairline */}
               <div
@@ -546,43 +546,65 @@ export default function NaiaDialogue({
                 aria-hidden="true"
                 className={`pointer-events-none absolute inset-0 ${currentTheme.deckSheen}`}
               />
+            </div>
 
-              <div className="relative z-10 flex flex-col lg:flex-row lg:items-stretch">
-                {/* Left Dialogue Pane */}
-                <div
-                  onClick={() => {
-                    if (activeChannel === 'briefing' && isTyping) {
-                      setSkipRequested(true);
-                      setIsTyping(false);
-                    }
-                  }}
-                  className={`flex-1 min-w-0 flex flex-col gap-1.5 px-4 py-3.5 sm:px-5 sm:py-4 ${
-                    activeChannel === 'briefing' && isTyping ? 'cursor-pointer' : ''
-                  }`}
-                >
-                  {speakerHeaderBar}
-                  {speechBody}
-                </div>
-
-                {/* Right Integrated Action Zone (Lives / Status + Primary Tactical CTA) */}
-                {deckActionSlot && (
-                  <div
-                    className={`shrink-0 lg:w-[276px] xl:w-[296px] flex flex-col justify-center gap-2 px-4 py-3 sm:px-5 lg:py-3.5 border-t lg:border-t-0 lg:border-l ${currentTheme.deckDivider} bg-white/[0.015]`}
-                  >
-                    {deckActionSlot}
-                  </div>
-                )}
+            <div className="relative z-10 flex flex-col lg:flex-row lg:items-stretch">
+              {/* Left Dialogue Pane */}
+              <div
+                onClick={() => {
+                  if (activeChannel === 'briefing' && isTyping) {
+                    setSkipRequested(true);
+                    setIsTyping(false);
+                  }
+                }}
+                className={`flex-1 min-w-0 flex flex-col gap-1.5 px-4 py-3.5 sm:px-5 sm:py-4 ${
+                  activeChannel === 'briefing' && isTyping ? 'cursor-pointer' : ''
+                }`}
+              >
+                {speakerHeaderBar}
+                {speechBody}
               </div>
 
-              {/* Optional integrated footer strip (e.g. "Le saviez-vous ?" on Actes II & III) */}
-              {deckFooterSlot && (
-                <div className="relative z-10 border-t border-white/[0.07] bg-white/[0.02] px-4 py-2.5 sm:px-5">
-                  {deckFooterSlot}
+              {/* Right Integrated Action Zone (Lives / Status + Primary Tactical CTA) */}
+              {deckActionSlot && (
+                <div
+                  className={`shrink-0 lg:w-[276px] xl:w-[296px] flex flex-col justify-center gap-2 px-4 py-3 sm:px-5 lg:py-3.5 border-t lg:border-t-0 lg:border-l ${currentTheme.deckDivider} bg-white/[0.015] ${
+                    deckFooterSlot ? 'lg:rounded-tr-2xl' : 'rounded-b-2xl lg:rounded-bl-none lg:rounded-r-2xl'
+                  }`}
+                >
+                  {deckActionSlot}
                 </div>
               )}
             </div>
+
+            {/* Optional integrated footer strip (e.g. "Le saviez-vous ?" on Actes II & III) */}
+            {deckFooterSlot && (
+              <div className="relative z-10 rounded-b-2xl border-t border-white/[0.07] bg-white/[0.02] px-4 py-2.5 sm:px-5">
+                {deckFooterSlot}
+              </div>
+            )}
           </div>
         </div>
+      </div>
+    );
+
+    if (disableEntryMotion) {
+      return (
+        <div ref={rootRef} className="w-full font-sans scroll-mt-20">
+          {deckInner}
+        </div>
+      );
+    }
+
+    return (
+      <motion.div
+        ref={rootRef}
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3, ease: EASE_OUT_EXPO }}
+        className="w-full font-sans scroll-mt-20"
+      >
+        {deckInner}
       </motion.div>
     );
   }

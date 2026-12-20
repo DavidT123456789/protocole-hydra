@@ -262,7 +262,6 @@ function ParallaxPlane({
         left: `${offsetPct}%`,
         top: `${offsetPct}%`,
         maxWidth: 'none',
-        willChange: reducedMotion ? undefined : 'transform',
       }}
       className={`absolute object-cover object-center pointer-events-none select-none ${layer.className ?? ''}`}
     />
@@ -312,7 +311,6 @@ function DepthLockedSlot({
         height: `${overscanPct}%`,
         left: `${offsetPct}%`,
         top: `${offsetPct}%`,
-        willChange: reducedMotion ? undefined : 'transform',
       }}
       className="absolute pointer-events-none select-none"
     >
@@ -457,7 +455,11 @@ export default function ParallaxBackdrop25D({
       rafId = window.requestAnimationFrame(tickAmbient);
     };
 
-    if (ambientDrift) {
+    const isCoarsePointer =
+      typeof window !== 'undefined' &&
+      Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+
+    if (ambientDrift && !isCoarsePointer) {
       rafId = window.requestAnimationFrame(tickAmbient);
     }
 
