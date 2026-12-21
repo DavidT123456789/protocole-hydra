@@ -33,15 +33,29 @@ export default function Collapsible({
           role={role}
           aria-live={ariaLive}
           onClick={onClick}
-          initial={{ height: 0, opacity: 0 }}
-          animate={{ height: 'auto', opacity: 1, transition: TRANSITION_COLLAPSE_OPEN }}
-          exit={{ height: 0, opacity: 0, transition: TRANSITION_COLLAPSE_CLOSE }}
+          initial={{ height: 0 }}
+          animate={{ height: 'auto', transition: TRANSITION_COLLAPSE_OPEN }}
+          exit={{ height: 0, transition: TRANSITION_COLLAPSE_CLOSE }}
           className={`overflow-hidden ${className}`.trim()}
         >
           <motion.div
-            initial={{ y: -4 }}
-            animate={{ y: 0, transition: { duration: 0.24, ease: EASE_OUT_EXPO } }}
-            exit={{ y: -3, transition: { duration: 0.14 } }}
+            initial={{ y: -4, opacity: 0 }}
+            animate={{
+              y: 0,
+              opacity: 1,
+              transition: {
+                y: { duration: 0.24, ease: EASE_OUT_EXPO },
+                opacity: { duration: 0.22, ease: 'easeOut' },
+              },
+            }}
+            exit={{
+              y: -3,
+              opacity: 0,
+              transition: {
+                y: { duration: 0.14 },
+                opacity: { duration: 0.14, ease: 'easeIn' },
+              },
+            }}
             className={innerClassName}
           >
             {children}

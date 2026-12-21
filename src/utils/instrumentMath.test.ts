@@ -60,7 +60,8 @@ test('computeFlowGaugeFillPct maps 135 / 225 to exact 60%', () => {
 test('getFlowmeterInspectionCopy explains standby and live test states concisely', () => {
   const idle = getFlowmeterInspectionCopy(null, 135);
   assert.equal(idle.tone, 'idle');
-  assert.match(idle.statusLabel, /veille/i);
+  assert.match(idle.statusLabel, /Sortie fermée · 0 L\/s/);
+  assert.match(idle.detail, /ne circule pas/i);
   assert.match(idle.detail, /levier/i);
 
   const over = getFlowmeterInspectionCopy(150, 135);

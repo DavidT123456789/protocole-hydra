@@ -29,6 +29,12 @@ interface TeacherFloatingPanelProps {
   onOpenTeacherKit?: () => void;
 }
 
+const EXPANDED_CARD_MOTION = {
+  initial: { opacity: 0, scale: 0.94, y: 8 },
+  animate: { opacity: 1, scale: 1, y: 0, transition: { duration: 0.24, ease: EASE_OUT_EXPO } },
+  exit: { opacity: 0, scale: 0.94, y: 8, transition: { duration: 0.15, ease: EASE_IN_OUT } },
+};
+
 export default function TeacherFloatingPanel({
   level,
   immersiveRoom,
@@ -50,15 +56,12 @@ export default function TeacherFloatingPanel({
   }, [level]);
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 12, scale: 0.95 }}
-      animate={{ opacity: 1, y: 0, scale: 1, transition: { duration: 0.24, ease: EASE_OUT_EXPO } }}
-      exit={{ opacity: 0, y: 12, scale: 0.95, transition: { duration: 0.16, ease: EASE_IN_OUT } }}
+    <div
       className={`fixed right-4 z-[60] flex flex-col items-end gap-2 font-sans ${
         immersiveRoom ? 'bottom-20' : 'bottom-3'
       }`}
     >
-      <AnimatePresence mode="wait" initial={false}>
+      <AnimatePresence mode="wait">
         {isCollapsed ? (
           <motion.button
             key="prof-collapsed"
@@ -79,12 +82,9 @@ export default function TeacherFloatingPanel({
             <ChevronUp className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           </motion.button>
         ) : (
-          <motion.div
+          <div
             key="prof-expanded"
-            initial={{ opacity: 0, scale: 0.94, y: 8 }}
-            animate={{ opacity: 1, scale: 1, y: 0, transition: { duration: 0.24, ease: EASE_OUT_EXPO } }}
-            exit={{ opacity: 0, scale: 0.94, y: 8, transition: { duration: 0.15, ease: EASE_IN_OUT } }}
-            className="flex flex-col items-end gap-2 origin-bottom-right"
+            className="flex flex-col items-end gap-2"
           >
             {/* Answer Card (Hidden by default to prevent spoilers on classroom projector) */}
             <AnimatePresence>
@@ -104,12 +104,17 @@ export default function TeacherFloatingPanel({
               )}
             </AnimatePresence>
 
-            {/* Main Card: Menu Enseignant (blurred backdrop as sibling layer so TeacherLevelSelect dropdown keeps its own backdrop-blur) */}
-            <div className="relative p-3 rounded-2xl shadow-[0_24px_60px_rgba(0,0,0,0.85)] flex flex-col gap-2 w-64">
-              <div
+            {/* Main Card: Menu Enseignant (frosted backdrop as sibling layer so backdrop-filter blurs from Frame 1 and TeacherLevelSelect dropdown keeps its own blur) */}
+            <div className="relative w-64">
+              <motion.div
                 aria-hidden="true"
-                className={`absolute inset-0 -z-10 rounded-2xl ${UI_SURFACES.popover} pointer-events-none`}
+                {...EXPANDED_CARD_MOTION}
+                className={`pointer-events-none absolute inset-0 rounded-2xl shadow-[0_24px_60px_rgba(0,0,0,0.85)] origin-bottom-right ${UI_SURFACES.popover}`}
               />
+              <motion.div
+                {...EXPANDED_CARD_MOTION}
+                className="relative z-10 p-3 flex flex-col gap-2 origin-bottom-right"
+              >
               <div className="flex justify-between items-center border-b border-white/[0.07] pb-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-200">
                   <GraduationCap className="w-3.5 h-3.5 text-indigo-300/90 shrink-0" aria-hidden="true" />
@@ -194,10 +199,11 @@ export default function TeacherFloatingPanel({
                   <span>Kit enseignant</span>
                 </button>
               )}
+              </motion.div>
             </div>
-          </motion.div>
+          </div>
         )}
       </AnimatePresence>
-    </motion.div>
+    </div>
   );
 }

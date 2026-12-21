@@ -23,7 +23,74 @@ export interface InlineFlowmeterProps {
   /** Short readout text when in conduit variant (e.g. "50×") */
   conduitReadout?: string;
   conduitTone?: 'idle' | 'active' | 'ok' | 'alert';
+  /** Readout shown while no flow circulates (default '---'; '0' for a physically closed outlet) */
+  idleReadout?: string;
   className?: string;
+}
+
+/** Smoothly counts the LCD readout up from 0 (or the previous value) to a new measured flow,
+ *  and smoothly counts down to 0 when isolating an active circuit (`idleReadout === '0'`). */
+function useCountUpReadout(
+  target: number | null,
+  idleReadout: string,
+  durationMs = 700
+): number | null {
+  const [display, setDisplay] = useState<number | null>(target);
+  const displayRef = useRef<number | null>(target);
+
+  useEffect(() => {
+    const reduceMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    if (target === null) {
+      const from = displayRef.current;
+      if (idleReadout === '0' && !reduceMotion && typeof from === 'number' && from > 0) {
+        let rafId = 0;
+        const start = performance.now();
+        const dropMs = 350;
+        const tickDown = (now: number) => {
+          const t = Math.min(1, (now - start) / dropMs);
+          const eased = 1 - Math.pow(1 - t, 3);
+          const value = Math.round(from * (1 - eased));
+          if (t < 1) {
+            displayRef.current = value;
+            setDisplay(value);
+            rafId = requestAnimationFrame(tickDown);
+          } else {
+            displayRef.current = null;
+            setDisplay(null);
+          }
+        };
+        rafId = requestAnimationFrame(tickDown);
+        return () => cancelAnimationFrame(rafId);
+      }
+      displayRef.current = null;
+      setDisplay(null);
+      return;
+    }
+
+    const from = displayRef.current ?? 0;
+    if (reduceMotion || from === target) {
+      displayRef.current = target;
+      setDisplay(target);
+      return;
+    }
+    let rafId = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / durationMs);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const value = Math.round(from + (target - from) * eased);
+      displayRef.current = value;
+      setDisplay(value);
+      if (t < 1) rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [target, idleReadout, durationMs]);
+
+  return display;
 }
 
 /**
@@ -33,7 +100,7 @@ export interface InlineFlowmeterProps {
  *
  * Measured geometry on trimmed 1440×733 (2026×1031) orthographic asset:
  * - LCD screen window: left 35.88%, top 49.95%, width 27.59%, height 33.75%
- * - LED bezel circle: center (66.46%, 46.56%), width 2.1% (square)
+ * - LED bezel circle: center (66.48%, 47.20%), width 2.3% (square)
  * - Horizontal pipe centerline: 67.36%
  */
 export default function InlineFlowmeter({
@@ -45,10 +112,15 @@ export default function InlineFlowmeter({
   variant = 'interactive',
   conduitReadout = '50×',
   conduitTone = 'active',
+  idleReadout = '---',
   className = '',
 }: InlineFlowmeterProps) {
   const tooltipId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
+  const displayedFlow = useCountUpReadout(
+    variant === 'interactive' ? measuredFlow : null,
+    idleReadout
+  );
   const [isHovered, setIsHovered] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
   const [isPinned, setIsPinned] = useState(false);
@@ -140,7 +212,7 @@ export default function InlineFlowmeter({
           </span>
         </div>
         <span
-          className={`absolute left-[66.46%] top-[46.56%] w-[2.4%] aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full transition-all duration-200 ${ledClass}`}
+          className={`absolute left-[66.48%] top-[47.20%] w-[2.35%] aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full transition-all duration-200 ${ledClass}`}
         />
       </div>
     );
@@ -165,6 +237,8 @@ export default function InlineFlowmeter({
       ? 'text-rose-400 drop-shadow-[0_0_10px_rgba(244,63,94,0.5)]'
       : meterState === 'under'
       ? 'text-sky-400 drop-shadow-[0_0_8px_rgba(56,189,248,0.45)]'
+      : idleReadout === '0'
+      ? 'text-slate-400'
       : 'text-slate-600';
 
   const barGradient =
@@ -221,7 +295,7 @@ export default function InlineFlowmeter({
       aria-valuenow={measuredFlow ?? 0}
       aria-valuetext={
         measuredFlow === null
-          ? `Capteur en veille, cible ${targetFlow} ${unit}`
+          ? `Aucun débit mesuré (${idleReadout === '---' ? 'capteur en veille' : `${idleReadout} ${unit}`}), cible ${targetFlow} ${unit}`
           : `${measuredFlow} ${unit} mesurés, cible ${targetFlow} ${unit}`
       }
       data-testid="inline-flowmeter"
@@ -287,15 +361,15 @@ export default function InlineFlowmeter({
         className="w-full h-full object-contain pointer-events-none drop-shadow-[0_4px_10px_rgba(0,0,0,0.65)]"
       />
 
-      {/* Live Status LED centered strictly inside the painted bezel socket (66.46%, 46.56%) */}
+      {/* Live Status LED centered strictly inside the painted bezel socket (66.48%, 47.20%) */}
       <span
         aria-hidden="true"
-        className={`absolute left-[66.46%] top-[46.56%] w-[2.1%] aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full transition-all duration-300 ${ledClass}`}
+        className={`absolute left-[66.48%] top-[47.20%] w-[2.3%] aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full transition-all duration-300 ${ledClass}`}
       />
 
       {/* Recessed LCD Screen Window */}
       <div
-        className={`absolute left-[35.88%] top-[49.95%] w-[27.59%] h-[33.75%] rounded-[4px] bg-[#070d14] overflow-hidden flex flex-col justify-between px-1.5 py-[2px] sm:px-2 sm:py-[3px] ${screenGlow}`}
+        className={`absolute left-[35.88%] top-[49.95%] w-[27.59%] h-[33.75%] rounded-[4px] bg-[#070d14] overflow-hidden flex flex-col justify-between px-1 py-[2px] sm:px-1.5 sm:py-[3px] ${screenGlow}`}
       >
         {/* Subtle LCD scanline sheen */}
         <div
@@ -313,7 +387,7 @@ export default function InlineFlowmeter({
             data-testid="flowmeter-readout"
             className={`font-mono font-black tabular-nums tracking-tight text-xs sm:text-sm md:text-[16px] lg:text-[17px] leading-none ${digitColor}`}
           >
-            {measuredFlow === null ? '---' : measuredFlow}
+            {displayedFlow === null ? idleReadout : displayedFlow}
           </motion.span>
           <span className="font-mono font-bold text-[7px] sm:text-[8px] uppercase tracking-wider text-slate-400">
             {unit}
@@ -340,7 +414,7 @@ export default function InlineFlowmeter({
             />
           </div>
 
-          <div className="flex items-center justify-between text-[6px] sm:text-[6.5px] md:text-[7px] font-mono tabular-nums whitespace-nowrap leading-none text-slate-500">
+          <div className="flex items-center justify-between gap-1 text-[5.5px] sm:text-[6px] md:text-[6.5px] font-mono tabular-nums tracking-[-0.02em] whitespace-nowrap leading-none text-slate-500">
             <span>0</span>
             <span className="text-emerald-400/90 font-semibold">
               Cible {targetFlow}

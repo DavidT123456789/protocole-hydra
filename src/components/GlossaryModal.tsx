@@ -117,18 +117,21 @@ export default function GlossaryModal({
   };
 
   return (
-    <motion.div
-      {...MODAL_BACKDROP_MOTION}
-      onClick={onClose}
+    <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="glossary-modal-title"
-      className={`fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 ${UI_SURFACES.modalBackdrop}`}
+      className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4"
     >
       <motion.div
+        aria-hidden="true"
+        {...MODAL_BACKDROP_MOTION}
+        onClick={onClose}
+        className={`absolute inset-0 ${UI_SURFACES.modalBackdrop}`}
+      />
+      <motion.div
         {...MODAL_PANEL_MOTION}
-        onClick={(e) => e.stopPropagation()}
-        className={`${UI_SURFACES.modal} rounded-2xl max-w-4xl w-full h-[min(46rem,86vh)] flex flex-col overflow-hidden`}
+        className={`relative z-10 ${UI_SURFACES.modal} rounded-2xl max-w-4xl w-full h-[min(46rem,86vh)] flex flex-col overflow-hidden`}
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-white/[0.08] shrink-0">
@@ -303,28 +306,32 @@ export default function GlossaryModal({
       {/* Large Illustration Zoom Overlay */}
       <AnimatePresence>
         {zoomedEntry && (
-          <motion.div
+          <div
             key="glossary-zoom-overlay"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.14 }}
-            onClick={(e) => {
-              e.stopPropagation();
-              setZoomedTerm(null);
-            }}
             role="dialog"
             aria-modal="true"
             aria-labelledby="glossary-zoom-title"
-            className="fixed inset-0 z-[120] flex items-center justify-center p-4 sm:p-6 bg-[#04070c]/84"
+            className="fixed inset-0 z-[120] flex items-center justify-center p-4 sm:p-6"
           >
+            <motion.div
+              aria-hidden="true"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.14 }}
+              onClick={(e) => {
+                e.stopPropagation();
+                setZoomedTerm(null);
+              }}
+              className="absolute inset-0 bg-[#04070c]/84"
+            />
             <motion.div
               initial={{ opacity: 0, scale: 0.94, y: 8 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 4 }}
               transition={{ duration: 0.16, ease: EASE_OUT_EXPO }}
               onClick={(e) => e.stopPropagation()}
-              className={`${UI_SURFACES.modal} group relative rounded-2xl max-w-lg w-full px-6 pt-5 pb-6 flex flex-col items-center text-center`}
+              className={`${UI_SURFACES.modal} group relative z-10 rounded-2xl max-w-lg w-full px-6 pt-5 pb-6 flex flex-col items-center text-center`}
             >
               <div className="absolute top-3.5 right-3.5 flex items-center gap-1">
                 {speechAvailable && (
@@ -413,9 +420,9 @@ export default function GlossaryModal({
                 </p>
               </div>
             </motion.div>
-          </motion.div>
+          </div>
         )}
       </AnimatePresence>
-    </motion.div>
+    </div>
   );
 }

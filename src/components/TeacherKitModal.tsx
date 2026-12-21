@@ -410,18 +410,21 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
   };
 
   return (
-    <motion.div
-      {...MODAL_BACKDROP_MOTION}
-      onClick={onClose}
+    <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="teacher-kit-title"
-      className={`fixed inset-0 z-[125] flex items-center justify-center p-3 sm:p-4 ${UI_SURFACES.modalBackdrop}`}
+      className="fixed inset-0 z-[125] flex items-center justify-center p-3 sm:p-4"
     >
       <motion.div
+        aria-hidden="true"
+        {...MODAL_BACKDROP_MOTION}
+        onClick={onClose}
+        className={`absolute inset-0 ${UI_SURFACES.modalBackdrop}`}
+      />
+      <motion.div
         {...MODAL_PANEL_MOTION}
-        onClick={(e) => e.stopPropagation()}
-        className={`${UI_SURFACES.modal} rounded-2xl max-w-3xl w-full h-[min(46rem,88vh)] flex flex-col overflow-hidden`}
+        className={`relative z-10 ${UI_SURFACES.modal} rounded-2xl max-w-3xl w-full h-[min(46rem,88vh)] flex flex-col overflow-hidden`}
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b border-white/[0.08] shrink-0">
@@ -944,6 +947,6 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
           />
         </div>
       </motion.div>
-    </motion.div>
+    </div>
   );
 }

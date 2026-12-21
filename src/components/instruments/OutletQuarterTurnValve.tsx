@@ -14,10 +14,14 @@ export interface OutletQuarterTurnValveProps {
   isError?: boolean;
   /** True once nominal flow (135 L/s) is reached and the outlet valve locks open horizontally */
   isLocked?: boolean;
+  /** True during initial overdrive when the lever starts open (+90°) and must be closed first */
+  isInitialOpen?: boolean;
   /** Concise accessible & caption label */
   label: string;
   /** Fires when the player clicks or drags the lever to +90° open */
   onTrigger: () => void;
+  /** Fires when the player closes the lever back to 0° during `isInitialOpen` mode */
+  onClose?: () => void;
   /** Notifies parent whenever the valve is physically open (mid-test pulse or locked) for downstream water flow */
   onOpenStateChange?: (isOpen: boolean) => void;
   /** Allow pressing Enter to actuate the lever when no other button is focused */
@@ -41,8 +45,10 @@ export default function OutletQuarterTurnValve({
   disabled = false,
   isError = false,
   isLocked = false,
+  isInitialOpen = false,
   label,
   onTrigger,
+  onClose,
   onOpenStateChange,
   hotkeyEnter = false,
   className = '',
@@ -50,10 +56,13 @@ export default function OutletQuarterTurnValve({
   const pivotRef = useRef<HTMLDivElement>(null);
   const onTriggerRef = useRef(onTrigger);
   onTriggerRef.current = onTrigger;
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
-  const [progress, setProgress] = useState(isLocked ? 1 : 0);
+  const [progress, setProgress] = useState(isLocked || isInitialOpen ? 1 : 0);
   const [isDragging, setIsDragging] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
+  const prevInitialOpenRef = useRef(isInitialOpen);
 
   const dragStartRef = useRef({ x: 0, y: 0 });
   const dragMovedRef = useRef(false);
@@ -79,6 +88,19 @@ export default function OutletQuarterTurnValve({
     }
   }, [isLocked, clearReboundTimer]);
 
+  useEffect(() => {
+    if (prevInitialOpenRef.current && !isInitialOpen && !isLocked) {
+      clearReboundTimer();
+      setIsDragging(false);
+      setProgress(0);
+    } else if (!prevInitialOpenRef.current && isInitialOpen && !isLocked) {
+      clearReboundTimer();
+      setIsDragging(false);
+      setProgress(1);
+    }
+    prevInitialOpenRef.current = isInitialOpen;
+  }, [isInitialOpen, isLocked, clearReboundTimer]);
+
   const effectiveProgress = isLocked ? 1 : progress;
   const isPhysicallyOpen = isLocked || effectiveProgress >= 0.72;
 
@@ -96,7 +118,7 @@ export default function OutletQuarterTurnValve({
       if (!isLockedRef.current) {
         setProgress(0);
       }
-    }, 620);
+    }, 1400);
   }, [clearReboundTimer]);
 
   useEffect(() => {
@@ -114,6 +136,14 @@ export default function OutletQuarterTurnValve({
       scheduleReboundIfUnlocked();
     }
   }, [disabled, isLocked, scheduleReboundIfUnlocked]);
+
+  const closeValve = useCallback(() => {
+    if (disabled && !isLocked) return;
+    clearReboundTimer();
+    setIsDragging(false);
+    setProgress(0);
+    onCloseRef.current?.();
+  }, [disabled, isLocked, clearReboundTimer]);
 
   useEffect(() => {
     if (!hotkeyEnter || disabled || isError || isLocked) return;
@@ -141,12 +171,16 @@ export default function OutletQuarterTurnValve({
       if (openModals > 1) return;
 
       e.preventDefault();
-      engage();
+      if (isInitialOpen) {
+        closeValve();
+      } else {
+        engage();
+      }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [hotkeyEnter, disabled, isError, isLocked, engage]);
+  }, [hotkeyEnter, disabled, isError, isLocked, isInitialOpen, engage, closeValve]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (disabled || isLocked || isError) return;
@@ -178,7 +212,12 @@ export default function OutletQuarterTurnValve({
     const nextProgress = computeQuarterTurnProgress(e.clientX - cx, e.clientY - cy);
     setProgress(nextProgress);
 
-    if (nextProgress >= 0.85) {
+    if (isInitialOpen) {
+      if (nextProgress <= 0.15) {
+        triggeredDuringDragRef.current = true;
+        closeValve();
+      }
+    } else if (nextProgress >= 0.85) {
       triggeredDuringDragRef.current = true;
       engage();
     }
@@ -198,7 +237,20 @@ export default function OutletQuarterTurnValve({
 
     if (!dragMovedRef.current) {
       // Direct single click smoothly actuates the quarter-turn lever
-      engage();
+      if (isInitialOpen) {
+        closeValve();
+      } else {
+        engage();
+      }
+      return;
+    }
+
+    if (isInitialOpen) {
+      if (progress <= 0.5) {
+        closeValve();
+      } else {
+        setProgress(1);
+      }
       return;
     }
 
@@ -212,21 +264,29 @@ export default function OutletQuarterTurnValve({
   const handlePointerCancel = () => {
     if (!isDragging) return;
     setIsDragging(false);
-    if (!isLocked) setProgress(0);
+    if (!isLocked) setProgress(isInitialOpen ? 1 : 0);
   };
 
   const handleKeyDownLocal = (e: React.KeyboardEvent<HTMLButtonElement>) => {
     if (disabled || isLocked || isError) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      engage();
+      if (isInitialOpen) {
+        closeValve();
+      } else {
+        engage();
+      }
     }
   };
 
-  // Subtle +7° hover preview tilt invites clockwise quarter-turn interaction
+  // Subtle ±7° hover preview tilt invites quarter-turn interaction (clockwise to open, counter-clockwise to close)
   const hoverNudgeDeg =
-    !disabled && !isLocked && !isError && !isDragging && isHovered && effectiveProgress === 0
-      ? 7
+    !disabled && !isLocked && !isError && !isDragging && isHovered
+      ? isInitialOpen && effectiveProgress === 1
+        ? -7
+        : !isInitialOpen && effectiveProgress === 0
+        ? 7
+        : 0
       : 0;
   const angleDeg = effectiveProgress * 90 + hoverNudgeDeg;
 
@@ -250,12 +310,14 @@ export default function OutletQuarterTurnValve({
             ? 'drop-shadow-[0_0_12px_rgba(16,185,129,0.28)]'
             : isError
             ? 'drop-shadow-[0_0_12px_rgba(244,63,94,0.34)]'
+            : isInitialOpen
+            ? 'drop-shadow-[0_0_14px_rgba(251,191,36,0.32)]'
             : 'drop-shadow-[0_5px_12px_rgba(0,0,0,0.65)]'
         }`}
       />
 
-      {/* Subtle 90° Clockwise Quarter-Arc Motion Guide (concentric around pivot at (0, 100)) */}
-      {!isLocked && effectiveProgress < 0.25 && (
+      {/* Subtle 90° Clockwise Quarter-Arc Motion Guide (opening) */}
+      {!isLocked && !isInitialOpen && effectiveProgress < 0.25 && (
         <svg
           aria-hidden="true"
           viewBox="0 0 100 100"
@@ -286,6 +348,34 @@ export default function OutletQuarterTurnValve({
         </svg>
       )}
 
+      {/* Prominent 90° Counter-Clockwise Quarter-Arc Motion Guide (closing initial overdrive) */}
+      {!isLocked && isInitialOpen && effectiveProgress > 0.75 && (
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 100 100"
+          className={`pointer-events-none absolute left-1/2 top-1/2 -translate-y-full w-[48%] aspect-square overflow-visible transition-opacity duration-200 ${
+            isHovered ? 'opacity-100' : 'opacity-80'
+          }`}
+        >
+          <path
+            d="M 22.6 21.2 A 82 82 0 0 1 69.5 56.5"
+            fill="none"
+            stroke="#fbbf24"
+            strokeWidth="2.3"
+            strokeDasharray="4.5 5"
+            strokeLinecap="round"
+          />
+          <path
+            d="M 30.5 18.8 L 22.6 21.2 L 28.1 27.4"
+            fill="none"
+            stroke="#fbbf24"
+            strokeWidth="2.3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      )}
+
       {/* Concentric Pivot Reference & Rotating Quarter-Turn Mechanical Handle */}
       <div
         ref={pivotRef}
@@ -300,6 +390,8 @@ export default function OutletQuarterTurnValve({
               ? 'bg-emerald-400/20 ring-1 ring-emerald-400/55 shadow-[0_0_14px_rgba(52,211,153,0.45)]'
               : isError
               ? 'bg-rose-500/20 ring-1 ring-rose-400/60 shadow-[0_0_14px_rgba(244,63,94,0.45)]'
+              : isInitialOpen
+              ? 'bg-amber-400/20 ring-1 ring-amber-300/75 shadow-[0_0_16px_rgba(251,191,36,0.5)] animate-pulse'
               : isHovered && isInteractive
               ? 'bg-amber-300/15 ring-1 ring-amber-300/45 shadow-[0_0_14px_rgba(251,191,36,0.3)]'
               : 'opacity-0'

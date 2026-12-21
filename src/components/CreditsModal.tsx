@@ -20,18 +20,21 @@ export default function CreditsModal({
   onClose,
 }: CreditsModalProps) {
   return (
-    <motion.div
-      {...MODAL_BACKDROP_MOTION}
-      onClick={onClose}
+    <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="credits-modal-title"
-      className={`fixed inset-0 z-[100] flex items-center justify-center p-4 ${UI_SURFACES.modalBackdrop}`}
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4"
     >
       <motion.div
+        aria-hidden="true"
+        {...MODAL_BACKDROP_MOTION}
+        onClick={onClose}
+        className={`absolute inset-0 ${UI_SURFACES.modalBackdrop}`}
+      />
+      <motion.div
         {...MODAL_PANEL_MOTION}
-        onClick={(e) => e.stopPropagation()}
-        className={`${UI_SURFACES.modal} rounded-2xl p-5 max-w-[420px] w-full`}
+        className={`relative z-10 ${UI_SURFACES.modal} rounded-2xl p-5 max-w-[420px] w-full`}
       >
         <div className="flex justify-between items-center gap-3 pb-3.5 mb-4 border-b border-white/[0.08]">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -148,6 +151,6 @@ export default function CreditsModal({
           </div>
         </div>
       </motion.div>
-    </motion.div>
+    </div>
   );
 }

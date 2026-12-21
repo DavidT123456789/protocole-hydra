@@ -679,14 +679,12 @@ export default function NaiaDialogue({
       ) : null;
 
       const dockedCompanion = isLeftDocked ? (
-        <motion.div
-          ref={rootRef}
-          initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: -8 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
-          className="w-full font-sans"
-        >
-          <div
+        <div ref={rootRef} className="w-full font-sans">
+          <motion.div
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: -8 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, transition: { duration: 0.14 } }}
+            transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
             onClick={() => {
               if (activeChannel === 'briefing' && isTyping) {
                 setSkipRequested(true);
@@ -768,36 +766,41 @@ export default function NaiaDialogue({
                 {speechBody}
               </div>
             </div>
-          </div>
-        </motion.div>
+          </motion.div>
+        </div>
       ) : (
-        <motion.div
-          ref={rootRef}
-          initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
-          className="w-full font-sans"
-        >
+        <div ref={rootRef} className="w-full font-sans">
           <div className="flex items-center sm:items-start gap-2.5 sm:gap-3 w-full">
             <motion.div
-              key={activeChannel}
-              initial={prefersReducedMotion ? false : { scale: 0.94 }}
-              animate={{ scale: 1 }}
-              transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+              initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, transition: { duration: 0.14 } }}
+              transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
               className="shrink-0 pt-0.5"
             >
-              <NaiaAvatar
-                emotion={effectiveEmotion}
-                size="md"
-                isSpeaking={isSpeaking}
-                isMuted={isAudioMuted}
-                tooltipBoundaryRef={rootRef}
-                onToggleSpeech={speechAvailable ? handleToggleSpeech : undefined}
-                statusNote={activeChannel === 'briefing' ? avatarStatusNote : undefined}
-              />
+              <motion.div
+                key={activeChannel}
+                initial={prefersReducedMotion ? false : { scale: 0.94 }}
+                animate={{ scale: 1 }}
+                transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+              >
+                <NaiaAvatar
+                  emotion={effectiveEmotion}
+                  size="md"
+                  isSpeaking={isSpeaking}
+                  isMuted={isAudioMuted}
+                  tooltipBoundaryRef={rootRef}
+                  onToggleSpeech={speechAvailable ? handleToggleSpeech : undefined}
+                  statusNote={activeChannel === 'briefing' ? avatarStatusNote : undefined}
+                />
+              </motion.div>
             </motion.div>
 
-            <div
+            <motion.div
+              initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, transition: { duration: 0.14 } }}
+              transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
               onClick={() => {
                 if (activeChannel === 'briefing' && isTyping) {
                   setSkipRequested(true);
@@ -820,9 +823,9 @@ export default function NaiaDialogue({
               <div className="text-xs sm:text-[13px] leading-snug">
                 {speechBody}
               </div>
-            </div>
+            </motion.div>
           </div>
-        </motion.div>
+        </div>
       );
 
       return createPortal(dockedCompanion, stationDock.dockContainer);
@@ -831,14 +834,11 @@ export default function NaiaDialogue({
     const isHighlightedChannel =
       activeChannel === 'reaction' || activeChannel === 'hint' || activeChannel === 'success';
     return (
-      <motion.div
-        ref={rootRef}
-        initial={{ opacity: 0, y: 4 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
-        className="w-full font-sans"
-      >
-        <div
+      <div ref={rootRef} className="w-full font-sans">
+        <motion.div
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
           onClick={() => {
             if (activeChannel === 'briefing' && isTyping) {
               setSkipRequested(true);
@@ -872,40 +872,43 @@ export default function NaiaDialogue({
               {speechBody}
             </div>
           </div>
-        </div>
-      </motion.div>
+        </motion.div>
+      </div>
     );
   }
 
   return (
-    <motion.div
-      ref={rootRef}
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.28, ease: EASE_OUT_EXPO }}
-      className="w-full font-sans scroll-mt-20"
-    >
+    <div ref={rootRef} className="w-full font-sans scroll-mt-20">
       <div className="flex items-start gap-2.5 sm:gap-3.5">
         {/* Expressive NAÏA Avatar positioned cleanly beside her speech bubble */}
         <motion.div
-          key={activeChannel}
-          initial={prefersReducedMotion ? false : { scale: 0.94 }}
-          animate={{ scale: 1 }}
-          transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.28, ease: EASE_OUT_EXPO }}
           className="shrink-0 pt-1"
         >
-          <NaiaAvatar
-            emotion={effectiveEmotion}
-            size="md"
-            isSpeaking={isSpeaking}
-            isMuted={isAudioMuted}
-            onToggleSpeech={speechAvailable ? handleToggleSpeech : undefined}
-            statusNote={activeChannel === 'briefing' ? avatarStatusNote : undefined}
-          />
+          <motion.div
+            key={activeChannel}
+            initial={prefersReducedMotion ? false : { scale: 0.94 }}
+            animate={{ scale: 1 }}
+            transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
+          >
+            <NaiaAvatar
+              emotion={effectiveEmotion}
+              size="md"
+              isSpeaking={isSpeaking}
+              isMuted={isAudioMuted}
+              onToggleSpeech={speechAvailable ? handleToggleSpeech : undefined}
+              statusNote={activeChannel === 'briefing' ? avatarStatusNote : undefined}
+            />
+          </motion.div>
         </motion.div>
 
         {/* Conversational Companion Speech Bubble */}
-        <div
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.28, ease: EASE_OUT_EXPO }}
           className={`flex-1 min-w-0 relative rounded-xl rounded-tl-sm border overflow-hidden transition-colors duration-300 ${currentTheme.bubbleSurface}`}
         >
           {hydra && (
@@ -947,8 +950,8 @@ export default function NaiaDialogue({
               )}
             </div>
           )}
-        </div>
+        </motion.div>
       </div>
-    </motion.div>
+    </div>
   );
 }

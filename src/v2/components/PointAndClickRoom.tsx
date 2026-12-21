@@ -1494,18 +1494,22 @@ export default function PointAndClickRoom({
       {/* Read-Only Stabilization Report Modal (Harmonized Obsidian Glass Surface) */}
       <AnimatePresence>
         {inspectedReport && (
-          <motion.div
-            {...MODAL_BACKDROP_MOTION}
-            onClick={() => setInspectedReportLevel(null)}
+          <div
+            key={`report-modal-${inspectedReport.level}`}
             role="dialog"
             aria-modal="true"
             aria-label={`Rapport de stabilisation — ${inspectedReport.title}`}
-            className={`fixed inset-0 z-[95] flex items-center justify-center p-4 sm:p-6 ${UI_SURFACES.modalBackdrop}`}
+            className="fixed inset-0 z-[95] flex items-center justify-center p-4 sm:p-6"
           >
             <motion.div
+              aria-hidden="true"
+              {...MODAL_BACKDROP_MOTION}
+              onClick={() => setInspectedReportLevel(null)}
+              className={`absolute inset-0 ${UI_SURFACES.modalBackdrop}`}
+            />
+            <motion.div
               {...MODAL_PANEL_MOTION}
-              onClick={(e) => e.stopPropagation()}
-              className={`group relative ${UI_SURFACES.modal} rounded-2xl max-w-[480px] w-full p-6 sm:p-7 overflow-hidden`}
+              className={`group relative z-10 ${UI_SURFACES.modal} rounded-2xl max-w-[480px] w-full p-6 sm:p-7 overflow-hidden`}
             >
               {/* Luminous emerald top rim light catch */}
               <span
@@ -1582,7 +1586,7 @@ export default function PointAndClickRoom({
                 </button>
               </div>
             </motion.div>
-          </motion.div>
+          </div>
         )}
       </AnimatePresence>
 

@@ -388,10 +388,20 @@ export default function DiegeticStationModal({
     }
   };
 
+  const gateNaiaMotion = {
+    initial: prefersReducedMotion
+      ? { opacity: 0 }
+      : isLeftNaiaDock
+      ? { opacity: 0, x: -8 }
+      : { opacity: 0, y: -6 },
+    animate: { opacity: 1, x: 0, y: 0 },
+    exit: { opacity: 0, transition: { duration: 0.14 } },
+    transition: { duration: 0.22, ease: EASE_OUT_EXPO },
+  };
+
   return (
     <StationNaiaDockContext.Provider value={stationNaiaDockValue}>
-      <motion.div
-        {...MODAL_BACKDROP_MOTION}
+      <div
         onPointerMove={handleBackdropPointerMove}
         onPointerLeave={handleBackdropPointerLeave}
         onPointerDown={handleBackdropPointerDown}
@@ -404,22 +414,28 @@ export default function DiegeticStationModal({
           showExitHover ? 'cursor-pointer' : 'cursor-default'
         }`}
       >
-        <div
+        <motion.div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-0 bg-[linear-gradient(90deg,rgba(6,9,15,0.46)_0%,rgba(6,9,15,0.62)_22%,rgba(5,7,11,0.84)_44%,rgba(4,6,10,0.92)_68%,rgba(4,6,10,0.95)_100%)]"
-        />
-        <div
-          aria-hidden="true"
-          className={`pointer-events-none absolute inset-0 z-0 bg-[linear-gradient(90deg,rgba(6,9,15,0.62)_0%,rgba(6,9,15,0.62)_22%,rgba(5,7,11,0.34)_36%,transparent_48%)] transition-opacity duration-300 ease-out will-change-[opacity] ${
-            showExitHover ? 'opacity-0' : 'opacity-100'
-          }`}
-        />
-        <div
-          aria-hidden="true"
-          className={`hidden lg:block pointer-events-none absolute inset-0 z-0 bg-[linear-gradient(90deg,rgba(255,255,255,0.03)_0%,rgba(255,255,255,0.01)_14%,transparent_30%)] transition-opacity duration-300 ease-out ${
-            showExitHover ? 'opacity-100' : 'opacity-0'
-          }`}
-        />
+          {...MODAL_BACKDROP_MOTION}
+          className="pointer-events-none absolute inset-0 z-0"
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-0 bg-[linear-gradient(90deg,rgba(6,9,15,0.46)_0%,rgba(6,9,15,0.62)_22%,rgba(5,7,11,0.84)_44%,rgba(4,6,10,0.92)_68%,rgba(4,6,10,0.95)_100%)]"
+          />
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none absolute inset-0 z-0 bg-[linear-gradient(90deg,rgba(6,9,15,0.62)_0%,rgba(6,9,15,0.62)_22%,rgba(5,7,11,0.34)_36%,transparent_48%)] transition-opacity duration-300 ease-out will-change-[opacity] ${
+              showExitHover ? 'opacity-0' : 'opacity-100'
+            }`}
+          />
+          <div
+            aria-hidden="true"
+            className={`hidden lg:block pointer-events-none absolute inset-0 z-0 bg-[linear-gradient(90deg,rgba(255,255,255,0.03)_0%,rgba(255,255,255,0.01)_14%,transparent_30%)] transition-opacity duration-300 ease-out ${
+              showExitHover ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
+        </motion.div>
 
         <div aria-hidden="true" className="relative z-10 grow-[0.3] shrink min-h-0 pointer-events-none" />
 
@@ -449,7 +465,9 @@ export default function DiegeticStationModal({
               data-solved={isSolved ? 'true' : 'false'}
               aria-label={isSolved ? 'Revenir dans la salle (poste stabilisé)' : 'Revenir dans la salle'}
               title={isSolved ? 'Revenir dans la salle (Échap ou Retour arrière)' : 'Retour salle (Échap ou Retour arrière)'}
-              animate={!prefersReducedMotion && isSolved ? { scale: [1, 1.04, 1] } : { scale: 1 }}
+              initial={{ opacity: 0 }}
+              animate={!prefersReducedMotion && isSolved ? { opacity: 1, scale: [1, 1.04, 1] } : { opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, transition: { duration: 0.16, ease: 'easeIn' } }}
               transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
               onClick={(e) => {
                 e.stopPropagation();
@@ -491,23 +509,15 @@ export default function DiegeticStationModal({
             >
 
             {gateNaiaPrompt && gateNaiaTheme && (
-              <motion.div
+              <div
                 ref={gateNaiaRef}
                 data-testid="station-gate-naia"
                 data-phase={scanPhase}
-                initial={
-                  prefersReducedMotion
-                    ? { opacity: 0 }
-                    : isLeftNaiaDock
-                    ? { opacity: 0, x: -8 }
-                    : { opacity: 0, y: -6 }
-                }
-                animate={{ opacity: 1, x: 0, y: 0 }}
-                transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
                 className="w-full font-sans"
               >
                 {isLeftNaiaDock ? (
-                  <div
+                  <motion.div
+                    {...gateNaiaMotion}
                     className={`grid grid-cols-[auto_1fr] gap-x-2.5 gap-y-1 lg:gap-x-3 lg:gap-y-2.5 items-start rounded-xl lg:rounded-2xl border transition-colors duration-300 px-3 py-2 sm:px-3.5 sm:py-2.5 lg:p-3.5 ${gateNaiaTheme.dockedSurface}`}
                   >
                     <motion.div
@@ -584,29 +594,31 @@ export default function DiegeticStationModal({
                         </motion.p>
                       </AnimatePresence>
                     </div>
-                  </div>
+                  </motion.div>
                 ) : (
                   <div className="flex items-center sm:items-start gap-2.5 sm:gap-3 w-full">
-                    <motion.div
-                      key={scanPhase}
-                      initial={prefersReducedMotion ? false : { scale: 0.94 }}
-                      animate={{ scale: 1 }}
-                      transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
-                      className="shrink-0 pt-0.5"
-                    >
-                      <NaiaAvatar
-                        emotion={gateNaiaPrompt.emotion}
-                        size="md"
-                        isSpeaking={isGateNaiaSpeaking}
-                        isMuted={effectiveMuted}
-                        tooltipBoundaryRef={gateNaiaRef}
-                        onToggleSpeech={
-                          speechAvailable ? handleToggleGateNaiaSpeech : undefined
-                        }
-                      />
+                    <motion.div {...gateNaiaMotion} className="shrink-0 pt-0.5">
+                      <motion.div
+                        key={scanPhase}
+                        initial={prefersReducedMotion ? false : { scale: 0.94 }}
+                        animate={{ scale: 1 }}
+                        transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+                      >
+                        <NaiaAvatar
+                          emotion={gateNaiaPrompt.emotion}
+                          size="md"
+                          isSpeaking={isGateNaiaSpeaking}
+                          isMuted={effectiveMuted}
+                          tooltipBoundaryRef={gateNaiaRef}
+                          onToggleSpeech={
+                            speechAvailable ? handleToggleGateNaiaSpeech : undefined
+                          }
+                        />
+                      </motion.div>
                     </motion.div>
 
-                    <div
+                    <motion.div
+                      {...gateNaiaMotion}
                       className={`flex-1 min-w-0 relative rounded-xl rounded-tl-sm border transition-colors duration-300 px-3 py-2 sm:px-4 sm:py-2.5 ${gateNaiaTheme.dockedSurface}`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2 mb-0.5">
@@ -662,10 +674,10 @@ export default function DiegeticStationModal({
                           {gateNaiaPrompt.message}
                         </motion.p>
                       </AnimatePresence>
-                    </div>
+                    </motion.div>
                   </div>
                 )}
-              </motion.div>
+              </div>
             )}
 
             <div
@@ -1165,6 +1177,8 @@ export default function DiegeticStationModal({
               className={`flex-1 flex flex-col ${
                 variant === 'holotable'
                   ? 'p-2.5 sm:p-3 lg:px-5 lg:pt-1.5 lg:pb-2'
+                  : variant === 'valves'
+                  ? 'p-0'
                   : 'p-3 sm:p-3.5 md:p-4'
               } [&>div.space-y-2>:empty]:hidden transition-[opacity,filter] duration-300 ease-out ${
                 isGateActive
@@ -1558,7 +1572,7 @@ export default function DiegeticStationModal({
         </div>
 
         <div aria-hidden="true" className="grow shrink min-h-0 pointer-events-none" />
-      </motion.div>
+      </div>
     </StationNaiaDockContext.Provider>
   );
 }

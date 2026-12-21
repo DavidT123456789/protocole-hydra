@@ -179,3 +179,54 @@ test('getStationNaiaDockPlacement assigns upper-left dock across all 11 station 
     }
   }
 });
+
+test('frosted glass panels avoid enclosing opacity-animated Backdrop Roots', () => {
+  // TeacherFloatingPanel: plain outer wrapper & sibling frosted backdrop layer
+  const teacherPanel = fs.readFileSync(
+    path.resolve('src/components/TeacherFloatingPanel.tsx'),
+    'utf8'
+  );
+  assert.ok(
+    teacherPanel.includes('<div\n            key="prof-expanded"') ||
+      teacherPanel.includes('<div key="prof-expanded"'),
+    'TeacherFloatingPanel expanded branch must be a plain div (not opacity-animated motion.div)'
+  );
+  assert.ok(
+    !teacherPanel.includes('<motion.div\n            key="prof-expanded"'),
+    'TeacherFloatingPanel expanded branch must not create a Backdrop Root'
+  );
+
+  // Frosted modals: MODAL_BACKDROP_MOTION scrim must be a sibling aria-hidden motion.div
+  const modalFiles = [
+    'src/components/CreditsModal.tsx',
+    'src/components/GlossaryModal.tsx',
+    'src/components/TeacherAccessModal.tsx',
+    'src/components/TeacherKitModal.tsx',
+    'src/v2/components/SecretVaultModal.tsx',
+    'src/v2/components/DiegeticStationModal.tsx',
+    'src/v2/components/PointAndClickRoom.tsx',
+  ];
+  for (const relPath of modalFiles) {
+    const src = fs.readFileSync(path.resolve(relPath), 'utf8');
+    const scrimIdx = src.indexOf('{...MODAL_BACKDROP_MOTION}');
+    assert.ok(scrimIdx !== -1, `Expected MODAL_BACKDROP_MOTION in ${relPath}`);
+    const openingTagStart = src.lastIndexOf('<motion.div', scrimIdx);
+    const openingTagEnd = src.indexOf('>', scrimIdx);
+    const openingTag = src.slice(openingTagStart, openingTagEnd + 1);
+    assert.ok(
+      openingTag.includes('aria-hidden="true"'),
+      `${relPath} must apply MODAL_BACKDROP_MOTION to an aria-hidden sibling scrim rather than the dialog container`
+    );
+  }
+
+  // Collapsible: outer height-animating motion.div must not animate opacity
+  const collapsible = fs.readFileSync(path.resolve('src/components/Collapsible.tsx'), 'utf8');
+  assert.ok(
+    collapsible.includes('initial={{ height: 0 }}'),
+    'Collapsible outer wrapper must animate height without opacity'
+  );
+  assert.ok(
+    collapsible.includes('initial={{ y: -4, opacity: 0 }}'),
+    'Collapsible inner wrapper must carry the opacity animation directly'
+  );
+});

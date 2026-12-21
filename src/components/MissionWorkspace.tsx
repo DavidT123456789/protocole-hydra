@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
-import { Target } from 'lucide-react';
+import { Target, CheckCircle2 } from 'lucide-react';
 import HydraLog, { type HydraLogData } from './HydraLog';
 import { useNaiaHints } from './NaiaContext';
 
@@ -36,6 +36,8 @@ interface MissionWorkspaceProps {
   compact?: boolean;
   minimal?: boolean;
   solved?: boolean;
+  objectivePosition?: 'top' | 'bottom';
+  solvedObjective?: React.ReactNode;
   className?: string;
   bodyClassName?: string;
   objectiveClassName?: string;
@@ -54,6 +56,8 @@ export default function MissionWorkspace({
   compact = false,
   minimal = false,
   solved = false,
+  objectivePosition = 'top',
+  solvedObjective,
   className = '',
   bodyClassName = '',
   objectiveClassName = '',
@@ -81,30 +85,60 @@ export default function MissionWorkspace({
   const hasMissionHeader = Boolean(hydra || objective);
 
   if (minimal) {
+    const isBottom = objectivePosition === 'bottom';
+    const objectiveBarClass = isBottom
+      ? `shrink-0 border-t px-3.5 py-2 sm:px-5 lg:px-14 min-h-[44px] flex flex-wrap items-center gap-x-3 gap-y-1.5 transition-colors duration-300 ${
+          solved
+            ? 'border-emerald-400/25 bg-[#081a17]/90'
+            : 'border-white/[0.09] bg-[#0a1017]/88'
+        } ${objectiveClassName}`.trim()
+      : `pb-2 mb-2.5 border-b border-white/[0.08] flex flex-wrap items-center gap-x-3 gap-y-2 ${objectiveClassName}`.trim();
+
+    const objectiveBar = solved ? (
+      solvedObjective ? (
+        <div className={objectiveBarClass} data-testid="mission-objective-bar" data-solved="true">
+          <div className="flex items-start gap-2 min-w-0 flex-1 text-xs sm:text-[13.5px] font-medium leading-snug text-emerald-100">
+            <CheckCircle2
+              className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"
+              aria-hidden="true"
+            />
+            <span>{solvedObjective}</span>
+          </div>
+        </div>
+      ) : null
+    ) : objective ? (
+      <div className={objectiveBarClass} data-testid="mission-objective-bar" data-solved="false">
+        <div className="flex items-start gap-2 min-w-0 flex-1 text-xs sm:text-[13.5px] font-medium leading-snug text-slate-100">
+          <Target
+            className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5"
+            aria-hidden="true"
+          />
+          <span>{objective}</span>
+        </div>
+        {objectiveChips && (
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            {objectiveChips}
+          </div>
+        )}
+      </div>
+    ) : null;
+
     return (
       <section
         aria-label="Poste de travail de la mission"
         className={`w-full ${className}`.trim()}
       >
-        {objective && !solved && (
-          <div
-            className={`pb-2 mb-2.5 border-b border-white/[0.08] flex flex-wrap items-center gap-x-3 gap-y-2 ${objectiveClassName}`.trim()}
-          >
-            <div className="flex items-start gap-2 min-w-0 flex-1 text-xs sm:text-[13.5px] font-medium leading-snug text-slate-100">
-              <Target
-                className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5"
-                aria-hidden="true"
-              />
-              <span>{objective}</span>
-            </div>
-            {objectiveChips && (
-              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                {objectiveChips}
-              </div>
-            )}
-          </div>
+        {isBottom ? (
+          <>
+            <div className={bodyClassName}>{children}</div>
+            {objectiveBar}
+          </>
+        ) : (
+          <>
+            {objectiveBar}
+            <div className={bodyClassName}>{children}</div>
+          </>
         )}
-        <div className={bodyClassName}>{children}</div>
       </section>
     );
   }

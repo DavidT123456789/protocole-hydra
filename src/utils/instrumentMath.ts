@@ -73,9 +73,9 @@ export function getFlowmeterInspectionCopy(
   if (measuredFlow === null || tone === 'idle') {
     return {
       tone: 'idle',
-      statusLabel: 'Capteur en veille',
+      statusLabel: `Sortie fermée · 0 ${unit}`,
       detail:
-        'Vanne de sortie fermée : réglez les volants puis basculez le levier de sortie pour mesurer le débit.',
+        "Circuit en charge mais immobile : tant que la vanne de sortie est fermée, l'eau ne circule pas, donc le débit vaut 0. Réglez les volants puis basculez le levier pour mesurer le débit.",
     };
   }
   if (tone === 'over') {

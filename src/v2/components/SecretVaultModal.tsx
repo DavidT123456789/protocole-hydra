@@ -233,19 +233,22 @@ export default function SecretVaultModal({
   return (
     <AnimatePresence>
       {vault && mission && (
-        <motion.div
+        <div
           key={`secret-vault-modal-${vault.id}`}
           role="dialog"
           aria-modal="true"
           aria-labelledby="secret-vault-title"
-          {...MODAL_BACKDROP_MOTION}
-          onClick={onClose}
-          className={`fixed inset-0 z-[105] flex items-center justify-center pt-16 pb-3 sm:pt-[4.25rem] sm:pb-4 px-3 sm:px-5 ${UI_SURFACES.modalBackdrop}`}
+          className="fixed inset-0 z-[105] flex items-center justify-center pt-16 pb-3 sm:pt-[4.25rem] sm:pb-4 px-3 sm:px-5"
         >
           <motion.div
+            aria-hidden="true"
+            {...MODAL_BACKDROP_MOTION}
+            onClick={onClose}
+            className={`absolute inset-0 ${UI_SURFACES.modalBackdrop}`}
+          />
+          <motion.div
             {...MODAL_PANEL_MOTION}
-            onClick={(e) => e.stopPropagation()}
-            className={`relative w-full ${
+            className={`relative z-10 w-full ${
               !showCloseupPhase && isUnlocked && !isCompleted
                 ? 'max-w-4xl'
                 : 'max-w-3xl'
@@ -651,7 +654,7 @@ export default function SecretVaultModal({
               )}
             </AnimatePresence>
           </motion.div>
-        </motion.div>
+        </div>
       )}
     </AnimatePresence>
   );
